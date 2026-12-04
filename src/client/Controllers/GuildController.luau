@@ -1,6 +1,8 @@
 --!strict
 -- Guild panel (recruit board + Quartermaster) and Party panel (P): roster, party membership,
--- stat points, perks, needs, equipment and the gear bag. All actions are intents to the server.
+-- stat points, perks, needs, injuries, equipment and the gear bag. All actions are intents to the server.
+-- The Party panel rebuilds only when its structure changes (selection, level, stats, gear, party,
+-- injury state...); the per-second roster updates during an expedition just refresh values in place.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -11,6 +13,8 @@ local Traits = require(ReplicatedStorage.Shared.Data.Traits)
 local Perks = require(ReplicatedStorage.Shared.Data.Perks)
 local Gear = require(ReplicatedStorage.Shared.Data.Gear)
 local Names = require(ReplicatedStorage.Shared.Data.Names)
+local Consumables = require(ReplicatedStorage.Shared.Data.Consumables)
+local Dishes = require(ReplicatedStorage.Shared.Data.Dishes)
 local Make = require(script.Parent.Parent.UI.Make)
 local UI = require(script.Parent.UIController)
 local State = require(script.Parent.StateController)
@@ -139,6 +143,17 @@ function GuildController.Start()
 				end)
 			end
 		end
+		local owned = State.Get("consumables") or {}
+		for _, c in Consumables.list do
+			if c.price > 0 then
+				local card = Make.frame(grid, UDim2.new(), nil, T.card, 10)
+				Make.text(card, `<b>{c.name}</b>  <font color="#bfae91">owned {owned[c.id] or 0}</font>`, UDim2.new(1, -20, 0, 32), UDim2.fromOffset(10, 6), 22)
+				Make.text(card, c.desc, UDim2.new(1, -20, 0, 44), UDim2.fromOffset(10, 40), 17, T.dim)
+				Make.button(card, `Buy {c.price}g`, UDim2.fromOffset(180, 50), UDim2.fromOffset(10, 90), function()
+					Net.Send("GuildBuyGear", c.id)
+				end, Color3.fromRGB(90, 90, 160))
+			end
+		end
 	end
 
 	local function render()
@@ -162,7 +177,7 @@ function GuildController.Start()
 		UI.Open("Party")
 	end, T.buttonAlt)
 	UI.Register("Guild", { frame = window, onOpen = render })
-	for _, k in { "recruits", "roster" } do
+	for _, k in { "recruits", "roster", "consumables" } do
 		State.On(k, function()
 			if UI.Current() == "Guild" then
 				render()
@@ -187,6 +202,25 @@ function GuildController.Start()
 	local detail = Make.list(pbody, UDim2.new(0.72, -8, 1, 0), UDim2.new(0.28, 8, 0, 0), false, 8)
 	local selected: string? = nil
 	local dismissArmed = false
+	-- In-place updaters for values that tick while a party is out (needs, XP, injury countdown).
+	local dyn: { () -> () } = {}
+	local lastSig = ""
+
+	local function findAdv(id: string?): any
+		for _, x in State.Get("roster") or {} do
+			if x.id == id then
+				return x
+			end
+		end
+		return nil
+	end
+
+	local renderParty: (boolean?) -> ()
+
+	local function clock(seconds: number): string
+		seconds = math.max(0, math.floor(seconds))
+		return string.format("%d:%02d", seconds // 60, seconds % 60)
+	end
 
 	local function gearOf(uid: string): any
 		for _, g in State.Get("gearBag") or {} do
@@ -225,8 +259,17 @@ function GuildController.Start()
 		local head = section(`{a.name}  ·  {a.rarity} {a.class}  ·  Level {a.level}`, 150)
 		local need = Adv.xpToNext(a.level)
 		local setXp = Make.bar(head, UDim2.new(0.6, 0, 0, 14), UDim2.fromOffset(12, 50), T.gold)
-		setXp(if a.level >= Adv.MAX_LEVEL then 1 else a.xp / need)
-		Make.text(head, if a.level >= Adv.MAX_LEVEL then "Max level" else `{math.floor(a.xp)}/{need} XP`, UDim2.fromOffset(240, 28), UDim2.new(0.6, 20, 0, 42), 20, T.dim)
+		local xpL = Make.text(head, "", UDim2.fromOffset(240, 28), UDim2.new(0.6, 20, 0, 42), 20, T.dim)
+		local advId = a.id
+		local function xpUpdate()
+			local x = findAdv(advId)
+			if x then
+				setXp(if x.level >= Adv.MAX_LEVEL then 1 else x.xp / need)
+				xpL.Text = if x.level >= Adv.MAX_LEVEL then "Max level" else `{math.floor(x.xp)}/{need} XP`
+			end
+		end
+		xpUpdate()
+		table.insert(dyn, xpUpdate)
 		Make.text(head, `Wage {a.wage}g/day` .. (if busy then "  ·  <font color=\"#ffcd5a\">on expedition</font>" else ""), UDim2.new(0.6, 0, 0, 28), UDim2.fromOffset(12, 74), 20, T.dim)
 		local inParty = table.find(party, a.id) ~= nil
 		Make.button(head, if inParty then "In party ✓" else "Benched", UDim2.fromOffset(200, 56), UDim2.new(1, -440, 0, 84), function()
@@ -238,7 +281,7 @@ function GuildController.Start()
 				Net.Send("GuildDismiss", a.id)
 			else
 				dismissArmed = true
-				renderDetail()
+				renderParty()
 				task.delay(3, function()
 					dismissArmed = false
 				end)
@@ -259,7 +302,40 @@ function GuildController.Start()
 
 		local dv = section("Derived", 110)
 		Make.text(dv, string.format("HP %d · Attack %d · Defense %d · Crit %d%% · Dodge %d%% · Move %.1f · Carry %d kg", d.hp, d.attack, d.defense, d.crit * 100, d.dodge * 100, d.moveSpeed, d.carry), UDim2.new(1, -24, 0, 30), UDim2.fromOffset(12, 40), 21)
-		Make.text(dv, "Attack/defense/HP matter once monsters appear (Phase 5).", UDim2.new(1, -24, 0, 28), UDim2.fromOffset(12, 72), 18, T.dim)
+		Make.text(dv, `Perception {60 + math.floor(stats.PER) * 3} studs (scouting and spotting monsters on the map).`, UDim2.new(1, -24, 0, 28), UDim2.fromOffset(12, 72), 18, T.dim)
+
+		-- Injury: recovery countdown, bench hint, restorative dishes to speed it up.
+		if a.injuredUntil > workspace:GetServerTimeNow() then
+			local treats = {}
+			for _, dish in State.Get("dishes") or {} do
+				local def = Dishes.byId[dish.dish]
+				if def and def.restorative and #treats < 6 then
+					table.insert(treats, dish)
+				end
+			end
+			local inj = section("Injured", if #treats > 0 then 170 else 110)
+			local injL = Make.text(inj, "", UDim2.new(1, -24, 0, 30), UDim2.fromOffset(12, 40), 20, T.bad)
+			local function injUpdate()
+				local x = findAdv(advId)
+				if x then
+					local left = x.injuredUntil - workspace:GetServerTimeNow()
+					injL.Text = if left > 0 then `Recovering: {clock(left)} left · can't be dispatched` .. (if inParty then " · bench them to recover 1.5x faster" else " · benched (1.5x faster)") else "Recovered!"
+				end
+			end
+			injUpdate()
+			table.insert(dyn, injUpdate)
+			if #treats > 0 then
+				Make.text(inj, "Feed a soup or stew (better grade = faster recovery):", UDim2.new(1, -24, 0, 26), UDim2.fromOffset(12, 72), 18, T.dim)
+				for i, dish in treats do
+					local b = Make.button(inj, `{dish.name} [{dish.grade}]`, UDim2.fromOffset(250, 52), UDim2.fromOffset(12 + (i - 1) * 260, 104), function()
+						Net.Send("TreatInjury", advId, dish.uid)
+					end, Color3.fromRGB(70, 140, 70))
+					b.TextSize = 17
+				end
+			else
+				Make.text(inj, "Soups and stews shorten recovery: cook one and feed it here.", UDim2.new(1, -24, 0, 26), UDim2.fromOffset(12, 72), 18, T.dim)
+			end
+		end
 
 		local sk = section("Gathering skills", 140)
 		for i, s in Adv.SKILLS do
@@ -269,16 +345,24 @@ function GuildController.Start()
 		end
 
 		local nd = section("Needs", 90)
-		local needs: { { name: string, v: number, c: Color3 } } = {
-			{ name = "Stamina", v = a.stamina, c = T.good },
-			{ name = "Morale", v = a.morale, c = T.gold },
-			{ name = "Hunger", v = a.hunger, c = T.bad },
+		local needs: { { name: string, key: string, c: Color3 } } = {
+			{ name = "Stamina", key = "stamina", c = T.good },
+			{ name = "Morale", key = "morale", c = T.gold },
+			{ name = "Hunger", key = "hunger", c = T.bad },
 		}
 		for i, n in needs do
 			local x = 12 + (i - 1) * 300
-			Make.text(nd, `{n.name} {math.floor(n.v)}`, UDim2.fromOffset(140, 28), UDim2.fromOffset(x, 40), 20)
+			local l = Make.text(nd, "", UDim2.fromOffset(140, 28), UDim2.fromOffset(x, 40), 20)
 			local set = Make.bar(nd, UDim2.fromOffset(140, 12), UDim2.fromOffset(x + 140, 48), n.c)
-			set(n.v / 100)
+			local function needUpdate()
+				local adv = findAdv(advId)
+				if adv then
+					l.Text = `{n.name} {math.floor(adv[n.key])}`
+					set(adv[n.key] / 100)
+				end
+			end
+			needUpdate()
+			table.insert(dyn, needUpdate)
 		end
 
 		local tp = section("Traits & perks", if a.pendingPerk then 190 else 120)
@@ -362,8 +446,7 @@ function GuildController.Start()
 			local card = Make.button(rosterList, "", UDim2.new(1, -12, 0, 96), nil, function()
 				selected = a.id
 				dismissArmed = false
-				renderRoster()
-				renderDetail()
+				renderParty()
 			end, if selected == a.id then T.cardHi else T.card)
 			card.LayoutOrder = i
 			Make.text(card, `<b>{a.name}</b>  Lv {a.level}`, UDim2.new(1, -16, 0, 30), UDim2.fromOffset(10, 6), 22)
@@ -371,31 +454,94 @@ function GuildController.Start()
 			if a.statPoints > 0 or a.pendingPerk then
 				badges ..= "  <font color=\"#ffcd5a\">★ level-up</font>"
 			end
+			if a.injuredUntil > workspace:GetServerTimeNow() then
+				badges ..= "  <font color=\"#e65f50\">injured</font>"
+			end
 			Make.text(card, badges, UDim2.new(1, -16, 0, 26), UDim2.fromOffset(10, 36), 18)
 			local set = Make.bar(card, UDim2.new(1, -20, 0, 8), UDim2.fromOffset(10, 76), T.good)
-			set(a.stamina / 100)
+			local id = a.id
+			local function staminaUpdate()
+				local x = findAdv(id)
+				if x then
+					set(x.stamina / 100)
+				end
+			end
+			staminaUpdate()
+			table.insert(dyn, staminaUpdate)
 		end
 		if #roster == 0 then
 			Make.text(rosterList, "No adventurers yet. Visit the Guild Hall (east of the square).", UDim2.new(1, -12, 0, 80), nil, 22, T.dim)
 		end
 	end
 
-	local function renderParty()
-		-- Keep scroll positions: the roster replicates every second while a party is out.
+	-- Everything that changes the panel's layout. Values outside it (needs, XP, injury countdown)
+	-- are refreshed in place by the `dyn` updaters.
+	local function signature(): string
+		local now = workspace:GetServerTimeNow()
+		local parts = { selected or "-", tostring(dismissArmed), table.concat(State.Get("party") or {}, ",") }
+		local exp = State.Get("expedition")
+		table.insert(parts, if exp then table.concat(exp.members, ",") else "home")
+		for _, g in State.Get("gearBag") or {} do
+			table.insert(parts, g.uid)
+		end
+		for _, dish in State.Get("dishes") or {} do
+			local def = Dishes.byId[dish.dish]
+			if def and def.restorative then
+				table.insert(parts, dish.uid)
+			end
+		end
+		for _, a in State.Get("roster") or {} do
+			local st = {}
+			for _, k in Adv.STATS do
+				table.insert(st, tostring(a.stats[k]))
+			end
+			local eq = {}
+			for _, slot in Adv.SLOTS do
+				table.insert(eq, a.equipment[slot] or "")
+			end
+			table.insert(parts, `{a.id}|{a.level}|{a.statPoints}|{a.pendingPerk}|{table.concat(st, ",")}|{#a.perks}|{table.concat(eq, ",")}|{a.injuredUntil > now}`)
+		end
+		return table.concat(parts, ";")
+	end
+
+	renderParty = function(force: boolean?)
+		local sig = signature()
+		if not force and sig == lastSig then
+			for _, fn in dyn do
+				fn()
+			end
+			return
+		end
+		lastSig = sig
+		table.clear(dyn)
 		local rs, ds = rosterList.CanvasPosition, detail.CanvasPosition
 		renderRoster()
 		renderDetail()
 		rosterList.CanvasPosition = rs
 		detail.CanvasPosition = ds
 	end
-	UI.Register("Party", { frame = pwindow, onOpen = renderParty })
-	for _, k in { "roster", "party", "gearBag", "expedition" } do
+	UI.Register("Party", {
+		frame = pwindow,
+		onOpen = function()
+			renderParty(true)
+		end,
+	})
+	for _, k in { "roster", "party", "gearBag", "expedition", "dishes" } do
 		State.On(k, function()
 			if UI.Current() == "Party" then
 				renderParty()
 			end
 		end)
 	end
+	-- Injury countdowns tick even when nothing replicates.
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			if UI.Current() == "Party" then
+				renderParty()
+			end
+		end
+	end)
 	UI.HudButton("Party (P)", 2, function()
 		UI.Toggle("Party")
 	end, Enum.KeyCode.P)

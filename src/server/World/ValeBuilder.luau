@@ -55,6 +55,18 @@ local function inWater(p: Vector3, margin: number): boolean
 	return Vector3.new(p.X - lk.center.X, 0, p.Z - lk.center.Z).Magnitude < lk.radius + margin
 end
 
+ValeBuilder.inWater = inWater
+
+-- Zone id whose rectangle contains p (nil outside every zone).
+function ValeBuilder.zoneAt(p: Vector3): string?
+	for id, z in ZoneRects do
+		if math.abs(p.X - z.center.X) <= z.size.X / 2 and math.abs(p.Z - z.center.Z) <= z.size.Y / 2 then
+			return id
+		end
+	end
+	return nil
+end
+
 local function waterBlock(parent: Instance, name: string, size: Vector3, cf: CFrame)
 	-- Invisible volume tall enough to cover walking height; paths treat it as impassable.
 	local b = Greybox.part(parent, name, size, cf, WATER)

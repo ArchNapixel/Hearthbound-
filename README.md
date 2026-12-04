@@ -14,7 +14,7 @@ Game Settings → Security: enable **Studio Access to API Services** to test rea
 (otherwise ProfileStore falls back to a mock store and nothing persists between sessions).
 Game Settings → Places: set **Max Players = 6**.
 
-Logic tests (no Studio needed): `luau tests/cook.test.luau`, `luau tests/adv.test.luau`, `luau tests/migration.test.luau`
+Logic tests (no Studio needed): `luau tests/cook.test.luau`, `luau tests/adv.test.luau`, `luau tests/combat.test.luau`, `luau tests/migration.test.luau`
 
 ## How to test P1–P3 in Studio
 
@@ -43,7 +43,7 @@ Logic tests (no Studio needed): `luau tests/cook.test.luau`, `luau tests/adv.tes
 ## How to test Step 0 + P4 in Studio
 
 **Step 0: prep**
-1. Press Play. Output shows `[Hearthbound] 10 services started` with no errors. A **Debug** button (or F8) appears in the HUD; it only exists in Studio.
+1. Press Play. Output shows `[Hearthbound] 10 services started` (11 from P5 on) with no errors. A **Debug** button (or F8) appears in the HUD; it only exists in Studio.
 2. If you saved in P1–P3, check your old pantry is still there and selling, taking and storing items works. This confirms the v1 → v2 migration gave every stack an id.
 3. In Debug, set Quantity 3, Quality 5, Freshness 40, then tap **Thyme**. The Pantry shows 3 thyme at ★★★★★, about 40% fresh. Tap **Apple Wood** to get wood.
 4. **Unlock all stations** rebuilds your tavern with the Oven, Fryer, Smoker and Second Stove. **Reveal journal** fills the Journal, and **Reset journal** empties it. **+5000 gold** works.
@@ -72,11 +72,42 @@ Logic tests (no Studio needed): `luau tests/cook.test.luau`, `luau tests/adv.tes
     - in Riverbend they cross the river on the bridge, not through the water.
     The HUD line under your gold shows the party status.
 14. Reopen the Expedition panel to see live members (state, stamina, hunger, morale, the "fed" buff after eating), carried items with stars, weight against capacity, and the log.
-15. **Recall** from the panel, or from your tavern's **Scrying Table** ("Recall Party"). The pawns walk back to the arch, then a toast reports the items stored and the XP gained. The Pantry now holds the foraged ingredients (thyme, wild garlic, berries, wood) as new stacks, and uneaten rations are back in your dishes.
+15. **Recall** from the panel (since P5 the Scrying Table opens the Overview Map instead). The pawns walk back to the arch, then a toast reports the items stored and the XP gained. The Pantry now holds the foraged ingredients (thyme, wild garlic, berries, wood) as new stacks, and uneaten rations are back in your dishes.
 16. Cook a newly possible dish, for example Herb Potatoes or Garlic Rabbit with the foraged herbs and garlic.
 17. Dispatch again and leave the game mid-trip, then rejoin. The toast says the party came back and its bag is in your pantry. (Offline gathering is P8.)
 18. While the party is out you can't change its members' equipment or party membership, and a second Dispatch is refused.
 19. The Blacksmith (west) prompt says crafting opens in Phase 9.
+
+## How to test Step 0 (pawn networking, Party panel) + P5 in Studio
+
+Output should show `[Hearthbound] 11 services started` (MonsterService is new) with no errors.
+
+**Step 0**
+1. Dispatch a party and walk into the Vale. Pawns move smoothly (no 4 Hz stutter) and turn to face where they walk. In the Explorer, `Workspace.Vale` has no `Party_…` folder any more: the pawns live in your local `Workspace.FieldClient`. A second test client (Test → Clients and Servers, 2 players) sees the same pawns.
+2. With the party out, open the Party panel (P) and scroll the detail view down. The needs bars and XP bar update every second **without** the panel flickering or the scroll jumping. Clicking another adventurer, spending a stat point or equipping gear still rebuilds it.
+3. Assets: with every id at 0 everything looks as before. Optional: put any owned model id in `Assets.Props.Pawn` or `Assets.Monsters.Slime` and the field uses it.
+
+**P5: Overview Map**
+4. Press **M** (or the Map HUD button). The map shows the Vale: tinted zones with names, roads, the river and bridge (east), the lake and arena (north), and the gold Arch (south). Unexplored areas are dark.
+5. Dispatch to Meadow Edge, then open the map. Your adventurers are coloured dots with their initial and an HP bar, moving live. The fog clears around them as they explore, and gathering spots appear as coloured dots once scouted. Leave and rejoin: the explored area is remembered.
+6. In your tavern, the **Scrying Table** prompt now says **Overview Map** and opens the same map.
+7. Tap open ground in Meadow Edge: a white waypoint appears and the party walks there, then gathers near it. Tap Whisperwood: they walk there and the header switches zone. Tap Old Grove or the river: refused with a toast.
+8. Tap a scouted gathering dot: the nearest free adventurer goes to that spot (log: "heads to the marked spot").
+9. Focus buttons change what they gather; Stance buttons highlight the current stance.
+10. The right panel shows each adventurer's state and HP, the bag with ★ quality and a freshness bar per item, weight against capacity, materials, and the log.
+
+**P5: monsters and combat**
+11. In Meadow Edge, slimes spawn near the party (at most 4) and nothing spawns near the arch. Within an adventurer's Perception, red monster dots appear on the map. Walk away from the party in the Vale and its slimes still follow the pawns; with no party near, monsters vanish after ~15 s.
+12. Debug (F8) → **Spawn Grey Wolf** near your Defensive party. When it attacks, the adventurers fight back: red flashes and damage numbers on hits ("miss" for dodges, yellow "12!" for crits). Killing it logs the drops: wolf pelt/fang appear under Materials.
+13. Switch to **Aggressive**: adventurers walk up to monsters they see and attack first. Switch to **Evasive**: when hit, they run instead of fighting. A Coward adventurer never starts a fight and flees early.
+14. Debug **Damage party 30** a few times: the HP bars drop; at 0 an adventurer lies down ("Downed (30s)" on the map). A standing ally walks over and revives them after 5 s (log: "revived"); damaging the reviver during those 5 s logs "revive was interrupted" and restarts it. If nobody revives within 30 s they are knocked out: they disappear from the field and the toast says they're injured.
+15. Damage until everyone is down: "Your party was wiped out!" Everyone is injured, ~70% of the bag reaches the pantry, and a brown **Lost Pack** stands where they fell (map shows it if a party can see it). Dispatch again within 5 minutes and walk near it: an adventurer loots it.
+16. Party panel: the injured adventurer shows a red "injured" badge and an **Injured** section with a countdown. Dispatching with them in the party is refused. Benching them makes the countdown drop to 2/3. Cook a soup or stew (e.g. Hearty Root Stew) and feed it from the Injured section: the time shrinks (more for better grades). Debug **Injure party 2 min / Heal injuries** helps here.
+17. Riverbend: river crabs spawn (high defence). Killing one can drop River Crab into the bag, so **Crab Cakes** can now be cooked (Fryer: Debug → Unlock all stations).
+18. Recipe scraps sometimes drop ("found a recipe scrap"); read them in the Journal.
+19. **Retreat**: everyone stops fighting and walks toward the arch, then goes back to gathering. **Recall**: they walk to the arch and can still be attacked on the way.
+20. **Return Scroll**: buy one at the Guild Quartermaster (80g) or Debug **+1 Return Scroll**; the map button shows the count. Using it ends the trip instantly and deposits everything, even mid-fight.
+21. Combat-log rule: let a monster hit your party, then within 30 s stop the play session's client (or leave). On a 2-player test the other player still sees your pawns for 30 s; then they vanish. Rejoin: your pantry has the loot (deposited after the 30 s). Leaving with no recent combat deposits immediately, as before.
 
 ## Adding art
 

@@ -15,6 +15,8 @@ local InventoryService = require(script.Parent.InventoryService)
 local PlotService = require(script.Parent.PlotService)
 local GuildService = require(script.Parent.GuildService)
 local ExpeditionService = require(script.Parent.ExpeditionService)
+local MonsterService = require(script.Parent.MonsterService)
+local Consumables = require(ReplicatedStorage.Shared.Data.Consumables)
 
 local DebugService = {}
 
@@ -123,6 +125,53 @@ function DebugService.Init()
 		end
 		DataService.Replicate(player, "roster")
 		say(player, `+{xp} XP to every adventurer.`)
+	end)
+
+	-- P5 combat testing.
+	on("DebugMonster", function(player, kind: string)
+		local pos = ExpeditionService.PartyPosition(player)
+		if not pos then
+			say(player, "Dispatch a party first.")
+			return
+		end
+		local m = MonsterService.Spawn(kind, pos)
+		say(player, if m then `Spawned a {m.def.name} near your party.` else "Unknown monster " .. kind)
+	end)
+
+	on("DebugPartyHp", function(player, amount: number)
+		if not ExpeditionService.Get(player) then
+			say(player, "Dispatch a party first.")
+			return
+		end
+		ExpeditionService.DebugHp(player, math.clamp(math.floor(amount), -10000, 10000))
+		say(player, if amount < 0 then `{-amount} damage to every standing adventurer.` else `Healed {amount} HP.`)
+	end)
+
+	on("DebugInjure", function(player, seconds: number)
+		local data = DataService.Get(player)
+		if not data then
+			return
+		end
+		local now = os.time()
+		for _, id in data.party do
+			local _, a = GuildService.Find(data, id)
+			if a then
+				a.injuredUntil = if seconds > 0 then now + math.clamp(math.floor(seconds), 1, 86400) else 0
+			end
+		end
+		DataService.Replicate(player, "roster")
+		say(player, if seconds > 0 then `Party members injured for {seconds} s.` else "Party injuries healed.")
+	end)
+
+	on("DebugConsumable", function(player, id: string, count: number)
+		local data = DataService.Get(player)
+		local def = Consumables.byId[id]
+		if not data or not def then
+			return
+		end
+		data.consumables[id] = math.max(0, (data.consumables[id] or 0) + math.clamp(math.floor(count), -99, 99))
+		DataService.Replicate(player, "consumables")
+		say(player, `{def.name}: {data.consumables[id]}`)
 	end)
 end
 

@@ -3,7 +3,8 @@
 -- nodes: gathering nodes ValeBuilder scatters inside the zone (placement "river" = along the river
 -- banks, "fishing" = WorldLayout fishing spots). kind maps to a party focus (Hunt/Forage/Fish/Chop).
 -- lighting is applied on the client by ZoneLightingController when a player is inside the zone.
--- Monsters and PvP flags are read by later phases (P5/P7); Old Grove nodes arrive with Tier 3 in P9.
+-- monsters: kinds (Data/Monsters ids) MonsterService spawns near parties in the zone, up to cap alive.
+-- PvP flags are read in P7; Old Grove nodes and monsters arrive with Tier 3 in P9.
 
 export type NodeSpec = { kind: string, loot: string, count: number, respawn: number, placement: string?, model: string }
 export type Lighting = { clockTime: number, brightness: number, ambient: Color3, outdoorAmbient: Color3, density: number, haze: number, color: Color3, decay: Color3 }
@@ -20,6 +21,7 @@ export type Zone = {
 	treeColor: Color3,
 	treeAsset: string, -- Data/Assets name used for this zone's decorative trees
 	nodes: { NodeSpec },
+	monsters: { cap: number, kinds: { string } },
 }
 
 local list: { Zone } = {
@@ -32,6 +34,7 @@ local list: { Zone } = {
 			{ kind = "Hunt", loot = "meadow_warren", count = 10, respawn = 120, model = "Warren" },
 			{ kind = "Chop", loot = "apple_tree", count = 14, respawn = 150, model = "AppleTree" },
 		},
+		monsters = { cap = 4, kinds = { "slime" } },
 	},
 	{
 		id = "Whisperwood", name = "Whisperwood", tier = 2, levels = { 8, 18 }, safe = false, dispatchable = true,
@@ -43,6 +46,7 @@ local list: { Zone } = {
 			{ kind = "Hunt", loot = "deer_trail", count = 7, respawn = 200, model = "DeerTrail" },
 			{ kind = "Chop", loot = "oak_tree", count = 18, respawn = 160, model = "OakTree" },
 		},
+		monsters = { cap = 6, kinds = { "wolf", "giant_wasp" } },
 	},
 	{
 		id = "Riverbend", name = "Riverbend", tier = 2, levels = { 8, 18 }, safe = false, dispatchable = true,
@@ -52,12 +56,14 @@ local list: { Zone } = {
 			{ kind = "Fish", loot = "fishing_spot", count = 4, respawn = 90, placement = "fishing", model = "Dock" },
 			{ kind = "Forage", loot = "watercress_bed", count = 12, respawn = 80, placement = "river", model = "Cress" },
 		},
+		monsters = { cap = 4, kinds = { "river_crab" } },
 	},
 	{
 		id = "OldGrove", name = "Old Grove", tier = 3, levels = { 18, 30 }, safe = false, dispatchable = false,
 		lighting = { clockTime = 17.8, brightness = 0.8, ambient = Color3.fromRGB(40, 35, 55), outdoorAmbient = Color3.fromRGB(60, 55, 80), density = 0.6, haze = 3, color = Color3.fromRGB(120, 110, 150), decay = Color3.fromRGB(60, 50, 80) },
 		trees = 26, treeScale = { 3, 4.5 }, treeColor = Color3.fromRGB(40, 60, 50), treeAsset = "Nature.AncientTree",
 		nodes = {},
+		monsters = { cap = 0, kinds = {} },
 	},
 }
 

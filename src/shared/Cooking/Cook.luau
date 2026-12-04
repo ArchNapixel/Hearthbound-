@@ -556,7 +556,7 @@ export type Plated = {
 }
 
 export type Req = { category: string?, ingredient: string?, method: string, doneness: string?, crust: number?, tender: boolean?, optional: boolean? }
-export type DishDef = { id: string, name: string, tier: number, rusticName: string, components: { Req }, flavor: Flavor, serveTemp: number, garnish: string?, basePrice: number, hints: { string } }
+export type DishDef = { id: string, name: string, tier: number, rusticName: string, components: { Req }, flavor: Flavor, serveTemp: number, garnish: string?, basePrice: number, hints: { string }, restorative: boolean? }
 
 local function identity(req: Req, p: Plated): number
 	if req.ingredient then

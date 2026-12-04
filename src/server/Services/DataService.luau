@@ -53,6 +53,8 @@ local DataService = {}
 local profiles: { [Player]: any } = {}
 local loadedCallbacks: { (Player, PlayerProfile) -> () } = {}
 local releasingCallbacks: { (Player, PlayerProfile) -> () } = {}
+local holds: { [Player]: number } = {}
+local HOLD_MAX = 45 -- seconds a held session may outlive its player
 
 -- Slices of the profile the client may see. Each maps to a function that builds a
 -- client-safe snapshot (keeps internal fields out and payloads small).
@@ -96,6 +98,10 @@ local Replicated: { [string]: (PlayerProfile) -> any } = {
 	gearBag = function(d)
 		return d.gearBag
 	end,
+	-- Overview Map fog of war: scouted map cells ("c<x>_<z>") and gathering node ids.
+	scouted = function(d)
+		return d.scouted
+	end,
 	-- Persisted expedition summary only; live member states stream via ExpeditionState.
 	expedition = function(d)
 		local e = d.expedition
@@ -115,6 +121,20 @@ end
 
 function DataService.OnReleasing(cb: (Player, PlayerProfile) -> ())
 	table.insert(releasingCallbacks, cb)
+end
+
+-- Called from an OnReleasing callback: keeps the profile loaded (DataService.Get still works)
+-- after the player leaves, until the returned function is called or HOLD_MAX passes.
+-- Used by the combat-log rule: a party that just fought stays in the world before depositing.
+function DataService.Hold(player: Player): () -> ()
+	holds[player] = (holds[player] or 0) + 1
+	local done = false
+	return function()
+		if not done then
+			done = true
+			holds[player] = math.max(0, (holds[player] or 1) - 1)
+		end
+	end
 end
 
 function DataService.Get(player: Player): PlayerProfile?
@@ -235,6 +255,11 @@ function DataService.Start()
 				warn("[DataService] release callback failed: " .. tostring(err))
 			end
 		end
+		local deadline = os.clock() + HOLD_MAX
+		while (holds[player] or 0) > 0 and os.clock() < deadline do
+			task.wait(0.5)
+		end
+		holds[player] = nil
 		data.lastSeen = os.time()
 		profiles[player] = nil
 		profile:EndSession()

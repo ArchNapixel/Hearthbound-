@@ -49,6 +49,7 @@ local VALE = Vector3.new(4000, 0, 0)
 local Vale = {
 	origin = VALE,
 	size = Vector2.new(2000, 2000),
+	mapCell = 100, -- Overview Map fog-of-war cell (studs); scouted keys are "c<ix>_<iz>" from the NW corner
 	groundColor = Color3.fromRGB(96, 128, 70),
 	arrival = VALE + Vector3.new(0, 0, 900), -- south edge
 	-- Zones are axis-aligned rectangles (center, size) in world space.

@@ -10,14 +10,14 @@
 | Rojo 7.4.4 | sync to Studio / build | `rojo serve`, `rojo build -o Hearthbound.rbxl` |
 | Wally | packages (`wally.toml`) | `wally install` (creates `ServerPackages/`) |
 | luau-lsp | type-check | `rojo sourcemap -o sourcemap.json` then `luau-lsp analyze --defs=<roblox defs> --sourcemap=sourcemap.json src` |
-| luau | pure-logic tests | `luau tests/cook.test.luau`, `tests/adv.test.luau`, `tests/migration.test.luau` |
+| luau | pure-logic tests | `luau tests/cook.test.luau`, `tests/adv.test.luau`, `tests/combat.test.luau`, `tests/migration.test.luau` |
 
 ## Folder tree
 
 ```
 default.project.json        Rojo tree (ServerPackages mapped into ServerScriptService)
 wally.toml / rokit.toml
-tests/*.test.luau            runnable checks: cooking math, adventurer math, profile migrations (no Studio needed)
+tests/*.test.luau            runnable checks: cooking, adventurer and combat math, Lost Pack split, profile migrations (no Studio needed)
 src/
   shared/                    -> ReplicatedStorage.Shared
     Types.luau               typed schemas (Ingredient, Dish, Adventurer, Gear, PartyExpedition, PlayerProfile)
@@ -25,11 +25,13 @@ src/
     Config.luau              tuning knobs
     Cooking/Cook.luau        PURE simulation: heat, doneness, flavor, taste, matching, grading
     Expedition/Adv.luau      PURE adventurer math: stats, derived, XP curves, perks, gather rolls, recruits, gear rolls
+    Expedition/Combat.luau   PURE combat math: attack rolls (dodge, crit, armor), stances/flee, Lost Pack split, injury timers, drops
     Data/                    all content, data-only
       Ingredients.luau  Dishes.luau  Stations.luau  Upgrades.luau  Library.luau  WorldLayout.luau
       Assets.luau (name -> asset id registry: Food per ingredient x cut, Stations, Props, Nature, Monsters, Sounds, Icons)
       Classes.luau  Traits.luau  Perks.luau  Gear.luau  Zones.luau  LootTables.luau  Names.luau
-      (later: Monsters P5, Customers P6)
+      Monsters.luau (P5: stats, aggro, leash, attack interval, drops, material names)  Consumables.luau (Return Scroll, Recipe Scrap)
+      (later: Customers P6)
   server/                    -> ServerScriptService.Server
     init.server.luau         bootstrap: require Services/*, Init() all, then Start() all
     Data/Migrations.luau     PURE profile migrations (v1 -> v2: stack uids, dish platedAt/servedTemp)
@@ -45,7 +47,9 @@ src/
       KitchenService         authoritative cooking sim, station visuals, kitchen intents
       RecipeService          discovery, journal, hints, mastery, Library, recipe scraps
       GuildService           recruit board, hiring, roster/party, stats, perks, equipment, Quartermaster, bench upkeep, Blacksmith stub prompt
-      ExpeditionService      dispatch, pawns, gathering FSM + cached pathfinding, needs/rations, recall, loot deposit, Waygate/Vale teleports
+      ExpeditionService      dispatch, pawns (4 Hz sim + Field snapshots), gathering/combat FSM, cached pathfinding, needs/rations,
+                             map commands, revive/knockout/wipe, scouting, Return Scroll, combat-log linger, loot deposit, teleports
+      MonsterService         monsters (spawn near parties, aggro/leash AI, damage), Lost Packs, client model templates (FieldModels)
       DebugService           Studio-only debug remotes
   client/                    -> StarterPlayerScripts.Client
     init.client.luau         bootstrap: same Init/Start lifecycle for controllers
@@ -59,11 +63,13 @@ src/
       JournalController      Recipe Journal (J) + Old Library panel
       GuildController        Guild panel (recruits, Quartermaster) + Party panel (P)
       ExpeditionController   Waygate expedition panel + HUD party status
+      FieldController        renders pawns + monsters from Field snapshots (interpolated), hit flashes, damage numbers
+      MapController          Overview Map (M / Scrying Table): fog, markers, commands, live loot panel
       ZoneLightingController per-zone lighting/fog in the Vale
       DebugController        Studio-only debug panel (F8)
 ```
 
-Planned services/controllers (later phases): CombatService + MapController (P5), TavernService/CustomerAI (P6), PvPService (P7), OfflineService (P8), BlacksmithService (P9).
+Planned services/controllers (later phases): TavernService/CustomerAI (P6), PvPService (P7), OfflineService (P8), BlacksmithService (P9).
 
 ## Rules every module follows
 
@@ -106,20 +112,24 @@ Profile migrations live in `src/server/Data/Migrations.luau` (`Steps[n]` upgrade
 | KitchenPlate | C→S | entries[], positions[], garnishId? | 2 |
 | LibraryRead | C→S | bookId | 2 |
 | ScrapRead | C→S | – | 2 |
-| ExpeditionState | S→C | live party summary or false (~1 Hz) | – |
+| ExpeditionState | S→C | live party summary or false (~1 Hz): members (HP, state), bag, materials, log, stance, scrolls, monsters/packs within Perception, waypoint | – |
+| Field | S→C (all) | 4 Hz snapshot: pawns `{k,o,n,c,x,z,s,hp,mh}`, monsters `{k,kind,x,z,hp,mh}`, hits `{k,d,c,m}` | – |
 | GuildHire | C→S | board slot 1..4 | 2 |
 | GuildDismiss | C→S | adventurerId | 2 |
-| GuildBuyGear | C→S | gearId | 4 |
+| GuildBuyGear | C→S | gearId or consumableId (Return Scroll) | 4 |
 | PartySet | C→S | adventurerId, inParty | 4 |
 | SpendStat | C→S | adventurerId, stat, points | 8 |
 | ChoosePerk | C→S | adventurerId, perkId | 2 |
 | Equip | C→S | adventurerId, gearUid, slot | 6 |
 | Unequip | C→S | adventurerId, slot | 6 |
+| TreatInjury | C→S | adventurerId, restorative dishUid | 2 |
 | Dispatch | C→S | zoneId, focus, rationDishUids[] | 1 |
 | Recall | C→S | – | 1 |
-| DebugGold / DebugGive / DebugUnlockAll / DebugJournal / DebugReset / DebugRecruits / DebugAdvXP | C→S | Studio only (rejected elsewhere) | 1–8 |
+| MapCommand | C→S | kind ("move" x z · "gather" nodeId · "focus" · "stance" · "retreat" · "recall"), text?, x?, z? | 4 |
+| UseReturnScroll | C→S | – | 1 |
+| DebugGold / DebugGive / DebugUnlockAll / DebugJournal / DebugReset / DebugRecruits / DebugAdvXP / DebugMonster / DebugPartyHp / DebugInjure / DebugConsumable | C→S | Studio only (rejected elsewhere) | 1–8 |
 
-Planned (added with their phase): `MapCommand {move|gather|focus|stance|retreat|recall}`, `UseReturnScroll`, `MapState` S→C (P5); `MenuSet`, `PriceSet`, `BuyUpgrade`, `ServeDish`, `TavernState` S→C (P6); `LootPack` (P7); `ExpeditionReport` S→C (P8); `CraftGear` (P9).
+Planned (added with their phase): `MenuSet`, `PriceSet`, `BuyUpgrade`, `ServeDish`, `TavernState` S→C (P6); `LootPack` (P7); `ExpeditionReport` S→C (P8); `CraftGear` (P9).
 
 ## Cooking math (src/shared/Cooking/Cook.luau)
 
@@ -134,6 +144,19 @@ Planned (added with their phase): `MapCommand {move|gather|focus|stance|retreat|
 - **Grade:** quality and freshness 20%, doneness 25% (× cut consistency), flavor 25%, texture 10%, serving temperature 10%, plating 10%. Letter thresholds are S ≥ 92, A ≥ 82, B ≥ 68, C ≥ 52, D ≥ 36.
 - **Cut rhythm:** the score is based on the intervals between taps received by the server (40 ms of jitter is forgiven). Constant latency cancels out, and client timestamps are never trusted.
 
+## Combat (P5, src/shared/Expedition/Combat.luau)
+
+- **Attack roll:** the defender's dodge (AGI) is rolled first; then crit (×1.75); damage = attack × U(0.85, 1.15) × 50 / (50 + DEF), at least 1. Adventurers attack every 1.6 s / (1 + 1% AGI) (≥ 0.8 s); monsters use their own interval.
+- **Stances:** Aggressive hunts monsters within min(Perception, 45) studs; Defensive fights back and helps allies being hit within 35 studs; Evasive never fights and runs when hit. Flee thresholds (HP fraction): Aggressive 10%, Defensive 25%, + the trait `flee` mod (Coward +30%, and Cowards never start fights).
+- **Downed → knocked out:** at 0 HP an adventurer bleeds out for 30 s. The nearest free ally walks over and channels 5 s (any hit on the reviver restarts it) to revive at 30% HP. Bleeding out = knocked out: `injuredUntil = now + 10 min`, the pawn leaves the field. Injured adventurers can't be dispatched; benching rescales the remaining time ×1/1.5, and a restorative dish (soups/stews, `Dishes.restorative`) cuts it by 10–60% by grade.
+- **Wipe:** when nobody is left standing, 30% of the bag's item count (largest-remainder split) drops as a Lost Pack for 5 minutes; any party that sees it loots it. The party comes home injured with the rest.
+- **Drops:** each monster drop is rolled independently: ingredients into the bag (weight-capped), materials into `exp.materials`, recipe scraps straight into `profile.consumables`.
+- **Combat-log rule:** `exp.lastCombatAt` is set on every hit given or taken. If the owner leaves within 30 s of it, the party stays in the world (still simulated, still vulnerable) for 30 s, and `DataService.Hold` keeps the profile loaded until it deposits. P7 (PvP) and P8 (offline) build on this: a PvP-flagged party should linger the same way, and the offline simulation should start only after the linger ends.
+
+## Field networking (P5)
+
+Pawns and monsters are plain server tables simulated at 4 Hz (`ExpeditionService` loop, which also drives `MonsterService.Tick`). Each tick one `Field` snapshot goes to every client; `FieldController` clones `ReplicatedStorage.FieldModels.<Pawn|monsterId>` and interpolates each entity from its drawn position to the new one over 0.25 s. There are no server-side pawn or monster Instances, so nothing writes a CFrame per frame.
+
 ## Asset pipeline
 
 - `src/shared/Data/Assets.luau` maps dotted names to ids: `Food.<ingredient>.<cut>`, `Stations.<kind>`, `Props.*`, `Nature.*`, `Monsters.*`, `Sounds.*`, `Icons.*`. An entry is a Model asset id (loaded with `InsertService:LoadAsset`) or `{ id, kind = "Mesh", texture? }` (built with `AssetService:CreateMeshPartAsync`). 0 means none.
@@ -142,6 +165,7 @@ Planned (added with their phase): `MapCommand {move|gather|focus|stance|retreat|
 - **Stations:** the root Part (prompt host, `Station` attribute) always exists. With art, it turns invisible and the art sits inside it. A `Glow` BasePart inside the art becomes the heat plate; otherwise the greybox plate is added.
 - **Food:** `Food.<ing>.<cut>`, else `Food.<ing>.Whole`, else a block. The size scales with the cut. Browning is applied with `AssetLoader.Tint` from each part's original colour (SurfaceAppearance.Color for textured meshes).
 - **Gathering nodes:** the whole node art fades (`AssetLoader.Fade`) while the node regrows.
+- **Pawns and monsters:** `Props.Pawn` and `Monsters.*` become `ReplicatedStorage.FieldModels` templates (pivot at the bottom centre, non-colliding, with an AnimationController + Animator added when missing). A part named `Body` in the pawn is tinted with the class colour. `Props.LostPack` is the Lost Pack.
 - **Not routed (still plain parts):** ground, roads, the town square, water, plot lots and fences, seats, the waygate/arrival portal planes, and invisible anchors.
 
 ## Defaults chosen (instead of blocking questions)
@@ -160,7 +184,9 @@ Planned (added with their phase): `MapCommand {move|gather|focus|stance|retreat|
 | P1 Hub greybox, plot claiming, ProfileStore | Verified in Studio |
 | P2 Ingredients, cutting, stove, pot, grading, dishes | Verified in Studio (26 archetypes; Meadow/Whisperwood/Riverbend dishes become cookable with P4 loot) |
 | P3 Discovery, Journal, taste feedback, Library | Verified in Studio |
-| P4 Guild, adventurers, Thornwood Vale, gathering AI | Built, needs Studio test |
-| P5–P10 | Not started |
+| P4 Guild, adventurers, Thornwood Vale, gathering AI | Verified in Studio |
+| Step 0 prep (asset registry, 4 Hz pawn networking, in-place Party panel) | Built, needs Studio test |
+| P5 Overview Map, commands, monsters, combat, injuries, Lost Packs | Built, needs Studio test |
+| P6–P10 | Not started |
 
 Already in place for later phases: oven, fryer and smoker simulation (they unlock with the P6 upgrades), preservation, mastery tracking, and the sizzle/steam/smoke/browning visuals.

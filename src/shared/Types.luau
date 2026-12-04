@@ -158,6 +158,7 @@ export type PartyExpedition = {
 	rations: { DishItem },
 	zone: string,
 	log: { string },
+	lastCombatAt: number?, -- os.time() of the last hit given or taken (combat-log rule, P5)
 }
 
 export type CustomerDef = {

@@ -410,9 +410,14 @@ Overview Map (M key and Scrying Table) with fog of war from `profile.scouted`, t
 
 ---
 
-## 10. Update: asset pipeline (2026-12-04)
+## 10. Update: Step 0 prep + P5 (2026-12-04)
 
-**Status:** code complete, type check clean, `rojo build` passes, all tests pass. Not yet run in Studio. Every id is 0, so the game should look and behave exactly as the P4 greybox.
+**Status:** P4 was verified in Studio and committed (`85e8dd0 second`). Everything in this section is **code complete but NOT tested in Studio**: type check 0 errors, `rojo build` passes, and all four test files pass (`cook`, `adv`, `combat`, `migration`). The asset pipeline (10.1) is committed (`fb891ff`); everything from 10.2 on is uncommitted. The user commits and pushes. Rojo stays at 7.4.4. This section supersedes earlier status lines where they differ.
+
+### 10.1 Asset pipeline (Step 0, item 1)
+
+
+Every id is 0, so the game should look and behave exactly as the P4 greybox.
 
 - **`src/shared/Data/Assets.luau`:** a name → asset id registry.
   - `Food` has an entry for every ingredient and every cut (Whole/Chunk/Fillet/Slice/Dice/Mince). It is generated from `Ingredients`; real ids go in `FoodOverrides`.
@@ -445,3 +450,83 @@ Overview Map (M key and Scrying Table) with fog of war from `profile.scouted`, t
   - `InsertService` only loads assets owned by the experience's creator/group, or free ones.
   - Textured MeshParts without a SurfaceAppearance won't show browning, because Roblox ignores Color when a TextureID is set.
   - Icons are registered but no UI uses them yet.
+- **P5 additions to the registry:** `Props.Pawn` (field adventurer; a part named `Body` gets the class colour), `Props.LostPack`, and the existing `Monsters.*` are now used. Pawn and monster art becomes client-cloneable templates in `ReplicatedStorage.FieldModels` (see 10.2).
+
+### 10.2 Pawn networking (Step 0, item 2)
+
+- Pawns are no longer server Instances. Each is a plain table simulated in one 4 Hz loop (`TICK = 0.25`, real `dt` from `task.wait`) that moves pawns, ticks monsters, runs the FSM, and sends one `Field` snapshot to every client: pawns `{k, o, n, c, x, z, s, hp, mh}`, monsters `{k, kind, x, z, hp, mh}`, and the hits since the last snapshot `{k, d, c, m}`. The server never writes a CFrame per frame (the old Heartbeat `PivotTo` is gone).
+- `FieldController` (client) clones `ReplicatedStorage.FieldModels.<Pawn | monsterId>` into a local `Workspace.FieldClient` and glides each entity from its drawn position to the new target over one snapshot period (0.25 s), facing its movement. Downed pawns lie down. Name/state labels and HP bars are client BillboardGuis.
+- Templates are built on the server by `MonsterService.Template(name, assetName, fallback)`: AssetLoader art or the greybox, pivot at the bottom centre, non-colliding, with an AnimationController + Animator added when missing ("AnimationController-ready").
+- A path-request token (`pathId`) discards a late async path when the pawn has been given a new route meanwhile (chases and flights use straight lines).
+
+### 10.3 Party panel (Step 0, item 3)
+
+The panel rebuilds only when a structural signature changes (selection, dismiss arming, party list, expedition members, gear uids, restorative dishes, and per adventurer: level, stat points, pending perk, stats, perk count, equipment, injured or not). Otherwise `dyn` updaters refresh the stamina bars, XP bar and text, needs, and the injury countdown in place (every roster update, plus a 1 s ticker while open).
+
+### 10.4 P5: what exists now
+
+**Data:**
+
+| Module | Contents |
+|---|---|
+| `Data/Monsters` (new) | slime (Meadow), wolf and giant wasp (Whisperwood), river crab (Riverbend): level, HP, attack, defense, crit, dodge, speed, aggro radius, leash, attack interval, XP, drops (Ingredient / Material / Consumable with chance and count), asset name, greybox look. Plus material display names. |
+| `Data/Consumables` (new) | Return Scroll (80g at the Quartermaster), Recipe Scrap (drop only) |
+| `Data/Zones` | `monsters = { cap, kinds }` per zone: Meadow 4, Whisperwood 6, Riverbend 4, Old Grove 0 |
+| `Data/Dishes` | `restorative = true` on Hearty Root Stew, Rabbit & Root Stew, Creamy Mushroom Soup, Braised Venison Shank, Watercress Soup, Old Grove Feast Stew |
+| `Data/WorldLayout` | `Vale.mapCell = 100` (fog-of-war cell size) |
+| `Types` | `PartyExpedition.lastCombatAt?`, `DishArchetype.restorative?` (no migration needed: both optional) |
+
+**Pure math** (`src/shared/Expedition/Combat.luau`, tested by `tests/combat.test.luau`):
+- `roll`: dodge, then crit ×1.75, ±15% spread, armor `50 / (50 + DEF)`, minimum 1.
+- `attackInterval` (1.6 s / (1 + 1%·AGI), ≥ 0.8 s), `shouldFlee`/`fleeThreshold` (Aggressive 10%, Defensive 25%, Evasive always when hit, + trait `flee`), `engages` (Evasive never; Aggressive non-cowards seek fights; anyone else only when attacked).
+- `splitBag` (Lost Pack): drops exactly round(30% of the item count), floors per stack, the remainder to the largest fractional parts; conserves items. Tested on fixed and 500 random bags.
+- `rebaseInjury` (bench ×1.5 recovery as a timestamp rebase), `treat` (S 60% … F 10% of the remaining time), `rollDrops`.
+
+**Server:**
+
+*`MonsterService` (new):* monsters are tables (no Humanoid, no server model). Spawning happens only in zones with standing adventurers: one every 6 s per zone up to the cap, 45–85 studs from a random adventurer, inside the zone, off the water, not within 120 studs of the arch, and not inside anyone's aggro range. A monster with no adventurer within 220 studs for 15 s despawns. AI: wander near home; aggro the nearest standing adventurer within its radius; chase in a straight line (it won't step into water); attack in melee range every `interval`; past its leash it walks home and heals fully. Lost Packs: a world object with a billboard, expiring after 5 minutes. It never requires ExpeditionService: hits on adventurers go through the `OnHit` hook that ExpeditionService sets.
+
+*`ExpeditionService`:*
+- **FSM priorities each tick:** Downed (bleed-out) → needs and HP regen (1%/s after 8 s unhit) → Flee → Revive a downed ally (nearest free adventurer not being hit) → Fight (stance rules; Defensive/Aggressive also help allies being hit within 35 studs; Aggressive hunts within min(Perception, 45)) → work (Travel, Move, Retreat, Seek, ToPack, ToNode, Gather, Return, Exhausted).
+- **Combat:** adventurer attacks use `Adv.derived` attack/crit vs the monster's defense/dodge. Kills give every standing member the monster's XP and roll its drops: ingredients into the bag (quality from the monster level, weight-capped; a full bag starts the return), materials into `exp.materials`, recipe scraps into `profile.consumables` (they feed `ScrapRead`).
+- **Downed / knocked out / wipe:** as in ARCHITECTURE "Combat". A KO sets `injuredUntil = now + 10 min`; the pawn leaves the field. When nobody is standing: Lost Pack with 30% of the bag, every member injured, the rest deposited.
+- **Map commands** (`MapCommand`): move (waypoint; switches `exp.zone` when it's in another dispatchable zone and anchors node picking near it), gather (nearest free adventurer to a scouted node), focus, stance, retreat (stop fighting, walk up to 120 studs toward the arch, no new fights for 12 s, then gather again), recall (walk to the arch, still vulnerable). `UseReturnScroll` ends the trip at once and deposits everything (downed adventurers are rescued without injury).
+- **Scouting:** each second, standing adventurers mark 100-stud map cells (`c<ix>_<iz>`) and nodes within Perception in `profile.scouted`, which now replicates. The node list (`valeNodes`) is sent once on load.
+- **Summary** (`ExpeditionState`, 1 Hz) now carries HP, bleed timers, bag items with harvest time (for freshness bars), materials, stance, Return Scroll count, the monster ids and Lost Packs within any standing adventurer's Perception, and the waypoint.
+- **Dispatch** refuses injured party members.
+- **Scrying Table:** the temporary "Recall Party" prompt is replaced by "Overview Map".
+
+*Combat-log rule (groundwork for P7/P8):* `exp.lastCombatAt` is set on every hit given or taken. If the owner leaves within 30 s of it, the party stays in the world for 30 s more (still simulated and attackable), then deposits. `DataService.Hold(player)` (new) keeps the profile loaded until then (cap 45 s); `Net.Fire` became a no-op for departed players. On server shutdown the linger is skipped. **For P7:** a PvP-flagged party should use the same path, and loot taken from a lingering party must be written before the hold is released. **For P8:** the offline simulation should start after the linger ends, not at leave time.
+
+*`GuildService`:* PartySet rebases an injured adventurer's timer (bench ×1.5); `TreatInjury` (new remote) feeds a restorative dish; the Quartermaster sells consumables through `GuildBuyGear`.
+
+*`DebugService`:* `DebugMonster` (spawn near your party), `DebugPartyHp` (± HP through the normal hit path), `DebugInjure` (seconds, 0 heals), `DebugConsumable` (Return Scrolls, scraps). The panel has a button per monster plus damage/heal, injure/heal and +1 scroll/scrap.
+
+**Client:**
+
+| Controller | What it does |
+|---|---|
+| `MapController` (new) | Map from `WorldLayout.Vale` (zones, names, roads, river, bridge, lake, arena, arch), fog cells, scouted node dots, adventurer markers with HP bars, monster and Lost Pack markers, waypoint. Tap = waypoint; tap within 16 px of a scouted node = gather. Side panel: focus, stance (with descriptions), Retreat, Recall, Return Scroll (count), adventurers with HP, bag with ★ and freshness bars, weight bar, materials, log. M key, HUD button, Scrying Table. |
+| `FieldController` (new) | See 10.2; also hit flashes (Highlight) and floating damage numbers ("miss", yellow crits). |
+| `ExpeditionController` | Live view shows HP and an "Open Overview Map" button; the HUD line shows "n in combat"; planning lists injured members. |
+| `GuildController` | 10.3, the injury section with Treat buttons, an "injured" badge, Perception in Derived, consumables at the Quartermaster. |
+| `DebugController` | P5 buttons. |
+
+### 10.5 Bug fixed while doing this
+
+- **Root cause:** `ExpeditionService` had its own `PlayerRemoving` handler that aborted the party *without* depositing, and Roblox doesn't guarantee it runs after DataService's release callback, so a leave could discard the bag. It is removed; DataService's release is now the only exit path.
+
+### 10.6 Limits and things to watch in Studio
+
+1. **Nothing in this section has run in Studio.** Likely trouble spots: the map tap coordinates (`input.Position − map.AbsolutePosition` under the ScreenGui's `IgnoreGuiInset`), billboard heights on the greybox models, pawn feet sinking 1 stud on the bridge deck (clients place models at ground height 0), and balance of the monster numbers.
+2. **Monsters move in straight lines** and stop at water instead of pathfinding; chasing and fleeing adventurers also walk straight and can wade through the river.
+3. **HP isn't persisted:** every trip starts at full HP; only injuries persist.
+4. **Visibility:** the map filters monsters and packs by Perception on the server, but the 3D world shows every monster to anyone standing in the Vale. Enemy *parties* on the map are P7.
+5. **Map controls are mouse/touch:** waypoints and node taps need a pointer; the side-panel buttons work with a gamepad.
+6. **Lost Packs** are looted automatically by any party that sees one, and are lost on a server restart.
+7. **Balance** (monster stats, spawn rates, drop chances, injury length, scroll price) is first-pass for P10.
+8. **Old Grove** has no monsters until P9 (Thornback Boar).
+
+### 10.7 Next: P6
+
+Customers and the tavern day: archetypes, the daily menu and prices, the 12-minute day cycle, reputation, the Ledger with upgrade purchases, dish cooling on the pass, and customer-request clues.

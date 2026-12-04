@@ -1,7 +1,8 @@
 --!strict
 -- Waygate "Expedition" panel: choose zone, focus and rations, then dispatch; while a party is out
 -- it shows live member states, the bag, carry weight and a log, with a Recall button.
--- A small HUD line shows the party status anywhere. (The full Overview Map replaces this in P5.)
+-- A small HUD line shows the party status anywhere. Commands and the loot panel live on the
+-- Overview Map (MapController, M key).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -50,10 +51,12 @@ function ExpeditionController.Start()
 		local members = row(150)
 		Make.text(members, "<b>Party</b> (set members in the Party panel, P)", UDim2.new(1, -24, 0, 32), UDim2.fromOffset(12, 6), 24, T.gold)
 		local names = {}
+		local now = workspace:GetServerTimeNow()
 		for _, id in party do
 			for _, a in roster do
 				if a.id == id then
-					table.insert(names, `{a.name} (Lv {a.level} {a.class}, stamina {math.floor(a.stamina)})`)
+					local hurt = if a.injuredUntil > now then `  <font color="#e65f50">injured {math.ceil((a.injuredUntil - now) / 60)} min - bench or treat in the Party panel</font>` else ""
+					table.insert(names, `{a.name} (Lv {a.level} {a.class}, stamina {math.floor(a.stamina)}){hurt}`)
 				end
 			end
 		end
@@ -138,7 +141,7 @@ function ExpeditionController.Start()
 		Make.text(mem, "<b>Members</b>", UDim2.new(1, -24, 0, 32), UDim2.fromOffset(12, 6), 22, T.gold)
 		for i, m in s.members do
 			local buff = if m.buff > 1 then string.format("  · fed x%.2f", m.buff) else ""
-			Make.text(mem, `{m.name} (Lv {m.level} {m.class}) - <b>{m.state}</b>  · stamina {m.stamina} · hunger {m.hunger} · morale {m.morale}{buff}`, UDim2.new(1, -24, 0, 40), UDim2.fromOffset(12, 6 + i * 44), 20)
+			Make.text(mem, `{m.name} (Lv {m.level} {m.class}) - <b>{m.state}</b>  · HP {m.hp}/{m.maxHp} · stamina {m.stamina} · hunger {m.hunger} · morale {m.morale}{buff}`, UDim2.new(1, -24, 0, 40), UDim2.fromOffset(12, 6 + i * 44), 20)
 		end
 		local bag = row(50 + math.max(1, math.ceil(#s.bag / 3)) * 34)
 		Make.text(bag, "<b>Carried</b>", UDim2.new(1, -24, 0, 32), UDim2.fromOffset(12, 6), 22, T.gold)
@@ -150,7 +153,11 @@ function ExpeditionController.Start()
 		for i, line in s.log do
 			Make.text(lg, line, UDim2.new(1, -24, 0, 26), UDim2.fromOffset(12, 10 + i * 28), 18, T.dim)
 		end
-		Make.text(content, "Monsters, combat and the tactical Overview Map arrive in Phase 5. You can also recall from your tavern's Scrying Table.", UDim2.new(1, -16, 0, 40), nil, 18, T.dim)
+		local mapRow = row(90)
+		Make.button(mapRow, "Open Overview Map (M)", UDim2.fromOffset(360, 66), UDim2.fromOffset(12, 12), function()
+			UI.Open("Map")
+		end)
+		Make.text(mapRow, "Waypoints, stance, retreat, Return Scrolls and the loot panel are on the map (also at your tavern's Scrying Table).", UDim2.new(1, -400, 1, 0), UDim2.fromOffset(390, 0), 18, T.dim)
 	end
 
 	render = function()
@@ -171,13 +178,16 @@ function ExpeditionController.Start()
 		live = s
 		if s then
 			hud.Visible = true
-			local working = 0
+			local working, fighting = 0, 0
 			for _, m in s.members do
 				if m.state == "Gather" or m.state == "ToNode" or m.state == "Seek" then
 					working += 1
+				elseif m.state == "Fight" or m.state == "Downed" or m.state == "Flee" or m.state == "Revive" then
+					fighting += 1
 				end
 			end
-			hudText.Text = `Party · {s.zone} · {if s.returning then "returning" else working .. " gathering"} · {s.weight}/{s.capacity} kg`
+			local doing = if s.returning then "returning" elseif fighting > 0 then `<font color="#e65f50">{fighting} in combat</font>` else working .. " gathering"
+			hudText.Text = `Party · {s.zone} · {doing} · {s.weight}/{s.capacity} kg`
 		else
 			hud.Visible = false
 		end

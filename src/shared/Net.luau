@@ -24,6 +24,7 @@ local Contract: { [string]: Spec } = {
 	GradeReveal = { kind = "Event", dir = "S2C" }, -- (result table)
 	OpenPanel = { kind = "Event", dir = "S2C" }, -- (panel: string) server-side prompt opened a UI
 	ExpeditionState = { kind = "Event", dir = "S2C" }, -- (live party summary | false) ~1 Hz while a party is out
+	Field = { kind = "Event", dir = "S2C" }, -- (snapshot) 4 Hz to everyone: pawn + monster positions/HP and hits since the last one
 
 	-- ===== Client -> Server (intents) =====
 	MarketBuy = { kind = "Event", dir = "C2S", rate = 6, args = { "string", "number" } }, -- (ingredientId, units)
@@ -55,15 +56,20 @@ local Contract: { [string]: Spec } = {
 	-- ===== Guild, party, equipment (P4) =====
 	GuildHire = { kind = "Event", dir = "C2S", rate = 2, args = { "number" } }, -- (board slot 1..4)
 	GuildDismiss = { kind = "Event", dir = "C2S", rate = 2, args = { "string" } }, -- (adventurerId)
-	GuildBuyGear = { kind = "Event", dir = "C2S", rate = 4, args = { "string" } }, -- (gearId)
+	GuildBuyGear = { kind = "Event", dir = "C2S", rate = 4, args = { "string" } }, -- (gearId | consumableId)
 	PartySet = { kind = "Event", dir = "C2S", rate = 4, args = { "string", "boolean" } }, -- (adventurerId, inParty)
 	SpendStat = { kind = "Event", dir = "C2S", rate = 8, args = { "string", "string", "number" } }, -- (adventurerId, stat, points)
 	ChoosePerk = { kind = "Event", dir = "C2S", rate = 2, args = { "string", "string" } }, -- (adventurerId, perkId)
 	Equip = { kind = "Event", dir = "C2S", rate = 6, args = { "string", "string", "string" } }, -- (adventurerId, gearUid, slot)
 	Unequip = { kind = "Event", dir = "C2S", rate = 6, args = { "string", "string" } }, -- (adventurerId, slot)
-	-- ===== Expedition (P4; the Overview Map adds more commands in P5) =====
+	TreatInjury = { kind = "Event", dir = "C2S", rate = 2, args = { "string", "string" } }, -- (adventurerId, restorative dishUid)
+	-- ===== Expedition (P4) + Overview Map commands (P5) =====
 	Dispatch = { kind = "Event", dir = "C2S", rate = 1, args = { "string", "string", "table" } }, -- (zoneId, focus, rationDishUids)
 	Recall = { kind = "Event", dir = "C2S", rate = 1, args = {} },
+	-- (kind, text?, x?, z?): "move" x z · "gather" nodeId · "focus" Hunt|Forage|Fish|Chop
+	-- · "stance" Aggressive|Defensive|Evasive · "retreat" · "recall"
+	MapCommand = { kind = "Event", dir = "C2S", rate = 4, args = { "string", "string?", "number?", "number?" } },
+	UseReturnScroll = { kind = "Event", dir = "C2S", rate = 1, args = {} },
 
 	-- ===== Studio-only debug (DebugService rejects every call outside Studio) =====
 	DebugGold = { kind = "Event", dir = "C2S", rate = 4, args = { "number" } }, -- (amount)
@@ -73,6 +79,10 @@ local Contract: { [string]: Spec } = {
 	DebugReset = { kind = "Event", dir = "C2S", rate = 1, args = {} },
 	DebugRecruits = { kind = "Event", dir = "C2S", rate = 1, args = {} },
 	DebugAdvXP = { kind = "Event", dir = "C2S", rate = 2, args = { "number" } }, -- (xp to every rostered adventurer)
+	DebugMonster = { kind = "Event", dir = "C2S", rate = 2, args = { "string" } }, -- (monsterId) spawn near your party
+	DebugPartyHp = { kind = "Event", dir = "C2S", rate = 4, args = { "number" } }, -- (+heal / -damage to every standing pawn)
+	DebugInjure = { kind = "Event", dir = "C2S", rate = 2, args = { "number" } }, -- (seconds; 0 heals) every party member
+	DebugConsumable = { kind = "Event", dir = "C2S", rate = 4, args = { "string", "number" } }, -- (consumableId, count)
 	ScrapRead = { kind = "Event", dir = "C2S", rate = 2, args = {} },
 }
 
@@ -225,7 +235,11 @@ function Net.Handle(name: string, handler: (Player, ...any) -> any)
 	end
 end
 
+-- No-op for a player who already left (a party can linger in the world after its owner leaves).
 function Net.Fire(name: string, player: Player, ...: any)
+	if player.Parent == nil then
+		return
+	end
 	(remote(name) :: RemoteEvent):FireClient(player, ...)
 end
 

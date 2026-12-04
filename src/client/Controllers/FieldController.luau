@@ -1,0 +1,227 @@
+--!strict
+-- Draws adventurer pawns and monsters in Thornwood Vale from the server's 4 Hz Field snapshots.
+-- Models are local clones of ReplicatedStorage.FieldModels (the server builds them through
+-- AssetLoader). Each snapshot becomes the new target: an entity glides from where it is drawn now
+-- to the target over one snapshot period, so motion is smooth with no per-frame server writes.
+-- Hits flash the model and float a damage number. MapController reads positions from here.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Net = require(ReplicatedStorage.Shared.Net)
+local Classes = require(ReplicatedStorage.Shared.Data.Classes)
+local Monsters = require(ReplicatedStorage.Shared.Data.Monsters)
+
+local PERIOD = 0.25 -- server snapshot interval
+local DRAW_RANGE = 700 -- models farther than this from the camera are not re-pivoted
+
+type Entity = {
+	model: Model,
+	host: BasePart?,
+	label: TextLabel,
+	hpFill: Frame,
+	from: Vector3,
+	to: Vector3,
+	pos: Vector3,
+	t0: number,
+	yaw: number,
+	data: any, -- last snapshot entry
+	isPawn: boolean,
+}
+
+local FieldController = {}
+local entities: { [string]: Entity } = {}
+local folder: Folder
+
+-- Interpolated ground position of a pawn (adventurer id) or monster id, if it is in the field.
+function FieldController.Position(key: string): Vector3?
+	local e = entities[key]
+	return if e then e.pos else nil
+end
+
+-- Last snapshot entry for an entity: pawns { k, o, n, c, x, z, s, hp, mh }, monsters { k, kind, x, z, hp, mh }.
+function FieldController.Info(key: string): any
+	local e = entities[key]
+	return if e then e.data else nil
+end
+
+local function billboard(host: Instance, height: number): (TextLabel, Frame)
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.fromOffset(200, 54)
+	bb.StudsOffsetWorldSpace = Vector3.new(0, height + 1.5, 0)
+	bb.MaxDistance = 160
+	bb.AlwaysOnTop = false
+	local l = Instance.new("TextLabel")
+	l.Size = UDim2.new(1, 0, 0, 40)
+	l.BackgroundTransparency = 1
+	l.TextColor3 = Color3.new(1, 1, 1)
+	l.TextStrokeTransparency = 0.4
+	l.Font = Enum.Font.GothamBold
+	l.TextScaled = true
+	l.Parent = bb
+	local back = Instance.new("Frame")
+	back.Size = UDim2.new(0.6, 0, 0, 8)
+	back.Position = UDim2.new(0.2, 0, 0, 44)
+	back.BackgroundColor3 = Color3.fromRGB(30, 20, 20)
+	back.BorderSizePixel = 0
+	back.Parent = bb
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.BackgroundColor3 = Color3.fromRGB(120, 200, 110)
+	fill.BorderSizePixel = 0
+	fill.Parent = back
+	bb.Parent = host
+	return l, fill
+end
+
+local function create(key: string, template: string, d: any, isPawn: boolean): Entity?
+	local models = ReplicatedStorage:FindFirstChild("FieldModels")
+	local t = models and models:FindFirstChild(template)
+	if not t or not t:IsA("Model") then
+		return nil
+	end
+	local model = t:Clone()
+	model.Name = key
+	if isPawn then
+		local class = Classes.byId[d.c]
+		local body = model:FindFirstChild("Body", true)
+		if class and body and body:IsA("BasePart") then
+			body.Color = Color3.fromRGB(class.color[1], class.color[2], class.color[3])
+		end
+	end
+	local _, size = model:GetBoundingBox()
+	local host = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+	local label, fill = billboard(host or model, size.Y)
+	local pos = Vector3.new(d.x, 0, d.z)
+	model:PivotTo(CFrame.new(pos))
+	model.Parent = folder
+	local e: Entity = { model = model, host = host, label = label, hpFill = fill, from = pos, to = pos, pos = pos, t0 = os.clock(), yaw = 0, data = d, isPawn = isPawn }
+	entities[key] = e
+	return e
+end
+
+local function refreshLabel(e: Entity)
+	local d = e.data
+	local frac = math.clamp(d.hp / math.max(1, d.mh), 0, 1)
+	e.hpFill.Size = UDim2.fromScale(frac, 1)
+	e.hpFill.BackgroundColor3 = if frac > 0.5 then Color3.fromRGB(120, 200, 110) elseif frac > 0.25 then Color3.fromRGB(240, 190, 70) else Color3.fromRGB(230, 90, 80)
+	if e.isPawn then
+		e.label.Text = `{d.n}\n{d.s}`
+	else
+		local def = Monsters.byId[d.kind]
+		e.label.Text = if def then def.name else d.kind
+		e.label.TextColor3 = Color3.fromRGB(255, 170, 150)
+	end
+end
+
+local function upsert(key: string, template: string, d: any, isPawn: boolean, now: number)
+	local e = entities[key] or create(key, template, d, isPawn)
+	if not e then
+		return
+	end
+	e.from = e.pos
+	e.to = Vector3.new(d.x, 0, d.z)
+	e.t0 = now
+	e.data = d
+	refreshLabel(e)
+end
+
+local function popNumber(e: Entity, h: any)
+	local host = e.host
+	if not host then
+		return
+	end
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.fromOffset(120, 50)
+	bb.StudsOffsetWorldSpace = Vector3.new(math.random(-10, 10) / 10, 4, 0)
+	bb.MaxDistance = 160
+	bb.AlwaysOnTop = true
+	local l = Instance.new("TextLabel")
+	l.Size = UDim2.fromScale(1, 1)
+	l.BackgroundTransparency = 1
+	l.Font = Enum.Font.GothamBlack
+	l.TextScaled = true
+	l.TextStrokeTransparency = 0.2
+	l.Text = if h.m then "miss" elseif h.c then `{h.d}!` else tostring(h.d)
+	l.TextColor3 = if h.m then Color3.fromRGB(220, 220, 220) elseif h.c then Color3.fromRGB(255, 210, 60) elseif e.isPawn then Color3.fromRGB(255, 110, 100) else Color3.new(1, 1, 1)
+	l.Parent = bb
+	bb.Parent = host
+	local info = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(bb, info, { StudsOffsetWorldSpace = bb.StudsOffsetWorldSpace + Vector3.new(0, 4, 0) }):Play()
+	TweenService:Create(l, info, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	task.delay(0.95, function()
+		bb:Destroy()
+	end)
+	if not h.m then
+		local hl = Instance.new("Highlight")
+		hl.FillColor = Color3.fromRGB(255, 60, 40)
+		hl.OutlineTransparency = 1
+		hl.FillTransparency = 0.25
+		hl.DepthMode = Enum.HighlightDepthMode.Occluded
+		hl.Parent = e.model
+		TweenService:Create(hl, TweenInfo.new(0.3), { FillTransparency = 1 }):Play()
+		task.delay(0.32, function()
+			hl:Destroy()
+		end)
+	end
+end
+
+function FieldController.Start()
+	folder = Instance.new("Folder")
+	folder.Name = "FieldClient"
+	folder.Parent = workspace
+
+	Net.Listen("Field", function(s: any)
+		local now = os.clock()
+		local seen: { [string]: boolean } = {}
+		for _, p in s.p do
+			seen[p.k] = true
+			upsert(p.k, "Pawn", p, true, now)
+		end
+		for _, m in s.m do
+			seen[m.k] = true
+			upsert(m.k, m.kind, m, false, now)
+		end
+		-- Hits first: a killing blow arrives in the snapshot that no longer lists the monster.
+		for _, h in s.h do
+			local e = entities[h.k]
+			if e then
+				popNumber(e, h)
+			end
+		end
+		for key, e in entities do
+			if not seen[key] then
+				-- Let the last damage number float before the model goes.
+				local model = e.model
+				entities[key] = nil
+				task.delay(0.35, function()
+					model:Destroy()
+				end)
+			end
+		end
+	end)
+
+	RunService.RenderStepped:Connect(function()
+		local now = os.clock()
+		local cam = workspace.CurrentCamera
+		local camPos = if cam then cam.CFrame.Position else Vector3.zero
+		for _, e in entities do
+			local a = math.clamp((now - e.t0) / PERIOD, 0, 1)
+			e.pos = e.from:Lerp(e.to, a)
+			local dir = e.to - e.from
+			if dir.Magnitude > 0.05 then
+				e.yaw = math.atan2(-dir.X, -dir.Z)
+			end
+			if (e.pos - camPos).Magnitude <= DRAW_RANGE then
+				local cf = CFrame.new(e.pos) * CFrame.Angles(0, e.yaw, 0)
+				if e.isPawn and e.data.s == "Downed" then
+					cf *= CFrame.Angles(math.rad(-80), 0, 0) -- lying on the ground
+				end
+				e.model:PivotTo(cf)
+			end
+		end
+	end)
+end
+
+return FieldController

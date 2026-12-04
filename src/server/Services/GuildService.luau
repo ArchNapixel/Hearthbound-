@@ -2,6 +2,8 @@
 -- Guild Hall: recruit board (4 candidates, 20-min refresh, seeded per player), hiring, roster (max 8),
 -- the single active party (max 4), stat points, perks, equipment, the starter-gear Quartermaster,
 -- and bench upkeep (wages, stamina/morale/hunger recovery, quitting at 0 morale).
+-- Injuries (P5): injuredUntil is a timestamp; benching rescales the remaining time (faster
+-- recovery) and a restorative dish (soups/stews) cuts it by a grade-based share.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -10,6 +12,9 @@ local Classes = require(ReplicatedStorage.Shared.Data.Classes)
 local Traits = require(ReplicatedStorage.Shared.Data.Traits)
 local Perks = require(ReplicatedStorage.Shared.Data.Perks)
 local Gear = require(ReplicatedStorage.Shared.Data.Gear)
+local Consumables = require(ReplicatedStorage.Shared.Data.Consumables)
+local Dishes = require(ReplicatedStorage.Shared.Data.Dishes)
+local Combat = require(ReplicatedStorage.Shared.Expedition.Combat)
 local Names = require(ReplicatedStorage.Shared.Data.Names)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -267,6 +272,17 @@ function GuildService.Init()
 
 	Net.On("GuildBuyGear", function(player, gearId: string)
 		local data = DataService.Get(player)
+		local item = Consumables.byId[gearId]
+		if data and item and item.price > 0 and near(player, "GuildHall", GUILD_RANGE) then
+			if not DataService.AddGold(player, -item.price) then
+				notify(player, "Not enough gold.", "bad")
+				return
+			end
+			data.consumables[item.id] = (data.consumables[item.id] or 0) + 1
+			DataService.Replicate(player, "consumables")
+			notify(player, `Bought a {item.name}.`, "good")
+			return
+		end
 		local def = Gear.byId[gearId]
 		if not data or not def or def.price <= 0 or not near(player, "GuildHall", GUILD_RANGE) then
 			return
@@ -298,16 +314,47 @@ function GuildService.Init()
 			return
 		end
 		local idx = table.find(data.party, advId)
+		local now = os.time()
 		if inParty and not idx then
 			if #data.party >= MAX_PARTY then
 				notify(player, `A party holds at most {MAX_PARTY}.`, "bad")
 				return
 			end
 			table.insert(data.party, advId)
+			a.injuredUntil = Combat.rebaseInjury(a.injuredUntil, now, Combat.BENCH_RECOVERY, 1)
 		elseif not inParty and idx then
 			table.remove(data.party, idx)
+			a.injuredUntil = Combat.rebaseInjury(a.injuredUntil, now, 1, Combat.BENCH_RECOVERY)
 		end
-		DataService.Replicate(player, "party")
+		DataService.Replicate(player, "party", "roster")
+	end)
+
+	Net.On("TreatInjury", function(player, advId: string, dishUid: string)
+		local data = DataService.Get(player)
+		if not data then
+			return
+		end
+		local _, a = GuildService.Find(data, advId)
+		local now = os.time()
+		if not a or a.injuredUntil <= now then
+			return
+		end
+		local dish: Types.DishItem? = nil
+		for _, d in data.dishes do
+			if d.uid == dishUid then
+				dish = d
+			end
+		end
+		local def = dish and Dishes.byId[dish.dish]
+		if not dish or not def or not def.restorative then
+			notify(player, "Only soups and stews help an injured adventurer recover.", "bad")
+			return
+		end
+		InventoryService.removeDish(player, dishUid)
+		a.injuredUntil = Combat.treat(a.injuredUntil, now, dish.grade)
+		DataService.Replicate(player, "roster")
+		local left = a.injuredUntil - now
+		notify(player, `{a.name} ate the {dish.name}.` .. (if left > 0 then ` Recovery: {math.ceil(left / 60)} min left.` else " Fully recovered!"), "good")
 	end)
 
 	Net.On("SpendStat", function(player, advId: string, stat: string, points: number)

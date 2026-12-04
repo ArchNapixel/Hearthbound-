@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local Ingredients = require(ReplicatedStorage.Shared.Data.Ingredients)
+local Monsters = require(ReplicatedStorage.Shared.Data.Monsters)
 local Make = require(script.Parent.Parent.UI.Make)
 local UI = require(script.Parent.UIController)
 
@@ -78,6 +79,30 @@ function DebugController.Start()
 	end)
 	act("+5000 adventurer XP", function()
 		Net.Send("DebugAdvXP", 5000)
+	end)
+	-- P5 combat
+	for _, def in Monsters.list do
+		act("Spawn " .. def.name, function()
+			Net.Send("DebugMonster", def.id)
+		end, Color3.fromRGB(120, 60, 60))
+	end
+	act("Damage party 30", function()
+		Net.Send("DebugPartyHp", -30)
+	end, T.bad)
+	act("Heal party", function()
+		Net.Send("DebugPartyHp", 10000)
+	end, Color3.fromRGB(70, 140, 70))
+	act("Injure party 2 min", function()
+		Net.Send("DebugInjure", 120)
+	end)
+	act("Heal injuries", function()
+		Net.Send("DebugInjure", 0)
+	end)
+	act("+1 Return Scroll", function()
+		Net.Send("DebugConsumable", "return_scroll", 1)
+	end)
+	act("+1 Recipe Scrap", function()
+		Net.Send("DebugConsumable", "recipe_scrap", 1)
 	end)
 	local armed = false
 	local resetBtn: TextButton

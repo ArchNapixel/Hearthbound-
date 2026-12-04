@@ -1,22 +1,25 @@
 --!strict
--- Expeditions into Thornwood Vale (P4: gathering only; monsters/combat are P5, PvP P7).
--- One live party per player. Each adventurer is a lightweight anchored pawn (no Humanoid) driven
--- by a server FSM ticked every 0.5 s: Travel -> Seek -> ToNode -> Gather -> ... -> Return -> Arrived.
--- Paths come from PathfindingService (water volumes are impassable) and are cached by grid cell.
--- The bag is persisted in profile.expedition so a crash never loses loot.
--- Leaving the server returns the party immediately with what it carried; the offline
--- simulation that keeps it gathering while you're away is P8.
+-- Expeditions into Thornwood Vale: gathering (P4), monsters, combat and Overview Map commands (P5).
+-- One live party per player. Each adventurer is a pawn: pure server data (no Instance) simulated at
+-- 4 Hz. Positions, HP and hits stream to every client in the Field snapshot; FieldController
+-- renders and interpolates the models, so the server never writes a CFrame per frame.
+-- FSM: Travel -> Seek -> ToNode -> Gather -> ... -> Return -> Arrived, interrupted by
+-- Fight / Flee / Revive / Downed, and by map commands (Move, Retreat, ToPack).
+-- Paths come from PathfindingService (water volumes are impassable) and are cached by grid cell;
+-- chases and flights walk straight lines. The bag is persisted in profile.expedition so a crash
+-- never loses loot. Leaving returns the party with what it carried (after 30 s if it was in
+-- combat in the last 30 s: the combat-log rule); offline simulation is P8.
 
-local Players = game:GetService("Players")
 local PathfindingService = game:GetService("PathfindingService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 
 local Adv = require(ReplicatedStorage.Shared.Expedition.Adv)
-local Classes = require(ReplicatedStorage.Shared.Data.Classes)
+local Combat = require(ReplicatedStorage.Shared.Expedition.Combat)
+local Consumables = require(ReplicatedStorage.Shared.Data.Consumables)
 local Ingredients = require(ReplicatedStorage.Shared.Data.Ingredients)
 local LootTables = require(ReplicatedStorage.Shared.Data.LootTables)
+local Monsters = require(ReplicatedStorage.Shared.Data.Monsters)
 local Zones = require(ReplicatedStorage.Shared.Data.Zones)
 local Layout = require(ReplicatedStorage.Shared.Data.WorldLayout)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -26,26 +29,47 @@ local InventoryService = require(script.Parent.InventoryService)
 local GuildService = require(script.Parent.GuildService)
 local PlotService = require(script.Parent.PlotService)
 local WorldService = require(script.Parent.WorldService)
+local MonsterService = require(script.Parent.MonsterService)
 local AssetLoader = require(script.Parent.Parent.World.AssetLoader)
+local Greybox = require(script.Parent.Parent.World.Greybox)
+local ValeBuilder = require(script.Parent.Parent.World.ValeBuilder)
 
 type Profile = Types.PlayerProfile
+type Monster = MonsterService.Monster
 type Node = { id: string, zone: string, kind: string, loot: string, respawn: number, pos: Vector3, marker: Instance, availableAt: number, claimedBy: string? }
 
 type Pawn = {
+	key: string, -- adventurer id (also the Field snapshot key)
 	adv: Types.Adventurer,
-	model: Model,
-	label: TextLabel,
+	party: Party,
 	pos: Vector3,
 	state: string,
 	path: { Vector3 }?,
 	wp: number,
 	pathing: boolean,
+	pathId: number, -- bumped whenever the route changes, so a late async path is discarded
 	node: Node?,
 	gatherEnd: number,
 	idleUntil: number,
 	buffMult: number,
 	buffUntil: number,
 	derived: Adv.Derived,
+	perception: number,
+	flee: number, -- trait/perk "flee" mod (Coward)
+	interval: number, -- seconds between attacks
+	hp: number,
+	maxHp: number,
+	out: boolean, -- knocked out: left the field
+	bleedUntil: number,
+	nextAttack: number,
+	fight: Monster?,
+	hitAt: number,
+	hitBy: Monster?,
+	fleeUntil: number,
+	reviving: Pawn?,
+	rescuer: Pawn?,
+	reviveEnd: number,
+	pack: MonsterService.Pack?,
 }
 
 type Party = {
@@ -56,17 +80,24 @@ type Party = {
 	capacity: number,
 	returning: boolean,
 	reason: string,
-	folder: Folder,
+	anchor: Vector3?, -- map waypoint: gathering prefers nodes near it
+	calmUntil: number, -- after a retreat, no new fights until then
+	lingering: boolean,
+	finished: boolean,
+	scoutDirty: boolean,
 }
 
-local AI_TICK = 0.5
+local TICK = 0.25 -- simulation + Field snapshot rate (4 Hz)
 local PAWN_Y = 2.5
 local MIN_STAMINA_TO_DISPATCH = 20
 local MAX_RATIONS = 8
 local WAYGATE_RANGE = 60
 local CACHE_CELL = 24
 local CACHE_MAX = 300
--- Ration buff by dish grade: gather speed multiplier for 5 minutes, plus morale.
+local LOG_LINES = 12
+local HELP_RANGE = 35 -- Defensive/Aggressive adventurers help allies under attack this close
+local HUNT_RANGE = 45 -- Aggressive adventurers seek monsters this close (capped by Perception)
+local REGEN_DELAY = 8 -- seconds without being hit before HP regenerates (1% per second)
 local RATION_BUFF: { [string]: { speed: number, morale: number } } = {
 	S = { speed = 1.25, morale = 30 },
 	A = { speed = 1.18, morale = 24 },
@@ -76,13 +107,28 @@ local RATION_BUFF: { [string]: { speed: number, morale: number } } = {
 	F = { speed = 1.0, morale = 4 },
 }
 local GRADE_RANK = { S = 6, A = 5, B = 4, C = 3, D = 2, F = 1 }
+local STANCES = { Aggressive = true, Defensive = true, Evasive = true }
+-- States in which an adventurer can be given orders or start a fight.
+local BUSY = { Downed = true, KO = true, Flee = true, Revive = true, Return = true, Exhausted = true, Resting = true, Arrived = true }
 
 local ExpeditionService = {}
 local parties: { [Player]: Party } = {}
 local nodes: { Node } = {}
+local nodesById: { [string]: Node } = {}
 local nodesByZone: { [string]: { Node } } = {}
 local pathCache: { [string]: { Vector3 } } = {}
 local cacheSize = 0
+local hits: { any } = {} -- hits since the last Field snapshot (client flashes + numbers)
+local closing = false
+local rng = Random.new()
+local function roll(): number
+	return rng:NextNumber()
+end
+
+local ValeLayout = Layout.Vale
+local VALE_MIN = Vector3.new(ValeLayout.origin.X - ValeLayout.size.X / 2, 0, ValeLayout.origin.Z - ValeLayout.size.Y / 2)
+local CELL = ValeLayout.mapCell
+local CELLS_X, CELLS_Z = math.ceil(ValeLayout.size.X / CELL), math.ceil(ValeLayout.size.Y / CELL)
 
 local function notify(player: Player, text: string, tone: string?)
 	Net.Fire("Notify", player, text, tone or "info")
@@ -90,6 +136,21 @@ end
 
 local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, PAWN_Y, v.Z)
+end
+
+local function flatDist(a: Vector3, b: Vector3): number
+	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+end
+
+local function clampToVale(v: Vector3): Vector3
+	return Vector3.new(math.clamp(v.X, VALE_MIN.X + 10, VALE_MIN.X + ValeLayout.size.X - 10), PAWN_Y, math.clamp(v.Z, VALE_MIN.Z + 10, VALE_MIN.Z + ValeLayout.size.Y - 10))
+end
+
+local function log(party: Party, text: string)
+	table.insert(party.exp.log, text)
+	while #party.exp.log > LOG_LINES do
+		table.remove(party.exp.log, 1)
+	end
 end
 
 -- ===================== Pathfinding =====================
@@ -100,15 +161,18 @@ end
 
 local function requestPath(p: Pawn, target: Vector3)
 	local from, to = p.pos, flat(target)
+	p.pathId += 1
+	local myId = p.pathId
 	local key = cellKey(from, to)
 	local cached = pathCache[key]
 	if cached then
 		local path = table.clone(cached)
 		path[#path] = to
-		p.path, p.wp = path, 1
+		p.path, p.wp, p.pathing = path, 1, false
 		return
 	end
 	p.pathing = true
+	p.path = nil
 	task.spawn(function()
 		local path = PathfindingService:CreatePath({
 			AgentRadius = 2,
@@ -134,11 +198,27 @@ local function requestPath(p: Pawn, target: Vector3)
 		else
 			points = { to } -- no route found: walk straight (greybox terrain is flat)
 		end
+		if p.pathId ~= myId then
+			return -- the pawn was given another route meanwhile
+		end
 		local copy = table.clone(points)
 		copy[#copy] = to
 		p.path, p.wp = copy, 1
 		p.pathing = false
 	end)
+end
+
+-- Straight-line move (chasing, fleeing, reviving): no pathfinding round trip.
+local function setDirect(p: Pawn, target: Vector3)
+	p.pathId += 1
+	p.pathing = false
+	p.path, p.wp = { flat(target) }, 1
+end
+
+local function stopMoving(p: Pawn)
+	p.pathId += 1
+	p.pathing = false
+	p.path = nil
 end
 
 local function arrived(p: Pawn): boolean
@@ -147,67 +227,51 @@ end
 
 -- ===================== Pawns =====================
 
-local function makePawn(folder: Folder, a: Types.Adventurer, pos: Vector3): (Model, TextLabel)
-	local class = Classes.byId[a.class]
-	local c = class and class.color or { 200, 200, 200 }
+local function greyboxPawn(): Model
 	local m = Instance.new("Model")
-	m.Name = a.name
-	local body = Instance.new("Part")
-	body.Name = "Body"
-	body.Size = Vector3.new(2.4, 4, 1.6)
-	body.Color = Color3.fromRGB(c[1], c[2], c[3])
-	body.Material = Enum.Material.SmoothPlastic
-	body.Anchored = true
-	body.CanCollide = false
-	body.CanQuery = false
-	body.CanTouch = false
-	body.Parent = m
-	local head = Instance.new("Part")
-	head.Name = "Head"
-	head.Shape = Enum.PartType.Ball
-	head.Size = Vector3.new(1.8, 1.8, 1.8)
-	head.Color = Color3.fromRGB(240, 200, 160)
-	head.Anchored = true
-	head.CanCollide = false
-	head.CanQuery = false
-	head.CanTouch = false
-	head.CFrame = CFrame.new(0, 2.9, 0)
-	head.Parent = m
-	m.PrimaryPart = body
-	local bb = Instance.new("BillboardGui")
-	bb.Size = UDim2.fromOffset(220, 50)
-	bb.StudsOffset = Vector3.new(0, 4.5, 0)
-	bb.AlwaysOnTop = false
-	bb.MaxDistance = 150
-	local l = Instance.new("TextLabel")
-	l.Size = UDim2.fromScale(1, 1)
-	l.BackgroundTransparency = 1
-	l.TextColor3 = Color3.new(1, 1, 1)
-	l.TextStrokeTransparency = 0.4
-	l.Font = Enum.Font.GothamBold
-	l.TextScaled = true
-	l.Text = a.name
-	l.Parent = bb
-	bb.Parent = body
-	m:PivotTo(CFrame.new(pos))
-	m.Parent = folder
-	return m, l
+	Greybox.part(m, "Body", Vector3.new(2.4, 4, 1.6), CFrame.new(0, 2.5, 0), Color3.fromRGB(200, 200, 200))
+	Greybox.part(m, "Head", Vector3.new(1.8, 1.8, 1.8), CFrame.new(0, 5.4, 0), Color3.fromRGB(240, 200, 160), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+	return m
 end
 
 local function setState(p: Pawn, state: string)
-	if p.state == state then
-		return
-	end
 	p.state = state
-	p.label.Text = `{p.adv.name}\n{state}`
 end
 
 local function releaseNode(p: Pawn)
 	local n = p.node
-	if n and n.claimedBy == p.adv.id then
+	if n and n.claimedBy == p.key then
 		n.claimedBy = nil
 	end
 	p.node = nil
+end
+
+local function standing(p: Pawn): boolean
+	return not p.out and p.state ~= "Downed"
+end
+
+-- Drops whatever the pawn was doing (node claim, fight, revive, pack run).
+local function dropTasks(p: Pawn)
+	releaseNode(p)
+	p.fight = nil
+	p.pack = nil
+	local ally = p.reviving
+	if ally and ally.rescuer == p then
+		ally.rescuer = nil
+	end
+	p.reviving = nil
+	p.reviveEnd = 0
+end
+
+local function refreshDerived(party: Party, p: Pawn)
+	local ratio = p.hp / math.max(1, p.maxHp)
+	p.derived = GuildService.Derived(party.data, p.adv)
+	local stats, mods, _ = Adv.totals(p.adv, GuildService.Defs, GuildService.GearOf(party.data))
+	p.perception = 60 + (stats.PER or 0) * 3
+	p.flee = mods.flee or 0
+	p.interval = Combat.attackInterval(stats.AGI or 0)
+	p.maxHp = p.derived.hp
+	p.hp = p.maxHp * ratio
 end
 
 -- ===================== Bag =====================
@@ -221,21 +285,30 @@ local function bagWeight(exp: Types.PartyExpedition): number
 	return w
 end
 
-local function addToBag(exp: Types.PartyExpedition, id: string, q: number, n: number)
-	local now = os.time()
-	for _, s in exp.bag do
-		if s.id == id and s.q == q and now - s.t <= 600 then
-			s.n += n
-			return
+-- Adds up to n items (limited by the free carry weight); returns how many fit.
+local function addToBag(party: Party, id: string, q: number, n: number, t: number?): number
+	local def = Ingredients.byId[id]
+	local unit = math.max(if def then def.weight else 0.1, 0.01)
+	local count = math.min(n, math.floor((party.capacity - bagWeight(party.exp)) / unit + 1e-6))
+	if count <= 0 then
+		return 0
+	end
+	local at = t or os.time()
+	for _, s in party.exp.bag do
+		if s.id == id and s.q == q and math.abs(at - s.t) <= 600 then
+			s.n += count
+			return count
 		end
 	end
-	table.insert(exp.bag, { uid = "", id = id, q = q, t = now, n = n, s = "Pantry" })
+	table.insert(party.exp.bag, { uid = "", id = id, q = q, t = at, n = count, s = "Pantry" })
+	return count
 end
 
--- ===================== Summary for the client =====================
+-- ===================== Summary for the owner (~1 Hz) =====================
 
 local function summary(party: Party): any
 	local members = {}
+	local eyes: { Pawn } = {}
 	for _, p in party.pawns do
 		local a = p.adv
 		table.insert(members, {
@@ -248,33 +321,64 @@ local function summary(party: Party): any
 			hunger = math.floor(a.hunger),
 			morale = math.floor(a.morale),
 			buff = if os.clock() < p.buffUntil then p.buffMult else 1,
+			hp = math.ceil(p.hp),
+			maxHp = math.floor(p.maxHp),
+			bleed = if p.state == "Downed" then math.max(0, math.ceil(p.bleedUntil - os.clock())) else nil,
 		})
+		if standing(p) then
+			table.insert(eyes, p)
+		end
 	end
 	local bag = {}
 	for _, s in party.exp.bag do
 		local d = Ingredients.byId[s.id]
-		table.insert(bag, { name = if d then d.name else s.id, q = s.q, n = s.n })
+		table.insert(bag, { id = s.id, name = if d then d.name else s.id, q = s.q, n = s.n, t = s.t })
+	end
+	-- Monsters and Lost Packs within any standing adventurer's Perception.
+	local seen, packs = {}, {}
+	local function visible(pos: Vector3): boolean
+		for _, p in eyes do
+			if flatDist(p.pos, pos) <= p.perception then
+				return true
+			end
+		end
+		return false
+	end
+	for _, m in MonsterService.Snapshot() do
+		if visible(Vector3.new(m.x, 0, m.z)) then
+			table.insert(seen, m.k)
+		end
+	end
+	for _, pk in MonsterService.Packs() do
+		if visible(pk.pos) then
+			local n = 0
+			for _, s in pk.bag do
+				n += s.n
+			end
+			table.insert(packs, { x = pk.pos.X, z = pk.pos.Z, n = n, owner = pk.owner })
+		end
 	end
 	local zone = Zones.byId[party.exp.zone]
+	local anchor = party.anchor
 	return {
 		zone = if zone then zone.name else party.exp.zone,
+		zoneId = party.exp.zone,
 		focus = party.exp.focus,
+		stance = party.exp.stance,
 		elapsed = os.time() - party.exp.startedAt,
 		returning = party.returning,
 		weight = math.floor(bagWeight(party.exp) * 10) / 10,
 		capacity = math.floor(party.capacity),
 		rations = #party.exp.rations,
+		scrolls = party.data.consumables.return_scroll or 0,
 		members = members,
 		bag = bag,
+		materials = party.exp.materials,
 		log = party.exp.log,
+		seen = seen,
+		packs = packs,
+		anchor = if anchor then { x = anchor.X, z = anchor.Z } else nil,
 	}
-end
-
-local function log(party: Party, text: string)
-	table.insert(party.exp.log, text)
-	while #party.exp.log > 8 do
-		table.remove(party.exp.log, 1)
-	end
 end
 
 -- ===================== Finishing =====================
@@ -311,16 +415,22 @@ local function deposit(player: Player, data: Profile, exp: Types.PartyExpedition
 	for _, s in exp.bag do
 		items += s.n
 	end
-	DataService.Replicate(player, "pantry", "pinches", "dishes", "roster", "expedition", "materials")
+	DataService.Replicate(player, "pantry", "pinches", "dishes", "roster", "expedition", "materials", "consumables")
 	notify(player, `Party back ({reason}): {items} items stored in your pantry, +{bonus} XP each.` .. (if lost > 0 then ` {lost} items didn't fit!` else ""), "good")
 end
 
 local function finish(party: Party, reason: string)
-	parties[party.player] = nil
+	if party.finished then
+		return
+	end
+	party.finished = true
+	if parties[party.player] == party then
+		parties[party.player] = nil
+	end
 	for _, p in party.pawns do
 		releaseNode(p)
+		p.out = true -- monsters drop them as targets
 	end
-	party.folder:Destroy()
 	deposit(party.player, party.data, party.exp, reason)
 	Net.Fire("ExpeditionState", party.player, false)
 end
@@ -333,23 +443,269 @@ local function startReturn(party: Party, reason: string)
 	party.reason = reason
 	log(party, "Heading back: " .. reason)
 	for _, p in party.pawns do
-		releaseNode(p)
-		setState(p, "Return")
-		p.path = nil
-		requestPath(p, WorldService.Vale.arrival)
+		if standing(p) and p.state ~= "Flee" and p.state ~= "Revive" then
+			dropTasks(p)
+			setState(p, "Return")
+			requestPath(p, WorldService.Vale.arrival)
+		end
 	end
 end
 
--- ===================== FSM =====================
+-- Back to normal work after a fight, flight or revive.
+local function resume(party: Party, p: Pawn)
+	if party.returning then
+		setState(p, "Return")
+		requestPath(p, WorldService.Vale.arrival)
+	elseif p.adv.stamina <= 0 then
+		setState(p, "Exhausted")
+		requestPath(p, WorldService.Vale.arrival)
+	else
+		stopMoving(p)
+		setState(p, "Seek")
+	end
+end
+
+-- ===================== XP =====================
+
+local function grantXp(party: Party, p: Pawn, xp: number)
+	local levelUps = Adv.addXp(p.adv, xp, GuildService.Defs)
+	if levelUps > 0 then
+		notify(party.player, `{p.adv.name} reached level {p.adv.level}!`, "good")
+		refreshDerived(party, p)
+	end
+end
+
+-- ===================== Combat =====================
+
+local function pushHit(key: string, hit: Combat.Hit)
+	table.insert(hits, { k = key, d = hit.damage, c = hit.crit, m = hit.dodged })
+end
+
+local function wipe(party: Party)
+	if party.finished then
+		return
+	end
+	local now = os.time()
+	local sum, count = Vector3.zero, 0
+	for _, p in party.pawns do
+		sum += p.pos
+		count += 1
+		if p.adv.injuredUntil < now then
+			p.adv.injuredUntil = now + Combat.INJURY_SECONDS
+		end
+	end
+	local kept, dropped = Combat.splitBag(party.exp.bag, Combat.LOST_PACK_SHARE)
+	party.exp.bag = kept
+	MonsterService.DropPack(sum / math.max(1, count), dropped, party.player.Name)
+	notify(party.player, "Your party was wiped out! Everyone comes home injured, and a Lost Pack was left in the Vale (5 min).", "bad")
+	finish(party, "wiped out by monsters")
+end
+
+local function checkWipe(party: Party)
+	for _, p in party.pawns do
+		if standing(p) then
+			return
+		end
+	end
+	wipe(party)
+end
+
+local function knockOut(party: Party, p: Pawn)
+	dropTasks(p)
+	local rescuer = p.rescuer
+	if rescuer and rescuer.reviving == p then
+		rescuer.reviving = nil
+		resume(party, rescuer)
+	end
+	p.rescuer = nil
+	p.out = true
+	p.hp = 0
+	stopMoving(p)
+	setState(p, "KO")
+	p.adv.injuredUntil = os.time() + Combat.INJURY_SECONDS
+	log(party, `{p.adv.name} was knocked out and leaves the field (injured).`)
+	notify(party.player, `{p.adv.name} was knocked out! They're injured for {Combat.INJURY_SECONDS // 60} min.`, "bad")
+	checkWipe(party)
+end
+
+local function down(party: Party, p: Pawn)
+	dropTasks(p)
+	p.hp = 0
+	stopMoving(p)
+	p.bleedUntil = os.clock() + Combat.BLEED_OUT
+	setState(p, "Downed")
+	log(party, `{p.adv.name} is down! An ally has {Combat.BLEED_OUT} s to revive them.`)
+	notify(party.player, `{p.adv.name} is down!`, "bad")
+	checkWipe(party)
+end
+
+-- A monster's attack (or debug damage) landing on an adventurer.
+local function onPawnHit(p: Pawn, hit: Combat.Hit, m: Monster?)
+	local party = p.party
+	if party.finished or not standing(p) then
+		return
+	end
+	party.exp.lastCombatAt = os.time()
+	pushHit(p.key, hit)
+	if hit.dodged then
+		return
+	end
+	p.hp -= hit.damage
+	p.hitAt = os.clock()
+	if m then
+		p.hitBy = m
+	end
+	if p.state == "Revive" and p.reviveEnd > 0 then
+		p.reviveEnd = 0 -- damage interrupts the channel; it starts over
+		log(party, `{p.adv.name}'s revive was interrupted!`)
+	end
+	if p.hp <= 0 then
+		down(party, p)
+	end
+end
+
+local function onKill(party: Party, p: Pawn, m: Monster)
+	local def = m.def
+	log(party, `{p.adv.name} defeated a {def.name}!`)
+	local scrolls = false
+	for _, d in Combat.rollDrops(roll, def.drops) do
+		if d.kind == "Ingredient" then
+			local fit = addToBag(party, d.id, math.clamp(1 + math.floor(def.level / 5), 1, 5), d.n)
+			local ing = Ingredients.byId[d.id]
+			if fit > 0 then
+				log(party, `  drop: {fit}x {if ing then ing.name else d.id}`)
+			end
+			if fit < d.n then
+				startReturn(party, "the bag is full")
+			end
+		elseif d.kind == "Material" then
+			party.exp.materials[d.id] = (party.exp.materials[d.id] or 0) + d.n
+			log(party, `  drop: {d.n}x {Monsters.materials[d.id] or d.id}`)
+		elseif d.kind == "Consumable" then
+			party.data.consumables[d.id] = (party.data.consumables[d.id] or 0) + d.n
+			scrolls = true
+			local c = Consumables.byId[d.id]
+			log(party, `  drop: {d.n}x {if c then c.name else d.id}`)
+		end
+	end
+	if scrolls then
+		DataService.Replicate(party.player, "consumables")
+		notify(party.player, "Your party found a recipe scrap! Read it in the Journal.", "good")
+	end
+	for _, q in party.pawns do
+		if standing(q) then
+			grantXp(party, q, def.xp)
+		end
+	end
+end
+
+-- Which monster (if any) this adventurer should fight now.
+local function pickFight(party: Party, p: Pawn, attacked: boolean): Monster?
+	local stance = party.exp.stance
+	local hitBy = p.hitBy
+	if attacked and hitBy and Combat.engages(stance, true, p.flee) then
+		return hitBy
+	end
+	if Combat.engages(stance, true, p.flee) then
+		for _, ally in party.pawns do
+			if ally ~= p and standing(ally) then
+				for _, m in MonsterService.Attackers(ally) do
+					if flatDist(m.pos, p.pos) <= HELP_RANGE then
+						return m
+					end
+				end
+			end
+		end
+	end
+	if Combat.engages(stance, false, p.flee) then
+		return MonsterService.InRange(p.pos, math.min(p.perception, HUNT_RANGE))[1]
+	end
+	return nil
+end
+
+local function tickFight(party: Party, p: Pawn, now: number)
+	local m = p.fight
+	if not m or not MonsterService.Alive(m) or m.leashing then
+		p.fight = nil
+		resume(party, p)
+		return
+	end
+	local d = flatDist(p.pos, m.pos)
+	if d > Combat.MELEE_RANGE - 1 then
+		setDirect(p, m.pos)
+	else
+		stopMoving(p)
+	end
+	if d <= Combat.MELEE_RANGE and now >= p.nextAttack then
+		p.nextAttack = now + p.interval
+		local hit = Combat.roll(roll, p.derived, m.def)
+		party.exp.lastCombatAt = os.time()
+		pushHit(m.id, hit)
+		if not hit.dodged and MonsterService.Damage(m, hit.damage, p) then
+			p.fight = nil
+			onKill(party, p, m)
+			if not party.finished then
+				resume(party, p)
+			end
+		end
+	end
+end
+
+local function startFlee(party: Party, p: Pawn, from: Vector3, now: number)
+	dropTasks(p)
+	local away = Vector3.new(p.pos.X - from.X, 0, p.pos.Z - from.Z)
+	local dir = if away.Magnitude > 0.1 then away.Unit else Vector3.new(0, 0, 1)
+	local dest = clampToVale(p.pos + dir * 60)
+	if ValeBuilder.inWater(dest, 4) then
+		local home = WorldService.Vale.arrival - p.pos
+		dest = clampToVale(p.pos + Vector3.new(home.X, 0, home.Z).Unit * 60)
+	end
+	setDirect(p, dest)
+	p.fleeUntil = now + 6
+	setState(p, "Flee")
+	log(party, `{p.adv.name} flees!`)
+end
+
+local function tickRevive(party: Party, p: Pawn, now: number)
+	local ally = p.reviving
+	if not ally or ally.out or ally.state ~= "Downed" then
+		p.reviving = nil
+		resume(party, p)
+		return
+	end
+	if flatDist(p.pos, ally.pos) > 4 then
+		p.reviveEnd = 0
+		if arrived(p) then
+			setDirect(p, ally.pos)
+		end
+		return
+	end
+	stopMoving(p)
+	if p.reviveEnd == 0 then
+		p.reviveEnd = now + Combat.REVIVE_TIME
+		log(party, `{p.adv.name} is reviving {ally.adv.name}...`)
+	elseif now >= p.reviveEnd then
+		ally.hp = ally.maxHp * Combat.REVIVE_HP
+		ally.rescuer = nil
+		p.reviving = nil
+		p.reviveEnd = 0
+		log(party, `{p.adv.name} revived {ally.adv.name}!`)
+		resume(party, ally)
+		resume(party, p)
+	end
+end
+
+-- ===================== Gathering FSM =====================
 
 local function pickNode(party: Party, p: Pawn): Node?
 	local now = os.clock()
 	local wantKind = party.exp.focus
+	local from = party.anchor or p.pos
 	local best, bestD = nil, math.huge
 	local fallback, fallbackD = nil, math.huge
 	for _, n in (nodesByZone[party.exp.zone] or {}) :: { Node } do
 		if n.claimedBy == nil and now >= n.availableAt then
-			local d = (n.pos - p.pos).Magnitude
+			local d = (n.pos - from).Magnitude
 			if n.kind == wantKind then
 				if d < bestD then
 					best, bestD = n, d
@@ -360,6 +716,15 @@ local function pickNode(party: Party, p: Pawn): Node?
 		end
 	end
 	return best or fallback
+end
+
+local function goToNode(p: Pawn, n: Node)
+	n.claimedBy = p.key
+	p.node = n
+	setState(p, "ToNode")
+	local dir = (p.pos - n.pos)
+	local off = if dir.Magnitude > 0.1 then Vector3.new(dir.X, 0, dir.Z).Unit * 5 else Vector3.new(5, 0, 0)
+	requestPath(p, n.pos + off)
 end
 
 local function eat(party: Party, p: Pawn)
@@ -392,57 +757,165 @@ local function gatherOnce(party: Party, p: Pawn, n: Node)
 	end
 	local a = p.adv
 	local power = p.derived.gatherPower[lt.skill] or 1
-	local roll = Adv.rollGather(function()
-		return math.random()
-	end, lt, power, zone.tier, p.derived.quality[lt.skill] or 0, p.derived.yield[lt.skill] or 0)
-	local def = Ingredients.byId[roll.id]
-	local unit = if def then def.weight else 0.1
-	local room = party.capacity - bagWeight(party.exp)
-	local count = math.min(roll.n, math.floor(room / math.max(unit, 0.01)))
+	local r = Adv.rollGather(roll, lt, power, zone.tier, p.derived.quality[lt.skill] or 0, p.derived.yield[lt.skill] or 0)
+	local def = Ingredients.byId[r.id]
+	local count = addToBag(party, r.id, r.q, r.n)
 	if count > 0 then
-		addToBag(party.exp, roll.id, roll.q, count)
-		log(party, `{a.name}: {count}x {if def then def.name else roll.id} ({string.rep("*", roll.q)})`)
+		log(party, `{a.name}: {count}x {if def then def.name else r.id} ({string.rep("*", r.q)})`)
 	end
 	n.availableAt = os.clock() + n.respawn
 	n.claimedBy = nil
 	AssetLoader.Fade(n.marker, 0.7)
 	local skillUps = Adv.addSkillXp(a, lt.skill, lt.xp, GuildService.Defs)
-	local levelUps = Adv.addXp(a, lt.xp * 0.5, GuildService.Defs)
 	if skillUps > 0 then
 		notify(party.player, `{a.name}'s {lt.skill} rose to {a.skills[lt.skill].level}!`, "good")
 	end
-	if levelUps > 0 then
-		notify(party.player, `{a.name} reached level {a.level}!`, "good")
-		p.derived = GuildService.Derived(party.data, a)
-	end
+	grantXp(party, p, lt.xp * 0.5)
 	a.stamina = math.max(0, a.stamina - 4 * p.derived.staminaUse)
-	if count < roll.n then
+	if count < r.n then
 		startReturn(party, "the bag is full")
 	end
 end
 
+local function lootPack(party: Party, p: Pawn, pack: MonsterService.Pack)
+	if not table.find(MonsterService.Packs(), pack) then
+		return
+	end
+	local took, left = 0, {}
+	for _, s in pack.bag do
+		local fit = addToBag(party, s.id, s.q, s.n, s.t)
+		took += fit
+		if fit < s.n then
+			local rest = table.clone(s)
+			rest.n = s.n - fit
+			table.insert(left, rest)
+		end
+	end
+	pack.bag = left
+	if #left == 0 then
+		MonsterService.RemovePack(pack)
+	end
+	log(party, `{p.adv.name} looted {took} items from {pack.owner}'s Lost Pack.`)
+	if #left > 0 then
+		startReturn(party, "the bag is full")
+	end
+end
+
+local function packTaken(party: Party, pack: MonsterService.Pack): boolean
+	for _, q in party.pawns do
+		if q.pack == pack then
+			return true
+		end
+	end
+	return false
+end
+
+-- Marks map cells and gathering nodes within Perception as scouted (Overview Map fog of war).
 local function scout(party: Party, p: Pawn)
-	local s, _, _ = Adv.totals(p.adv, GuildService.Defs, GuildService.GearOf(party.data))
-	local radius = 60 + (s.PER or 0) * 3
-	for _, n in (nodesByZone[party.exp.zone] or {}) :: { Node } do
-		if not party.data.scouted[n.id] and (n.pos - p.pos).Magnitude <= radius then
-			party.data.scouted[n.id] = true
+	local scouted = party.data.scouted
+	local r = p.perception
+	for _, n in nodes do
+		if not scouted[n.id] and flatDist(n.pos, p.pos) <= r then
+			scouted[n.id] = true
+			party.scoutDirty = true
+		end
+	end
+	local x0 = math.max(0, (p.pos.X - r - VALE_MIN.X) // CELL)
+	local x1 = math.min(CELLS_X - 1, (p.pos.X + r - VALE_MIN.X) // CELL)
+	local z0 = math.max(0, (p.pos.Z - r - VALE_MIN.Z) // CELL)
+	local z1 = math.min(CELLS_Z - 1, (p.pos.Z + r - VALE_MIN.Z) // CELL)
+	for ix = x0, x1 do
+		for iz = z0, z1 do
+			local key = `c{ix}_{iz}`
+			if not scouted[key] then
+				local c = Vector3.new(VALE_MIN.X + (ix + 0.5) * CELL, 0, VALE_MIN.Z + (iz + 0.5) * CELL)
+				if flatDist(c, p.pos) <= r + CELL * 0.5 then
+					scouted[key] = true
+					party.scoutDirty = true
+				end
+			end
 		end
 	end
 end
 
-local function tickPawn(party: Party, p: Pawn, now: number)
+local function tickPawn(party: Party, p: Pawn, now: number, dt: number)
+	if p.out or party.finished then
+		return
+	end
+	if p.state == "Downed" then
+		if now >= p.bleedUntil then
+			knockOut(party, p)
+		end
+		return
+	end
 	local a = p.adv
 	-- Needs: hunger fills in ~10 min, morale drains ~1/min (3x faster while starving).
-	a.hunger = math.min(100, a.hunger + (100 / 600) * AI_TICK * p.derived.hungerRate)
+	a.hunger = math.min(100, a.hunger + (100 / 600) * dt * p.derived.hungerRate)
 	if a.hunger >= 60 and #party.exp.rations > 0 then
 		eat(party, p)
 	end
 	local starving = a.hunger >= 90
-	a.morale = math.max(1, a.morale - (1 / 60) * AI_TICK * p.derived.moraleDecay * (if starving then 3 else 1))
+	a.morale = math.max(1, a.morale - (1 / 60) * dt * p.derived.moraleDecay * (if starving then 3 else 1))
+	if now - p.hitAt > REGEN_DELAY and p.hp < p.maxHp then
+		p.hp = math.min(p.maxHp, p.hp + p.maxHp * 0.01 * dt)
+	end
 
+	-- 1. Flee (Evasive when hit, or HP below the stance threshold).
+	local hitBy = p.hitBy
+	local attacked = hitBy ~= nil and now - p.hitAt < 3 and MonsterService.Alive(hitBy)
+	if p.state == "Flee" then
+		if now >= p.fleeUntil or arrived(p) then
+			resume(party, p)
+		end
+		return
+	end
+	if attacked and hitBy and Combat.shouldFlee(p.hp, p.maxHp, party.exp.stance, p.flee) then
+		startFlee(party, p, hitBy.pos, now)
+		return
+	end
+	-- 2. Revive a downed ally (nobody else on it yet).
+	if p.state == "Revive" then
+		tickRevive(party, p, now)
+		return
+	end
+	if not attacked then
+		local best, bestD = nil, math.huge
+		for _, ally in party.pawns do
+			if ally.state == "Downed" and not ally.out and ally.rescuer == nil then
+				local d = flatDist(ally.pos, p.pos)
+				if d < bestD then
+					best, bestD = ally, d
+				end
+			end
+		end
+		if best then
+			dropTasks(p)
+			best.rescuer = p
+			p.reviving = best
+			setState(p, "Revive")
+			setDirect(p, best.pos)
+			return
+		end
+	end
+	-- 3. Fight.
+	if p.state == "Fight" then
+		tickFight(party, p, now)
+		return
+	end
+	if not party.returning and not BUSY[p.state] and p.state ~= "Retreat" and now >= party.calmUntil then
+		local m = pickFight(party, p, attacked)
+		if m then
+			dropTasks(p)
+			p.fight = m
+			setState(p, "Fight")
+			tickFight(party, p, now)
+			return
+		end
+	end
+
+	-- 4. Work.
 	local state = p.state
-	if state == "Travel" then
+	if state == "Travel" or state == "Move" or state == "Retreat" then
 		if arrived(p) then
 			setState(p, "Seek")
 		end
@@ -456,17 +929,30 @@ local function tickPawn(party: Party, p: Pawn, now: number)
 			requestPath(p, WorldService.Vale.arrival)
 			return
 		end
+		local pack = if party.capacity - bagWeight(party.exp) > 0.5 then MonsterService.PackNear(p.pos, p.perception) else nil
+		if pack and not packTaken(party, pack) then
+			p.pack = pack
+			setState(p, "ToPack")
+			requestPath(p, pack.pos)
+			return
+		end
 		local n = pickNode(party, p)
 		if n then
-			n.claimedBy = a.id
-			p.node = n
-			setState(p, "ToNode")
-			local dir = (p.pos - n.pos)
-			local off = if dir.Magnitude > 0.1 then Vector3.new(dir.X, 0, dir.Z).Unit * 5 else Vector3.new(5, 0, 0)
-			requestPath(p, n.pos + off)
+			goToNode(p, n)
 		else
 			setState(p, "Idle")
 			p.idleUntil = now + 3
+		end
+	elseif state == "ToPack" then
+		local pack = p.pack
+		if not pack then
+			setState(p, "Seek")
+		elseif arrived(p) then
+			p.pack = nil
+			lootPack(party, p, pack)
+			if not party.returning then
+				setState(p, "Seek")
+			end
 		end
 	elseif state == "ToNode" then
 		if arrived(p) then
@@ -498,19 +984,20 @@ local function tickPawn(party: Party, p: Pawn, now: number)
 	end
 end
 
-local function tickParty(party: Party)
-	local now = os.clock()
+local function tickParty(party: Party, now: number, dt: number)
 	for _, p in party.pawns do
-		tickPawn(party, p, now)
-		scout(party, p)
+		tickPawn(party, p, now, dt)
+		if party.finished then
+			return
+		end
 	end
 	-- Everyone exhausted/resting at the gate also ends the trip.
 	local allHome, anyActive = true, false
 	for _, p in party.pawns do
-		if p.state ~= "Arrived" and p.state ~= "Resting" then
+		if not p.out and p.state ~= "Arrived" and p.state ~= "Resting" then
 			allHome = false
 		end
-		if p.state ~= "Resting" and p.state ~= "Exhausted" then
+		if not p.out and p.state ~= "Resting" and p.state ~= "Exhausted" then
 			anyActive = true
 		end
 	end
@@ -522,12 +1009,12 @@ local function tickParty(party: Party)
 	end
 end
 
--- Movement along waypoints every frame (cheap: at most 4 pawns per player).
+-- Moves pawns along their waypoints (simulation only; clients interpolate the 4 Hz snapshots).
 local function moveParty(party: Party, dt: number)
 	for _, p in party.pawns do
 		local path = p.path
-		if path then
-			local step = p.derived.moveSpeed * dt
+		if path and standing(p) then
+			local step = p.derived.moveSpeed * dt * (if p.state == "Flee" then 1.2 else 1)
 			while step > 0 and path do
 				local target = path[p.wp]
 				local delta = target - p.pos
@@ -545,14 +1032,11 @@ local function moveParty(party: Party, dt: number)
 					step = 0
 				end
 			end
-			local look = if p.path then (p.path :: { Vector3 })[p.wp] else nil
-			local cf = if look and (look - p.pos).Magnitude > 0.1 then CFrame.lookAt(p.pos, Vector3.new(look.X, p.pos.Y, look.Z)) else CFrame.new(p.pos) * p.model:GetPivot().Rotation
-			p.model:PivotTo(cf)
 		end
 	end
 end
 
--- ===================== Dispatch / recall =====================
+-- ===================== Dispatch / commands =====================
 
 local function nearWaygate(player: Player): boolean
 	local hub = workspace:FindFirstChild("Hub")
@@ -588,6 +1072,10 @@ local function dispatch(player: Player, zoneId: string, focus: string, rationUid
 	for _, id in data.party do
 		local _, a = GuildService.Find(data, id)
 		if a then
+			if a.injuredUntil > os.time() then
+				notify(player, `{a.name} is injured ({math.ceil((a.injuredUntil - os.time()) / 60)} min left). Bench them or treat them with a soup or stew.`, "bad")
+				return
+			end
 			if a.stamina < MIN_STAMINA_TO_DISPATCH then
 				notify(player, `{a.name} is too tired to go (stamina {math.floor(a.stamina)}).`, "bad")
 				return
@@ -627,24 +1115,26 @@ local function dispatch(player: Player, zoneId: string, focus: string, rationUid
 		rations = rations,
 		zone = zoneId,
 		log = {},
+		lastCombatAt = 0,
 	}
 	data.expedition = exp
 
-	local folder = Instance.new("Folder")
-	folder.Name = "Party_" .. player.UserId
-	folder.Parent = WorldService.Vale.folder
 	local zoneLayout = Layout.Vale.zones[zoneId]
-	local party: Party = { player = player, data = data, exp = exp, pawns = {}, capacity = 0, returning = false, reason = "", folder = folder }
+	local party: Party = {
+		player = player, data = data, exp = exp, pawns = {}, capacity = 0, returning = false, reason = "",
+		anchor = nil, calmUntil = 0, lingering = false, finished = false, scoutDirty = false,
+	}
 	for i, a in members do
 		local start = flat(WorldService.Vale.arrival + Vector3.new((i - 2.5) * 4, 0, 0))
-		local model, label = makePawn(folder, a, start)
-		local derived = GuildService.Derived(data, a)
-		party.capacity += derived.carry
 		local p: Pawn = {
-			adv = a, model = model, label = label, pos = start, state = "", path = nil, wp = 1, pathing = false,
-			node = nil, gatherEnd = 0, idleUntil = 0, buffMult = 1, buffUntil = 0, derived = derived,
+			key = a.id, adv = a, party = party, pos = start, state = "Travel", path = nil, wp = 1, pathing = false, pathId = 0,
+			node = nil, gatherEnd = 0, idleUntil = 0, buffMult = 1, buffUntil = 0, derived = GuildService.Derived(data, a),
+			perception = 60, flee = 0, interval = Combat.PAWN_INTERVAL, hp = 1, maxHp = 1, out = false, bleedUntil = 0,
+			nextAttack = 0, fight = nil, hitAt = -math.huge, hitBy = nil, fleeUntil = 0, reviving = nil, rescuer = nil, reviveEnd = 0, pack = nil,
 		}
-		setState(p, "Travel")
+		refreshDerived(party, p)
+		p.hp = p.maxHp
+		party.capacity += p.derived.carry
 		-- Spread members around the zone entry so they fan out.
 		local entry = zoneLayout.center + Vector3.new(math.random(-60, 60), 0, zoneLayout.size.Y / 2 - 60 + math.random(-20, 20))
 		if zoneId == "MeadowEdge" then
@@ -654,17 +1144,143 @@ local function dispatch(player: Player, zoneId: string, focus: string, rationUid
 		table.insert(party.pawns, p)
 	end
 	parties[player] = party
-	log(party, `Set out for {zone.name} (focus: {focus}).`)
+	log(party, `Set out for {zone.name} (focus: {focus}, stance: Defensive).`)
 	DataService.Replicate(player, "expedition", "dishes")
-	notify(player, `Your party sets out for {zone.name}!`, "good")
+	notify(player, `Your party sets out for {zone.name}! Press M for the Overview Map.`, "good")
 end
 
 function ExpeditionService.Recall(player: Player)
 	local party = parties[player]
 	if party then
 		startReturn(party, "recalled")
-		notify(player, "Recall signal sent - the party walks back to the Waygate.", "info")
+		notify(player, "Recall signal sent - the party walks back to the arch (monsters can still catch them).", "info")
 	end
+end
+
+-- Pawns that can take orders right now.
+local function orderable(party: Party): { Pawn }
+	local out = {}
+	for _, p in party.pawns do
+		if not p.out and not BUSY[p.state] then
+			table.insert(out, p)
+		end
+	end
+	return out
+end
+
+local function mapCommand(player: Player, kind: string, text: string?, x: number?, z: number?)
+	local party = parties[player]
+	if not party or party.finished then
+		notify(player, "No party is out. Dispatch one from the Waygate.", "info")
+		return
+	end
+	local exp = party.exp
+	if kind == "recall" then
+		ExpeditionService.Recall(player)
+		return
+	elseif kind == "focus" then
+		if text and Adv.FOCUS_SKILL[text] then
+			exp.focus = text
+			log(party, `Focus: {text}.`)
+		end
+		return
+	elseif kind == "stance" then
+		if text and STANCES[text] then
+			exp.stance = text
+			log(party, `Stance: {text}.`)
+		end
+		return
+	end
+	if party.returning then
+		notify(player, "The party is already heading home.", "info")
+		return
+	end
+	local now = os.clock()
+	if kind == "move" and x and z then
+		local pos = clampToVale(Vector3.new(x, 0, z))
+		local zoneId = ValeBuilder.zoneAt(pos)
+		local zone = zoneId and Zones.byId[zoneId]
+		if not zoneId or not zone or not zone.dispatchable then
+			notify(player, "The party can't go there yet.", "bad")
+			return
+		end
+		if ValeBuilder.inWater(pos, 3) then
+			notify(player, "That's water.", "bad")
+			return
+		end
+		party.anchor = pos
+		exp.zone = zoneId
+		for i, p in orderable(party) do
+			dropTasks(p)
+			setState(p, "Move")
+			requestPath(p, pos + Vector3.new(((i - 1) % 2) * 8 - 4, 0, ((i - 1) // 2) * 8 - 4))
+		end
+		log(party, `Moving to a waypoint in {zone.name}.`)
+	elseif kind == "gather" and text then
+		local n = nodesById[text]
+		local zone = n and Zones.byId[n.zone]
+		if not n or not zone or not zone.dispatchable or not party.data.scouted[n.id] then
+			return
+		end
+		if now < n.availableAt then
+			notify(player, "That spot is still regrowing.", "info")
+			return
+		end
+		local best, bestD = nil, math.huge
+		for _, p in orderable(party) do
+			local d = flatDist(p.pos, n.pos)
+			if d < bestD then
+				best, bestD = p, d
+			end
+		end
+		if not best then
+			notify(player, "Nobody is free to send.", "info")
+			return
+		end
+		for _, p in party.pawns do
+			if p.node == n then
+				releaseNode(p)
+				setState(p, "Seek")
+			end
+		end
+		if n.claimedBy then
+			notify(player, "Another party is working that spot.", "info")
+			return
+		end
+		dropTasks(best)
+		exp.zone = n.zone
+		party.anchor = n.pos
+		goToNode(best, n)
+		log(party, `{best.adv.name} heads to the marked spot.`)
+	elseif kind == "retreat" then
+		party.calmUntil = now + 12
+		local arrival = WorldService.Vale.arrival
+		for _, p in party.pawns do
+			if standing(p) and p.state ~= "Revive" then
+				dropTasks(p)
+				local toward = Vector3.new(arrival.X - p.pos.X, 0, arrival.Z - p.pos.Z)
+				local dest = if toward.Magnitude > 120 then p.pos + toward.Unit * 120 else arrival
+				setState(p, "Retreat")
+				requestPath(p, dest)
+			end
+		end
+		log(party, "Retreat! The party pulls back toward the arch.")
+	end
+end
+
+local function useReturnScroll(player: Player)
+	local party = parties[player]
+	local data = DataService.Get(player)
+	if not party or party.finished or not data then
+		notify(player, "No party is out.", "info")
+		return
+	end
+	if (data.consumables.return_scroll or 0) < 1 then
+		notify(player, "You have no Return Scroll. The Guild Quartermaster sells them.", "bad")
+		return
+	end
+	data.consumables.return_scroll -= 1
+	finish(party, "Return Scroll")
 end
 
 function ExpeditionService.Get(player: Player): any
@@ -680,12 +1296,43 @@ function ExpeditionService.Abort(player: Player, depositLoot: boolean)
 	if depositLoot then
 		finish(party, "returned home")
 	else
+		party.finished = true
 		parties[player] = nil
 		for _, p in party.pawns do
 			releaseNode(p)
+			p.out = true
 		end
-		party.folder:Destroy()
 		Net.Fire("ExpeditionState", player, false)
+	end
+end
+
+-- ===================== Debug hooks (DebugService) =====================
+
+-- Position near the player's first standing adventurer (nil without a party).
+function ExpeditionService.PartyPosition(player: Player): Vector3?
+	local party = parties[player]
+	for _, p in (if party then party.pawns else {}) :: { Pawn } do
+		if standing(p) then
+			return p.pos
+		end
+	end
+	return nil
+end
+
+-- amount < 0 damages (through the normal hit path), > 0 heals every standing adventurer.
+function ExpeditionService.DebugHp(player: Player, amount: number)
+	local party = parties[player]
+	if not party then
+		return
+	end
+	for _, p in party.pawns do
+		if standing(p) then
+			if amount < 0 then
+				onPawnHit(p, { dodged = false, crit = false, damage = -amount }, nil)
+			else
+				p.hp = math.min(p.maxHp, p.hp + amount)
+			end
+		end
 	end
 end
 
@@ -702,20 +1349,54 @@ local function teleport(player: Player, pos: Vector3)
 	char:PivotTo(CFrame.new(pos + Vector3.new(0, 4, 0)))
 end
 
+local function fieldSnapshot(): any
+	local pawns = {}
+	for _, party in parties do
+		local owner = party.player.UserId
+		for _, p in party.pawns do
+			if not p.out then
+				table.insert(pawns, {
+					k = p.key,
+					o = owner,
+					n = p.adv.name,
+					c = p.adv.class,
+					x = math.floor(p.pos.X * 10) / 10,
+					z = math.floor(p.pos.Z * 10) / 10,
+					s = p.state,
+					hp = math.max(0, math.ceil(p.hp)),
+					mh = math.floor(p.maxHp),
+				})
+			end
+		end
+	end
+	local snap = { p = pawns, m = MonsterService.Snapshot(), h = hits }
+	hits = {}
+	return snap
+end
+
 function ExpeditionService.Init()
 	Net.On("Dispatch", dispatch)
 	Net.On("Recall", function(player)
 		ExpeditionService.Recall(player)
 	end)
+	Net.On("MapCommand", mapCommand)
+	Net.On("UseReturnScroll", useReturnScroll)
+	MonsterService.OnHit = function(target: any, hit: Combat.Hit, m: Monster)
+		onPawnHit(target, hit, m)
+	end
+	MonsterService.Template("Pawn", "Props.Pawn", greyboxPawn)
 end
 
 function ExpeditionService.Start()
+	local nodeList = {}
 	for _, n in WorldService.Vale.nodes do
 		local node: Node = { id = n.id, zone = n.zone, kind = n.kind, loot = n.loot, respawn = n.respawn, pos = n.pos, marker = n.marker, availableAt = 0, claimedBy = nil }
 		table.insert(nodes, node)
+		nodesById[n.id] = node
 		local list = nodesByZone[n.zone] or {}
 		nodesByZone[n.zone] = list
 		table.insert(list, node)
+		table.insert(nodeList, { id = n.id, kind = n.kind, x = n.pos.X, z = n.pos.Z })
 	end
 
 	-- Waygate prompts: dispatch panel + walk into the Vale to watch.
@@ -755,7 +1436,7 @@ function ExpeditionService.Start()
 		teleport(player, (gate :: BasePart).Position + Vector3.new(0, 0, 20))
 	end)
 
-	-- Temporary recall point at the tavern's scrying table (the Overview Map replaces it in P5).
+	-- The tavern's Scrying Table opens the Overview Map.
 	PlotService.OnClaimed(function(player, plot)
 		local tavern = plot.tavern
 		local st = tavern and tavern:FindFirstChild("Stations") and (tavern :: any).Stations:FindFirstChild("ScryingTable")
@@ -763,44 +1444,63 @@ function ExpeditionService.Start()
 			return
 		end
 		local p = Instance.new("ProximityPrompt")
-		p.ActionText = "Recall Party"
+		p.ActionText = "Overview Map"
 		p.ObjectText = "Scrying Table"
 		p.MaxActivationDistance = 10
 		p.RequiresLineOfSight = false
 		p.Parent = st
 		p.Triggered:Connect(function(who)
 			if who == player then
-				if parties[player] then
-					ExpeditionService.Recall(player)
-				else
-					notify(player, "No party is out. Dispatch one from the Waygate.", "info")
-				end
+				Net.Fire("OpenPanel", player, "Map")
+				local party = parties[player]
+				Net.Fire("ExpeditionState", player, if party then summary(party) else false)
 			end
 		end)
 	end)
 
-	-- A persisted expedition with no live party (crash / server move) comes home with its bag.
 	DataService.OnLoaded(function(player, data)
+		Net.Fire("State", player, "valeNodes", nodeList)
+		-- A persisted expedition with no live party (crash / server move) comes home with its bag.
 		local exp = data.expedition
 		if exp and not parties[player] then
 			deposit(player, data, exp, "recovered from your last session")
 		end
 	end)
-	-- Leaving: the party returns instantly with what it carried (offline simulation is P8).
+	-- Leaving: the party returns with what it carried (offline simulation is P8). Combat-log rule:
+	-- if it fought in the last 30 s it stays in the world (still vulnerable) for 30 s more, and the
+	-- profile is held open until it deposits (see DataService.Hold).
 	DataService.OnReleasing(function(player)
+		local party = parties[player]
+		if not party then
+			return
+		end
+		if not closing and os.time() - (party.exp.lastCombatAt or 0) < Combat.COMBAT_LINGER then
+			party.lingering = true
+			log(party, "Owner left mid-combat: the party holds out for 30 s.")
+			local release = DataService.Hold(player)
+			task.delay(Combat.COMBAT_LINGER, function()
+				ExpeditionService.Abort(player, true)
+				release()
+			end)
+			return
+		end
 		ExpeditionService.Abort(player, true)
 	end)
-
-	RunService.Heartbeat:Connect(function(dt)
-		for _, party in parties do
-			moveParty(party, dt)
+	game:BindToClose(function()
+		closing = true
+		for player, party in parties do
+			if party.lingering then
+				ExpeditionService.Abort(player, true)
+			end
 		end
 	end)
+
 	task.spawn(function()
 		local acc = 0
+		local wasEmpty = true
 		while true do
-			task.wait(AI_TICK)
-			acc += AI_TICK
+			local dt = task.wait(TICK)
+			acc += dt
 			local now = os.clock()
 			for _, n in nodes do
 				if n.availableAt > 0 and now >= n.availableAt then
@@ -808,29 +1508,49 @@ function ExpeditionService.Start()
 					AssetLoader.Fade(n.marker, 0)
 				end
 			end
-			for player, party in parties do
-				local ok, err = pcall(tickParty :: any, party)
-				if not ok then
-					warn("[Expedition] tick error: " .. tostring(err))
-				end
-				if acc >= 1 and parties[player] then
-					Net.Fire("ExpeditionState", player, summary(party))
+			local all: { Pawn } = {}
+			for _, party in parties do
+				moveParty(party, dt)
+				for _, p in party.pawns do
+					table.insert(all, p)
 				end
 			end
+			local ok, err = pcall(MonsterService.Tick :: any, dt, all, now)
+			if not ok then
+				warn("[Monster] tick error: " .. tostring(err))
+			end
+			for _, party in parties do
+				local okP, errP = pcall(tickParty :: any, party, now, dt)
+				if not okP then
+					warn("[Expedition] tick error: " .. tostring(errP))
+				end
+			end
+			local snap = fieldSnapshot()
+			local empty = #snap.p == 0 and #snap.m == 0 and #snap.h == 0
+			if not (empty and wasEmpty) then
+				Net.FireAll("Field", snap)
+			end
+			wasEmpty = empty
 			if acc >= 1 then
 				acc = 0
-				for player in parties do
+				for player, party in parties do
+					for _, p in party.pawns do
+						if standing(p) then
+							scout(party, p)
+						end
+					end
+					Net.Fire("ExpeditionState", player, summary(party))
 					DataService.Replicate(player, "roster")
+					if party.scoutDirty then
+						party.scoutDirty = false
+						DataService.Replicate(player, "scouted")
+					end
 				end
 			end
 		end
 	end)
-	Players.PlayerRemoving:Connect(function(player)
-		-- Profile release already deposited; make sure no runtime state lingers.
-		if parties[player] then
-			ExpeditionService.Abort(player, false)
-		end
-	end)
+	-- No PlayerRemoving handler here: DataService's release (OnReleasing above) is the only exit
+	-- path, so the bag is always deposited before the profile is saved.
 end
 
 return ExpeditionService

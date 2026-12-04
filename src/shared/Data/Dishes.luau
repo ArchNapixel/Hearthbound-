@@ -25,6 +25,7 @@ export type Dish = {
 	garnish: string?,
 	basePrice: number,
 	hints: { string },
+	restorative: boolean?, -- soups and stews: feeding one to an injured adventurer shortens recovery (grade-based)
 }
 
 local list: { Dish } = {
@@ -37,6 +38,7 @@ local list: { Dish } = {
 	},
 	{
 		id = "root_stew", name = "Hearty Root Stew", tier = 1, rusticName = "Watery Root Soup",
+		restorative = true,
 		components = {
 			{ category = "Root", method = "Simmer", doneness = "Done" },
 			{ category = "Root", method = "Simmer", doneness = "Done" },
@@ -63,6 +65,7 @@ local list: { Dish } = {
 	},
 	{
 		id = "rabbit_stew", name = "Rabbit & Root Stew", tier = 1, rusticName = "Chewy Rabbit Stew",
+		restorative = true,
 		components = {
 			{ ingredient = "rabbit_leg", method = "Simmer", doneness = "Done", tender = true },
 			{ category = "Root", method = "Simmer", doneness = "Done" },
@@ -127,6 +130,7 @@ local list: { Dish } = {
 	},
 	{
 		id = "mushroom_soup", name = "Creamy Mushroom Soup", tier = 2, rusticName = "Thin Mushroom Broth",
+		restorative = true,
 		components = {
 			{ category = "Fungi", method = "Simmer", doneness = "Done" },
 			{ category = "Allium", method = "Simmer", doneness = "Done" },
@@ -143,6 +147,7 @@ local list: { Dish } = {
 	},
 	{
 		id = "venison_braise", name = "Braised Venison Shank", tier = 2, rusticName = "Tough Venison Stew",
+		restorative = true,
 		components = {
 			{ ingredient = "venison_shank", method = "Simmer", doneness = "Done", tender = true },
 			{ category = "Root", method = "Simmer", doneness = "Done" },
@@ -186,6 +191,7 @@ local list: { Dish } = {
 	},
 	{
 		id = "watercress_soup", name = "Watercress Soup", tier = 2, rusticName = "Grey-Green Soup",
+		restorative = true,
 		components = {
 			{ ingredient = "watercress", method = "Simmer", doneness = "Medium" },
 			{ ingredient = "potato", method = "Simmer", doneness = "Done" },
@@ -243,6 +249,7 @@ local list: { Dish } = {
 	},
 	{
 		id = "grove_stew", name = "Old Grove Feast Stew", tier = 3, rusticName = "Muddled Forest Stew",
+		restorative = true,
 		components = {
 			{ ingredient = "boar_belly", method = "Simmer", doneness = "Done", tender = true },
 			{ category = "Fungi", method = "Simmer", doneness = "Done" },

@@ -70,6 +70,8 @@ local Assets = {
 		Bridge = 0 :: Entry,
 		ArrivalGate = 0 :: Entry,
 		Dock = 0 :: Entry,
+		Pawn = 0 :: Entry, -- adventurer in the field; a part named "Body" is tinted with the class colour
+		LostPack = 0 :: Entry, -- bag left behind by a party wipe
 	},
 
 	-- Trees, rocks and gathering nodes.
@@ -89,7 +91,8 @@ local Assets = {
 		Cress = 0 :: Entry,
 	},
 
-	-- Used from P5 (monsters) and P9 (mini-boss).
+	-- Monster models (Data/Monsters `asset`). Clients clone them from ReplicatedStorage.FieldModels;
+	-- an AnimationController + Animator is added if the model has none. P9 adds the mini-boss.
 	Monsters = {
 		Slime = 0 :: Entry,
 		Wolf = 0 :: Entry,
