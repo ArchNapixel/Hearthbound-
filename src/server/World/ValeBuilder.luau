@@ -1,11 +1,13 @@
 --!strict
 -- Builds Thornwood Vale from WorldLayout.Vale + Zones: zone ground tints, roads, river (+ bridge),
 -- fishing docks, lake, boss arena, signposts, decorative trees and gathering nodes.
+-- Props, trees and nodes go through AssetLoader (registry art if present, else greybox).
 -- Water volumes carry a PathfindingModifier labelled "Water" so adventurer paths avoid them
 -- (and cross the river on the bridge).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Greybox = require(script.Parent.Greybox)
+local AssetLoader = require(script.Parent.AssetLoader)
 local Layout = require(ReplicatedStorage.Shared.Data.WorldLayout).Vale
 local Zones = require(ReplicatedStorage.Shared.Data.Zones)
 
@@ -18,7 +20,7 @@ export type Node = {
 	loot: string,
 	respawn: number,
 	pos: Vector3,
-	marker: BasePart,
+	marker: Instance, -- faded (AssetLoader.Fade) while the node regrows
 }
 
 local WATER = Color3.fromRGB(70, 130, 190)
@@ -65,8 +67,9 @@ local function waterBlock(parent: Instance, name: string, size: Vector3, cf: CFr
 	mod.Parent = b
 end
 
--- Node visuals by model name. Returns the "marker" part that dims while the node regrows.
-local function nodeModel(parent: Instance, model: string, pos: Vector3): BasePart
+-- Greybox node visuals by model name. Returns the model and the "marker" part that dims while
+-- the node regrows.
+local function greyboxNode(parent: Instance, model: string, pos: Vector3): (Model, BasePart)
 	local m = Greybox.model(parent, model)
 	local marker: BasePart
 	if model == "Bush" then
@@ -75,7 +78,8 @@ local function nodeModel(parent: Instance, model: string, pos: Vector3): BasePar
 		marker = Greybox.part(m, "Marker", Vector3.new(7, 2, 7), CFrame.new(pos + Vector3.new(0, 0.6, 0)), Color3.fromRGB(120, 95, 65), Enum.Material.Ground, Enum.PartType.Ball)
 	elseif model == "AppleTree" or model == "OakTree" then
 		local t = Greybox.tree(m, pos, if model == "OakTree" then 1.5 else 1, if model == "OakTree" then Color3.fromRGB(55, 110, 55) else Color3.fromRGB(90, 150, 70))
-		marker = t:FindFirstChild("Canopy") :: BasePart
+		local canopy = t:FindFirstChild("Canopy")
+		marker = if canopy and canopy:IsA("BasePart") then canopy else assert(AssetLoader.LargestPart(t))
 		if model == "AppleTree" then
 			for i = 1, 4 do
 				local a = i * math.pi / 2
@@ -100,7 +104,33 @@ local function nodeModel(parent: Instance, model: string, pos: Vector3): BasePar
 	else -- Cress
 		marker = Greybox.part(m, "Marker", Vector3.new(6, 0.6, 6), CFrame.new(pos + Vector3.new(0, 0.3, 0)), Color3.fromRGB(70, 170, 80), Enum.Material.Grass)
 	end
-	return marker
+	return m, marker
+end
+
+-- Footprint (box size; it stands on the ground) each node's art is fitted into.
+local NODE_BOX: { [string]: Vector3 } = {
+	Bush = Vector3.new(5, 4, 5),
+	Warren = Vector3.new(7, 1.6, 7),
+	AppleTree = Vector3.new(12, 23, 12),
+	OakTree = Vector3.new(18, 34.5, 18),
+	Mushrooms = Vector3.new(5, 2.5, 4),
+	Beehive = Vector3.new(3, 8.25, 3),
+	DeerTrail = Vector3.new(5, 5, 14),
+	Dock = Vector3.new(14, 4.4, 8),
+	Cress = Vector3.new(6, 0.6, 6),
+}
+
+-- Node visuals: registry art ("Nature.<model>", docks are "Props.Dock") or greybox.
+-- Returns the node root and the instance that fades while the node regrows.
+local function nodeModel(parent: Instance, model: string, pos: Vector3): (Instance, Instance)
+	local box = NODE_BOX[model] or Vector3.new(5, 4, 5)
+	local marker: Instance? = nil
+	local root = AssetLoader.Place(parent, if model == "Dock" then "Props.Dock" else "Nature." .. model, CFrame.new(pos + Vector3.new(0, box.Y / 2, 0)), box, function()
+		local m, mk = greyboxNode(parent, model, pos)
+		marker = mk
+		return m
+	end)
+	return root, marker or root
 end
 
 function ValeBuilder.build(): { nodes: { Node }, arrival: Vector3, folder: Folder }
@@ -131,10 +161,14 @@ function ValeBuilder.build(): { nodes: { Node }, arrival: Vector3, folder: Folde
 	local gap = 12
 	waterBlock(vale, "RiverBlockN", Vector3.new(rv.width, 10, (bridge.Z - gap) - rv.zFrom), CFrame.new(rv.x, 4, (rv.zFrom + bridge.Z - gap) / 2))
 	waterBlock(vale, "RiverBlockS", Vector3.new(rv.width, 10, rv.zTo - (bridge.Z + gap)), CFrame.new(rv.x, 4, (rv.zTo + bridge.Z + gap) / 2))
-	Greybox.part(vale, "Bridge", Vector3.new(rv.width + 20, 1, 20), CFrame.new(bridge + Vector3.new(0, 0.5, 0)), WOOD, Enum.Material.WoodPlanks)
-	for _, dz in { -9, 9 } do
-		Greybox.part(vale, "Rail", Vector3.new(rv.width + 20, 3, 1), CFrame.new(bridge + Vector3.new(0, 2.5, dz)), WOOD, Enum.Material.Wood)
-	end
+	Greybox.asset(vale, "Props.Bridge", CFrame.new(bridge + Vector3.new(0, 2, 0)), Vector3.new(rv.width + 20, 4, 20), function()
+		local m = Greybox.model(vale, "Bridge")
+		Greybox.part(m, "Deck", Vector3.new(rv.width + 20, 1, 20), CFrame.new(bridge + Vector3.new(0, 0.5, 0)), WOOD, Enum.Material.WoodPlanks)
+		for _, dz in { -9, 9 } do
+			Greybox.part(m, "Rail", Vector3.new(rv.width + 20, 3, 1), CFrame.new(bridge + Vector3.new(0, 2.5, dz)), WOOD, Enum.Material.Wood)
+		end
+		return m
+	end)
 
 	-- Lake (Old Grove)
 	local lk = Layout.lake
@@ -147,15 +181,22 @@ function ValeBuilder.build(): { nodes: { Node }, arrival: Vector3, folder: Folde
 	Greybox.part(vale, "ArenaFloor", Vector3.new(0.3, ba.radius * 2, ba.radius * 2), CFrame.new(ba.center + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(90, 80, 70), Enum.Material.Ground, Enum.PartType.Cylinder)
 	for i = 1, 12 do
 		local a = i / 12 * math.pi * 2
-		Greybox.part(vale, "Standing", Vector3.new(4, 12, 4), CFrame.new(ba.center + Vector3.new(math.cos(a) * ba.radius, 6, math.sin(a) * ba.radius)), STONE, Enum.Material.Slate)
+		local stoneCf = CFrame.new(ba.center + Vector3.new(math.cos(a) * ba.radius, 6, math.sin(a) * ba.radius)) * CFrame.Angles(0, -a, 0)
+		Greybox.asset(vale, "Nature.StandingStone", stoneCf, Vector3.new(4, 12, 4), function()
+			return Greybox.part(vale, "Standing", Vector3.new(4, 12, 4), stoneCf, STONE, Enum.Material.Slate)
+		end)
 	end
 	Greybox.sign(vale, "Thornback Clearing", ba.center + Vector3.new(0, 0, ba.radius + 12), Vector3.new(0, 0, 1))
 
 	-- Arrival point: return arch + anchor for the "Return to Emberhollow" prompt.
 	local arrival = Layout.arrival
-	for _, dx in { -14, 14 } do
-		Greybox.part(vale, "ArrivalPillar", Vector3.new(5, 26, 5), CFrame.new(arrival + Vector3.new(dx, 13, 30)), STONE, Enum.Material.Slate)
-	end
+	Greybox.asset(vale, "Props.ArrivalGate", CFrame.new(arrival + Vector3.new(0, 13, 30)), Vector3.new(33, 26, 5), function()
+		local m = Greybox.model(vale, "ArrivalGate")
+		for _, dx in { -14, 14 } do
+			Greybox.part(m, "ArrivalPillar", Vector3.new(5, 26, 5), CFrame.new(arrival + Vector3.new(dx, 13, 30)), STONE, Enum.Material.Slate)
+		end
+		return m
+	end)
 	local portal = Greybox.part(vale, "ArrivalPortal", Vector3.new(22, 24, 1), CFrame.new(arrival + Vector3.new(0, 12, 30)), Color3.fromRGB(120, 200, 255), Enum.Material.Neon)
 	portal.Transparency = 0.4
 	portal.CanCollide = false
@@ -229,8 +270,7 @@ function ValeBuilder.build(): { nodes: { Node }, arrival: Vector3, folder: Folde
 					if pos then
 						table.insert(placed, pos)
 						local id = `{zd.id}:{si}:{n}`
-						local marker = nodeModel(nodesFolder, spec.model, pos)
-						local model = marker.Parent :: Instance
+						local model, marker = nodeModel(nodesFolder, spec.model, pos)
 						model:SetAttribute("NodeId", id)
 						model:SetAttribute("Kind", spec.kind)
 						model:SetAttribute("Zone", zd.id)
@@ -242,7 +282,7 @@ function ValeBuilder.build(): { nodes: { Node }, arrival: Vector3, folder: Folde
 				local p = randomIn()
 				if free(p, 10) then
 					table.insert(placed, p)
-					Greybox.tree(trees, p, rng:NextNumber(zd.treeScale[1], zd.treeScale[2]), zd.treeColor)
+					Greybox.tree(trees, p, rng:NextNumber(zd.treeScale[1], zd.treeScale[2]), zd.treeColor, zd.treeAsset)
 				end
 			end
 		end

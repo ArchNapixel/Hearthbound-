@@ -118,7 +118,7 @@ function AssetLoader.Preload(timeout: number?)
 end
 
 function AssetLoader.Has(name: string): boolean
-	return templates[name] ~= nil
+	return (templates :: { [string]: any })[name] ~= nil
 end
 
 -- A fresh clone of the asset, else the fallback's result (or nil without a fallback).
@@ -142,6 +142,16 @@ function AssetLoader.Fit(inst: Instance, cf: CFrame, size: Vector3)
 			inst:ScaleTo(inst:GetScale() * f)
 		end
 		-- Move the bounding-box centre (not the pivot) onto cf.
+		local bb = inst:GetBoundingBox()
+		inst:PivotTo(cf * bb:ToObjectSpace(inst:GetPivot()))
+	end
+end
+
+-- Moves an already-fitted instance so its bounding-box centre sits on cf (no rescale).
+function AssetLoader.Move(inst: Instance, cf: CFrame)
+	if inst:IsA("BasePart") then
+		inst.CFrame = cf
+	elseif inst:IsA("Model") then
 		local bb = inst:GetBoundingBox()
 		inst:PivotTo(cf * bb:ToObjectSpace(inst:GetPivot()))
 	end

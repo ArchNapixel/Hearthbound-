@@ -2,9 +2,13 @@
 -- Builds a tavern on a claimed plot. Plot-local frame: -Z faces the street, +Z is the back wall.
 -- Station parts are named by their Stations.luau id and tagged with a "Station" attribute so
 -- KitchenService can attach prompts and drive visuals without knowing the layout.
+-- Each station keeps a root Part (the prompt host / hitbox). When the registry has art for it
+-- ("Stations.<kind>"), the root turns invisible and the art is fitted inside its box. Art may
+-- carry its own BasePart named "Glow" (heat indicator + food surface); otherwise one is added.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Greybox = require(script.Parent.Greybox)
+local AssetLoader = require(script.Parent.AssetLoader)
 local Stations = require(ReplicatedStorage.Shared.Data.Stations)
 local Upgrades = require(ReplicatedStorage.Shared.Data.Upgrades)
 
@@ -14,9 +18,16 @@ local W, D, H = 84, 66, 22 -- building width/depth/height
 
 local TavernBuilder = {}
 
-local function station(folder: Instance, cf: CFrame, id: string, size: Vector3, color: Color3, material: Enum.Material): Part
+local function station(folder: Instance, cf: CFrame, id: string, size: Vector3, color: Color3, material: Enum.Material, assetName: string?): Part
 	local p = Greybox.part(folder, id, size, cf * CFrame.new(0, size.Y / 2, 0), color, material)
 	p:SetAttribute("Station", id)
+	local name = assetName or ("Stations." .. id)
+	if AssetLoader.Has(name) then
+		p.Transparency = 1
+		AssetLoader.Place(p, name, p.CFrame, size, function()
+			return p
+		end)
+	end
 	return p
 end
 
@@ -28,7 +39,7 @@ function TavernBuilder.build(parent: Instance, plotCf: CFrame, ownerName: string
 	end
 
 	-- Shell
-	local shell = Greybox.building(m, "Shell", base.Position, Vector3.new(W, H, D), Color3.fromRGB(165, 120, 80), base.LookVector)
+	local shell = Greybox.building(m, "Shell", base.Position, Vector3.new(W, H, D), Color3.fromRGB(165, 120, 80), base.LookVector, "Props.TavernShell")
 	for _, p in shell:GetDescendants() do
 		if p:IsA("BasePart") and string.sub(p.Name, 1, 4) == "Roof" then
 			p.Transparency = 0.6 -- see inside from the default camera; still reads as a roof
@@ -39,7 +50,10 @@ function TavernBuilder.build(parent: Instance, plotCf: CFrame, ownerName: string
 
 	-- Warm interior light
 	for _, x in { -24, 0, 24 } do
-		local lamp = Greybox.part(m, "Lamp", Vector3.new(1.5, 1.5, 1.5), at(x, H - 3, 0), Color3.fromRGB(255, 190, 110), Enum.Material.Neon)
+		local lampInst = Greybox.asset(m, "Props.Lamp", at(x, H - 3, 0), Vector3.new(1.5, 1.5, 1.5), function()
+			return Greybox.part(m, "Lamp", Vector3.new(1.5, 1.5, 1.5), at(x, H - 3, 0), Color3.fromRGB(255, 190, 110), Enum.Material.Neon)
+		end)
+		local lamp = AssetLoader.LargestPart(lampInst)
 		local l = Instance.new("PointLight")
 		l.Color = Color3.fromRGB(255, 170, 90)
 		l.Range = 34
@@ -59,9 +73,15 @@ function TavernBuilder.build(parent: Instance, plotCf: CFrame, ownerName: string
 		if def.upgrade == nil or upgrades[def.upgrade] then
 			local color = if def.kind == "Oven" or def.kind == "Smoker" then Color3.fromRGB(120, 70, 60) else Color3.fromRGB(60, 60, 65)
 			local h = if def.kind == "Oven" or def.kind == "Smoker" then 7 else 4
-			local p = station(stations, at(def.slot.X, 1, def.slot.Z), def.id, Vector3.new(6, h, 5), color, if def.kind == "Oven" then Enum.Material.Brick else Enum.Material.Metal)
-			-- Glow plate shows heat; KitchenService recolours it.
-			local glow = Greybox.part(p, "Glow", Vector3.new(4.5, 0.2, 3.5), p.CFrame * CFrame.new(0, h / 2 + 0.1, 0), Color3.fromRGB(40, 40, 40), Enum.Material.Neon)
+			local p = station(stations, at(def.slot.X, 1, def.slot.Z), def.id, Vector3.new(6, h, 5), color, if def.kind == "Oven" then Enum.Material.Brick else Enum.Material.Metal, "Stations." .. def.kind)
+			-- Glow plate shows heat; KitchenService recolours it. Art may provide its own.
+			local artGlow = p:FindFirstChild("Glow", true)
+			local glow: BasePart
+			if artGlow and artGlow:IsA("BasePart") then
+				glow = artGlow
+			else
+				glow = Greybox.part(p, "Glow", Vector3.new(4.5, 0.2, 3.5), p.CFrame * CFrame.new(0, h / 2 + 0.1, 0), Color3.fromRGB(40, 40, 40), Enum.Material.Neon)
+			end
 			glow.CanCollide = false
 			for _, name in { "Smoke", "Steam" } do
 				local e = Instance.new("ParticleEmitter")
@@ -98,7 +118,9 @@ function TavernBuilder.build(parent: Instance, plotCf: CFrame, ownerName: string
 		local row = math.floor((i - 1) / 4)
 		local x = -24 + col * 14
 		local z = -4 - row * 12
-		Greybox.part(m, "Table", Vector3.new(6, 3, 6), at(x, 2.5, z), WOOD, Enum.Material.Wood)
+		Greybox.asset(m, "Props.Table", at(x, 2.5, z), Vector3.new(6, 3, 6), function()
+			return Greybox.part(m, "Table", Vector3.new(6, 3, 6), at(x, 2.5, z), WOOD, Enum.Material.Wood)
+		end)
 		local seat = Instance.new("Seat")
 		seat.Name = "Seat" .. i
 		seat.Anchored = true

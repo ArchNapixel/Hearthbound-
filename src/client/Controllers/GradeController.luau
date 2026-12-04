@@ -6,7 +6,7 @@ local TweenService = game:GetService("TweenService")
 local SoundService = game:GetService("SoundService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
-local Config = require(ReplicatedStorage.Shared.Config)
+local Assets = require(ReplicatedStorage.Shared.Data.Assets)
 local Make = require(script.Parent.Parent.UI.Make)
 local UI = require(script.Parent.UIController)
 
@@ -99,7 +99,7 @@ function GradeController.Start()
 		masteryL.Text = if r.kind == "Dish" then `Mastery {math.floor(r.mastery)}/100  (25: batch cooking · 50: hired cook · 100: signature dish)` else "Ingredients: " .. table.concat(r.ingredients or {}, ", ")
 		-- Stamp slams down, then the breakdown fills in.
 		task.delay(0.25, function()
-			play(Config.Sounds.GradeStamp)
+			play(Assets.content(Assets.Sounds.GradeStamp))
 			TweenService:Create(stamp, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 				TextTransparency = 0,
 				Rotation = -8,
@@ -107,7 +107,7 @@ function GradeController.Start()
 				Position = UDim2.fromOffset(40, 150),
 			}):Play()
 			if r.discovered then
-				play(Config.Sounds.Discovery)
+				play(Assets.content(Assets.Sounds.Discovery))
 			end
 			for i, p in PART_NAMES do
 				task.delay(0.35 + i * 0.12, function()

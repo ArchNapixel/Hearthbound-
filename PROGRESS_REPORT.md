@@ -407,3 +407,41 @@ The mod keys are documented in `Traits.luau`.
 ### 9.4 Next: P5
 
 Overview Map (M key and Scrying Table) with fog of war from `profile.scouted`, the map commands, the live loot panel and Return Scrolls. Data-driven monsters (slimes, wolves, giant wasps, river crabs) that spawn only near parties. Server-resolved combat, the downed/revive/knockout rules, injuries, Lost Packs, and monster drops (materials and recipe scraps, which feed `ScrapRead`). Replace the temporary Scrying Table recall prompt with the map.
+
+---
+
+## 10. Update: asset pipeline (2026-12-04)
+
+**Status:** code complete, type check clean, `rojo build` passes, all tests pass. Not yet run in Studio. Every id is 0, so the game should look and behave exactly as the P4 greybox.
+
+- **`src/shared/Data/Assets.luau`:** a name → asset id registry.
+  - `Food` has an entry for every ingredient and every cut (Whole/Chunk/Fillet/Slice/Dice/Mince). It is generated from `Ingredients`; real ids go in `FoodOverrides`.
+  - The other categories: `Stations` (Pan, Pot, Oven, Fryer, Smoker, Pantry, CuttingBoard, Pass, ScryingTable, Ledger), `Props`, `Nature` (one tree type per zone plus each node model), `Monsters` (for P5/P9), `Sounds` (moved out of `Config`) and `Icons`.
+  - `Assets.content(id)` returns `"rbxassetid://id"`, or `""` when the id is 0.
+- **`src/server/World/AssetLoader.luau`** (server only):
+
+  | Function | What it does |
+  |---|---|
+  | `Preload` | Loads every non-zero id in parallel: Model ids via `InsertService:LoadAsset`, `{kind="Mesh"}` entries via `AssetService:CreateMeshPartAsync` |
+  | `Has`, `Get(name, fallback?)` | Check for a template; clone it, or build the fallback |
+  | `Place(parent, name, cf, size, fallback)` | Uniform-scales the art to the greybox box and centres it there, else runs the greybox fallback |
+  | `Fit`, `Move` | Fit an instance into a box; move it by its bounding-box centre without rescaling |
+  | `FoodName(ing, cut)` | The cut's art, falling back to Whole |
+  | `Tint(inst, fn)` | Recolours from the original colour stored in a `BaseColor` attribute; also SurfaceAppearance.Color |
+  | `Fade(inst, alpha)` | Fades from the original transparency stored in a `BaseTransparency` attribute |
+  | `LargestPart` | Largest part by volume |
+
+- **Refactored:**
+  - `Greybox.sign`, `building` and `tree` go through the loader. A sign's text goes on the art's largest part.
+  - Hub: fountain, Waygate arch, spectator platform, buildings, counters, market and sell stalls, trees. The menu board anchor is now a separate invisible part instead of the moved board.
+  - Tavern: shell, lamps, every station (with an invisible root and an art `Glow` if provided), tables.
+  - Vale: bridge, standing stones, arrival gate, per-zone trees (`Zones.treeAsset`), all 9 node models.
+  - Kitchen food visuals: cut-aware art and browning tint. Glow is looked up recursively.
+  - The sizzle and grade/discovery sounds now read `Assets.Sounds`.
+  - Node depletion uses `AssetLoader.Fade` (the node's `marker` is now any Instance).
+- **Not routed (still plain parts):** ground, roads, square, water volumes and planes, plot lots and fences (they're stretched, not uniformly scaled), seats, portal planes, anchors.
+- **Limits:**
+  - Art is scaled uniformly to fit inside the greybox box, so art with different proportions leaves gaps instead of stretching.
+  - `InsertService` only loads assets owned by the experience's creator/group, or free ones.
+  - Textured MeshParts without a SurfaceAppearance won't show browning, because Roblox ignores Color when a TextureID is set.
+  - Icons are registered but no UI uses them yet.

@@ -18,6 +18,7 @@ export type Zone = {
 	trees: number, -- decorative trees scattered by ValeBuilder
 	treeScale: { number },
 	treeColor: Color3,
+	treeAsset: string, -- Data/Assets name used for this zone's decorative trees
 	nodes: { NodeSpec },
 }
 
@@ -25,7 +26,7 @@ local list: { Zone } = {
 	{
 		id = "MeadowEdge", name = "Meadow Edge", tier = 1, levels = { 1, 8 }, safe = true, dispatchable = true,
 		lighting = { clockTime = 14, brightness = 2.4, ambient = Color3.fromRGB(80, 70, 60), outdoorAmbient = Color3.fromRGB(150, 140, 120), density = 0.25, haze = 1, color = Color3.fromRGB(255, 230, 200), decay = Color3.fromRGB(210, 170, 120) },
-		trees = 35, treeScale = { 0.8, 1.2 }, treeColor = Color3.fromRGB(90, 150, 70),
+		trees = 35, treeScale = { 0.8, 1.2 }, treeColor = Color3.fromRGB(90, 150, 70), treeAsset = "Nature.Tree",
 		nodes = {
 			{ kind = "Forage", loot = "meadow_herbs", count = 26, respawn = 75, model = "Bush" },
 			{ kind = "Hunt", loot = "meadow_warren", count = 10, respawn = 120, model = "Warren" },
@@ -35,7 +36,7 @@ local list: { Zone } = {
 	{
 		id = "Whisperwood", name = "Whisperwood", tier = 2, levels = { 8, 18 }, safe = false, dispatchable = true,
 		lighting = { clockTime = 15.5, brightness = 1.4, ambient = Color3.fromRGB(50, 60, 50), outdoorAmbient = Color3.fromRGB(90, 110, 90), density = 0.45, haze = 2, color = Color3.fromRGB(170, 200, 170), decay = Color3.fromRGB(90, 120, 90) },
-		trees = 140, treeScale = { 1.2, 1.9 }, treeColor = Color3.fromRGB(45, 95, 55),
+		trees = 140, treeScale = { 1.2, 1.9 }, treeColor = Color3.fromRGB(45, 95, 55), treeAsset = "Nature.ForestTree",
 		nodes = {
 			{ kind = "Forage", loot = "mushrooms", count = 18, respawn = 100, model = "Mushrooms" },
 			{ kind = "Forage", loot = "beehive", count = 7, respawn = 180, model = "Beehive" },
@@ -46,7 +47,7 @@ local list: { Zone } = {
 	{
 		id = "Riverbend", name = "Riverbend", tier = 2, levels = { 8, 18 }, safe = false, dispatchable = true,
 		lighting = { clockTime = 13, brightness = 2.0, ambient = Color3.fromRGB(70, 75, 85), outdoorAmbient = Color3.fromRGB(130, 140, 160), density = 0.3, haze = 1.5, color = Color3.fromRGB(210, 225, 240), decay = Color3.fromRGB(140, 160, 190) },
-		trees = 40, treeScale = { 0.9, 1.4 }, treeColor = Color3.fromRGB(70, 130, 80),
+		trees = 40, treeScale = { 0.9, 1.4 }, treeColor = Color3.fromRGB(70, 130, 80), treeAsset = "Nature.RiverTree",
 		nodes = {
 			{ kind = "Fish", loot = "fishing_spot", count = 4, respawn = 90, placement = "fishing", model = "Dock" },
 			{ kind = "Forage", loot = "watercress_bed", count = 12, respawn = 80, placement = "river", model = "Cress" },
@@ -55,7 +56,7 @@ local list: { Zone } = {
 	{
 		id = "OldGrove", name = "Old Grove", tier = 3, levels = { 18, 30 }, safe = false, dispatchable = false,
 		lighting = { clockTime = 17.8, brightness = 0.8, ambient = Color3.fromRGB(40, 35, 55), outdoorAmbient = Color3.fromRGB(60, 55, 80), density = 0.6, haze = 3, color = Color3.fromRGB(120, 110, 150), decay = Color3.fromRGB(60, 50, 80) },
-		trees = 26, treeScale = { 3, 4.5 }, treeColor = Color3.fromRGB(40, 60, 50),
+		trees = 26, treeScale = { 3, 4.5 }, treeColor = Color3.fromRGB(40, 60, 50), treeAsset = "Nature.AncientTree",
 		nodes = {},
 	},
 }

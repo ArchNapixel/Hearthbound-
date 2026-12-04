@@ -4,6 +4,7 @@
 local Lighting = game:GetService("Lighting")
 local HubBuilder = require(script.Parent.Parent.World.HubBuilder)
 local ValeBuilder = require(script.Parent.Parent.World.ValeBuilder)
+local AssetLoader = require(script.Parent.Parent.World.AssetLoader)
 
 local WorldService = {}
 
@@ -15,6 +16,7 @@ function WorldService.Init()
 	if old then
 		old:Destroy()
 	end
+	AssetLoader.Preload(15) -- no-op while every id in Data/Assets is 0 (pure greybox)
 	HubBuilder.build()
 	WorldService.Vale = ValeBuilder.build()
 

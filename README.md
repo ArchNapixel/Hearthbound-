@@ -77,3 +77,13 @@ Logic tests (no Studio needed): `luau tests/cook.test.luau`, `luau tests/adv.tes
 17. Dispatch again and leave the game mid-trip, then rejoin. The toast says the party came back and its bag is in your pantry. (Offline gathering is P8.)
 18. While the party is out you can't change its members' equipment or party membership, and a second Dispatch is refused.
 19. The Blacksmith (west) prompt says crafting opens in Phase 9.
+
+## Adding art
+
+All art ids live in `src/shared/Data/Assets.luau`; every id is 0 by default, which means greybox.
+
+1. Upload a model (or a mesh) owned by you or your group.
+2. Put its id in the matching entry, for example `Props.Fountain = 1234567890` or `Stations.Pan = { id = 123, kind = "Mesh", texture = 456 }`. Food goes in `FoodOverrides`, for example `rabbit_loin = { Whole = 123 }`.
+3. Play. Output prints `[AssetLoader] n/n assets ready`, and the art replaces the greybox, scaled to the same footprint. A failed id prints a warning and keeps the greybox.
+
+Station art can include a part named `Glow` to use as the heat plate. Food art browns by tint, so textured food needs a SurfaceAppearance.

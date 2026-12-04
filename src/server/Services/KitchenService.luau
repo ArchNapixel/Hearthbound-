@@ -11,6 +11,8 @@ local Ingredients = require(ReplicatedStorage.Shared.Data.Ingredients)
 local Dishes = require(ReplicatedStorage.Shared.Data.Dishes)
 local Stations = require(ReplicatedStorage.Shared.Data.Stations)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Assets = require(ReplicatedStorage.Shared.Data.Assets)
+local AssetLoader = require(script.Parent.Parent.World.AssetLoader)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Net = require(ReplicatedStorage.Shared.Net)
 local DataService = require(script.Parent.DataService)
@@ -32,7 +34,7 @@ type Kitchen = {
 	brothTime: { [string]: { [string]: number } }, -- liquid's own method time (Boil/Simmer)
 	woodTime: { [string]: number },
 	origin: { [string]: Types.IngredientStack }, -- untouched items go back to the pantry on leave
-	visuals: { [string]: BasePart },
+	visuals: { [string]: Instance }, -- food art (or greybox block) per component in a vessel
 	cut: CutSession?,
 	open: boolean,
 	nextId: number,
@@ -58,6 +60,8 @@ local RAW_COLOR: { [string]: Color3 } = {
 	Sweetener = Color3.fromRGB(220, 170, 40),
 }
 local BROWN = Color3.fromRGB(140, 80, 30)
+local FOOD_BOX = Vector3.new(1.4, 0.6, 1.1) -- footprint of one food item on a station
+local CUT_SCALE: { [string]: number } = { Whole = 1, Chunk = 0.85, Fillet = 0.9, Slice = 0.8, Dice = 0.7, Mince = 0.6 }
 local CHAR = Color3.fromRGB(25, 20, 18)
 
 local function notify(player: Player, text: string, tone: string?)
@@ -279,7 +283,7 @@ local function updateVisuals(player: Player, k: Kitchen)
 	end
 	for id, v in k.vessels do
 		local part = stationsFolder:FindFirstChild(id) :: BasePart?
-		local glow = part and part:FindFirstChild("Glow") :: BasePart?
+		local glow = part and part:FindFirstChild("Glow", true) :: BasePart?
 		if part and glow then
 			glow.Color = tempColor(v.temp)
 			local burning = v.smoking
@@ -288,26 +292,50 @@ local function updateVisuals(player: Player, k: Kitchen)
 				if c.browning > 1.1 then
 					burning = true
 				end
+				local def = defOf(c)
+				local slot = glow.CFrame * CFrame.new(-1.5 + ((i - 1) % 3) * 1.5, 0.45 + math.floor((i - 1) / 3) * 0.6, 0)
 				local vis = k.visuals[c.id]
 				if not vis then
-					local p = Instance.new("Part")
-					p.Name = c.id
-					p.Anchored = true
-					p.CanCollide = false
-					p.CanQuery = false
-					p.Material = Enum.Material.SmoothPlastic
-					p.Size = Vector3.new(1.4, 0.6, 1.1)
-					p.Parent = part
-					vis = p
-					k.visuals[c.id] = p
+					-- Cut-specific food art if registered (Food.<ingredient>.<cut>, else .Whole), else a block.
+					local size = FOOD_BOX * (CUT_SCALE[c.cut] or 1)
+					local raw = RAW_COLOR[def.category] or Color3.fromRGB(200, 200, 200)
+					local name = AssetLoader.FoodName(c.ing, c.cut)
+					local inst: Instance? = if name then AssetLoader.Get(name) else nil
+					if inst then
+						AssetLoader.Fit(inst, slot, size)
+						inst.Parent = part
+					else
+						local p = Instance.new("Part")
+						p.Size = size
+						p.Color = raw
+						p.Material = Enum.Material.SmoothPlastic
+						p.CFrame = slot
+						p.Parent = part
+						inst = p
+					end
+					local made = inst :: Instance
+					made.Name = c.id
+					for _, d in made:GetDescendants() do
+						if d:IsA("BasePart") then
+							d.Anchored = true
+							d.CanCollide = false
+							d.CanQuery = false
+						end
+					end
+					if made:IsA("BasePart") then
+						made.Anchored = true
+						made.CanCollide = false
+						made.CanQuery = false
+					end
+					k.visuals[c.id] = made
+					vis = made
 				end
-				local def = defOf(c)
-				local raw = RAW_COLOR[def.category] or Color3.fromRGB(200, 200, 200)
+				-- Browning tint from each part's original colour: golden -> brown -> charred.
 				local b = c.browning
-				local col = if b < 1 then raw:Lerp(BROWN, b) else BROWN:Lerp(CHAR, math.min(1, (b - 1) / 0.4))
-				local vp = vis :: BasePart
-				vp.Color = col
-				vp.CFrame = glow.CFrame * CFrame.new(-1.5 + ((i - 1) % 3) * 1.5, 0.45 + math.floor((i - 1) / 3) * 0.6, 0)
+				AssetLoader.Tint(vis :: Instance, function(base: Color3): Color3
+					return if b < 1 then base:Lerp(BROWN, b) else BROWN:Lerp(CHAR, math.min(1, (b - 1) / 0.4))
+				end)
+				AssetLoader.Move(vis :: Instance, slot)
 			end
 			local smoke = glow:FindFirstChild("Smoke") :: ParticleEmitter?
 			local steam = glow:FindFirstChild("Steam") :: ParticleEmitter?
@@ -319,11 +347,12 @@ local function updateVisuals(player: Player, k: Kitchen)
 				steam.Rate = if v.boiling then 16 else 6
 			end
 			-- Sizzle loop pitched by temperature (only if an asset id is configured).
-			if Config.Sounds.Sizzle ~= "" and (v.kind == "Pan" or v.kind == "Fryer") then
+			local sizzleId = Assets.content(Assets.Sounds.Sizzle)
+			if sizzleId ~= "" and (v.kind == "Pan" or v.kind == "Fryer") then
 				local s = k.sizzle[id]
 				if not s then
 					local snd = Instance.new("Sound")
-					snd.SoundId = Config.Sounds.Sizzle
+					snd.SoundId = sizzleId
 					snd.Looped = true
 					snd.RollOffMaxDistance = 60
 					snd.Parent = part

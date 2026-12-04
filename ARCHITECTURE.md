@@ -22,17 +22,19 @@ src/
   shared/                    -> ReplicatedStorage.Shared
     Types.luau               typed schemas (Ingredient, Dish, Adventurer, Gear, PartyExpedition, PlayerProfile)
     Net.luau                 remote contract + guarded wrappers (rate limit, arg validation)
-    Config.luau              tuning knobs + sound asset ids
+    Config.luau              tuning knobs
     Cooking/Cook.luau        PURE simulation: heat, doneness, flavor, taste, matching, grading
     Expedition/Adv.luau      PURE adventurer math: stats, derived, XP curves, perks, gather rolls, recruits, gear rolls
     Data/                    all content, data-only
       Ingredients.luau  Dishes.luau  Stations.luau  Upgrades.luau  Library.luau  WorldLayout.luau
+      Assets.luau (name -> asset id registry: Food per ingredient x cut, Stations, Props, Nature, Monsters, Sounds, Icons)
       Classes.luau  Traits.luau  Perks.luau  Gear.luau  Zones.luau  LootTables.luau  Names.luau
       (later: Monsters P5, Customers P6)
   server/                    -> ServerScriptService.Server
     init.server.luau         bootstrap: require Services/*, Init() all, then Start() all
     Data/Migrations.luau     PURE profile migrations (v1 -> v2: stack uids, dish platedAt/servedTemp)
     World/                   Part-based greybox generators (read WorldLayout/Zones only)
+      AssetLoader.luau  preloads registry art; Get/Place/Fit/Move/Tint/Fade; greybox fallback when an id is 0
       Greybox.luau  HubBuilder.luau  TavernBuilder.luau  ValeBuilder.luau
     Services/
       DataService            ProfileStore sessions, migrations, State replication, gold
@@ -132,9 +134,19 @@ Planned (added with their phase): `MapCommand {move|gather|focus|stance|retreat|
 - **Grade:** quality and freshness 20%, doneness 25% (× cut consistency), flavor 25%, texture 10%, serving temperature 10%, plating 10%. Letter thresholds are S ≥ 92, A ≥ 82, B ≥ 68, C ≥ 52, D ≥ 36.
 - **Cut rhythm:** the score is based on the intervals between taps received by the server (40 ms of jitter is forgiven). Constant latency cancels out, and client timestamps are never trusted.
 
+## Asset pipeline
+
+- `src/shared/Data/Assets.luau` maps dotted names to ids: `Food.<ingredient>.<cut>`, `Stations.<kind>`, `Props.*`, `Nature.*`, `Monsters.*`, `Sounds.*`, `Icons.*`. An entry is a Model asset id (loaded with `InsertService:LoadAsset`) or `{ id, kind = "Mesh", texture? }` (built with `AssetService:CreateMeshPartAsync`). 0 means none.
+- `AssetLoader.Preload` runs once in `WorldService.Init`. It loads all non-zero ids in parallel (15 s timeout), anchors them, and keeps templates. Failures fall back to greybox with a warning. `Get`/`Place` never yield.
+- Builders call `Greybox.asset(parent, name, cf, size, fallback)`. The art is uniformly scaled to fit the greybox box and centred on it; otherwise the fallback builds the greybox.
+- **Stations:** the root Part (prompt host, `Station` attribute) always exists. With art, it turns invisible and the art sits inside it. A `Glow` BasePart inside the art becomes the heat plate; otherwise the greybox plate is added.
+- **Food:** `Food.<ing>.<cut>`, else `Food.<ing>.Whole`, else a block. The size scales with the cut. Browning is applied with `AssetLoader.Tint` from each part's original colour (SurfaceAppearance.Color for textured meshes).
+- **Gathering nodes:** the whole node art fades (`AssetLoader.Fade`) while the node regrows.
+- **Not routed (still plain parts):** ground, roads, the town square, water, plot lots and fences, seats, the waygate/arrival portal planes, and invisible anchors.
+
 ## Defaults chosen (instead of blocking questions)
 
-1. **Sounds:** Roblox audio must be owned by or shared with the experience, so `Config.Sounds` ships empty. The code plays a sound only when an id is set. Add your own ids.
+1. **Art and sounds:** every id in `Data/Assets.luau` ships as 0, so the game runs as pure greybox and plays no audio. Adding an id swaps in the art (or sound) with no code changes; see "Asset pipeline" below.
 2. **Farmer's cart:** the Market also sells onion, carrot, potato, apple and whole rabbit at ★★ quality. This makes cooking testable before expeditions exist (P4); foraged goods will be better.
 3. **Fats, salt, sugar, vinegar, pepper and milk** are pinch resources (bought by the unit, used by the pinch) rather than pantry items. Butter's role in recipes is expressed through the flavor target ("a little lean"), not as a required component.
 4. **The pot's liquid counts as a plated component** (category `Liquid` or `Dairy`), which is how stews and soups are matched.

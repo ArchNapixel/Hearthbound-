@@ -67,7 +67,6 @@ local Assets = {
 		TavernShell = 0 :: Entry,
 		Lamp = 0 :: Entry,
 		Table = 0 :: Entry,
-		Fence = 0 :: Entry,
 		Bridge = 0 :: Entry,
 		ArrivalGate = 0 :: Entry,
 		Dock = 0 :: Entry,

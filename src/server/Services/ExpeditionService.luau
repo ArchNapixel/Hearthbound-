@@ -26,9 +26,10 @@ local InventoryService = require(script.Parent.InventoryService)
 local GuildService = require(script.Parent.GuildService)
 local PlotService = require(script.Parent.PlotService)
 local WorldService = require(script.Parent.WorldService)
+local AssetLoader = require(script.Parent.Parent.World.AssetLoader)
 
 type Profile = Types.PlayerProfile
-type Node = { id: string, zone: string, kind: string, loot: string, respawn: number, pos: Vector3, marker: BasePart, availableAt: number, claimedBy: string? }
+type Node = { id: string, zone: string, kind: string, loot: string, respawn: number, pos: Vector3, marker: Instance, availableAt: number, claimedBy: string? }
 
 type Pawn = {
 	adv: Types.Adventurer,
@@ -404,7 +405,7 @@ local function gatherOnce(party: Party, p: Pawn, n: Node)
 	end
 	n.availableAt = os.clock() + n.respawn
 	n.claimedBy = nil
-	n.marker.Transparency = 0.7
+	AssetLoader.Fade(n.marker, 0.7)
 	local skillUps = Adv.addSkillXp(a, lt.skill, lt.xp, GuildService.Defs)
 	local levelUps = Adv.addXp(a, lt.xp * 0.5, GuildService.Defs)
 	if skillUps > 0 then
@@ -804,7 +805,7 @@ function ExpeditionService.Start()
 			for _, n in nodes do
 				if n.availableAt > 0 and now >= n.availableAt then
 					n.availableAt = 0
-					n.marker.Transparency = 0
+					AssetLoader.Fade(n.marker, 0)
 				end
 			end
 			for player, party in parties do
