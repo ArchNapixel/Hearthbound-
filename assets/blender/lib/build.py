@@ -99,7 +99,7 @@ def write_json(name, data):
 def export_vale(out):
     V = out["V"]
     manifest = {}
-    export.check(out["tiles"] + out["borders"], TILE_TRIS)
+    export.check(out["tiles"] + out["borders"] + out["water"], TILE_TRIS)
     for objs, name in ((out["tiles"], "Vale_Tiles"), (out["borders"], "Vale_Border"), (out["water"], "Vale_Water")):
         export.export_fbx(objs, name)
         manifest.update({o.name: {**export.info(o), "file": name, "frame": "vale_origin"} for o in objs})

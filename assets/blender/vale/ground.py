@@ -112,10 +112,12 @@ def tiles(V, only=None):
 
 
 def borders(V):
+    # N/S walls are split in two: a Roblox MeshPart may be at most 2048 studs on any side.
     E = HALF + SKIRT
-    n_long, n_short = int(2 * E / BORDER_CELL), int(SKIRT / BORDER_CELL)
+    n_half, n_short = int(E / BORDER_CELL), int(SKIRT / BORDER_CELL)
     pieces = {
-        "N": (-E, HALF, n_long, n_short), "S": (-E, -E, n_long, n_short),
+        "N1": (-E, HALF, n_half, n_short), "N2": (0, HALF, n_half, n_short),
+        "S1": (-E, -E, n_half, n_short), "S2": (0, -E, n_half, n_short),
         "E": (HALF, -HALF, n_short, int(2 * HALF / BORDER_CELL)), "W": (-E, -HALF, n_short, int(2 * HALF / BORDER_CELL)),
     }
     return [("Vale_Border_" + k, _grid(V, x0, y0, nx, ny, BORDER_CELL, random.Random(k), False))

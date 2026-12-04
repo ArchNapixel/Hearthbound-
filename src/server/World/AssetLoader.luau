@@ -3,10 +3,13 @@
 -- (in parallel, with a timeout) and keeps a template; Get/Place never yield: they clone the
 -- template, or build the greybox stand-in through the caller's fallback when there is no asset
 -- (no id, failed load, or not loaded yet). With every id at 0 the game is pure greybox.
+-- Art can also live in the place itself, no upload needed: ServerStorage.Art/<Group>/<Name> mirrors
+-- the registry name (Art/Vale/tree_oak = "Vale.tree_oak") and wins over ids. Rojo never touches it.
 
 local AssetService = game:GetService("AssetService")
 local InsertService = game:GetService("InsertService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 
 local Assets = require(ReplicatedStorage.Shared.Data.Assets)
 
@@ -97,9 +100,40 @@ local function collect(): { { name: string, entry: any } }
 	return out
 end
 
+-- Templates from ServerStorage.Art (models imported straight into the place). Returns the count.
+local function loadLocal(): number
+	local root = ServerStorage:FindFirstChild("Art")
+	local n = 0
+	local function walk(prefix: string, folder: Instance)
+		for _, c in folder:GetChildren() do
+			if c:IsA("Folder") then
+				walk(prefix .. c.Name .. ".", c)
+			elseif c:IsA("Model") or c:IsA("BasePart") then
+				local t = c:Clone()
+				anchorAll(t)
+				templates[prefix .. c.Name] = t
+				n += 1
+			end
+		end
+	end
+	if root then
+		walk("", root)
+	end
+	return n
+end
+
 -- Loads all assets in parallel; returns after all finish or `timeout` seconds pass.
 function AssetLoader.Preload(timeout: number?)
-	local list = collect()
+	local localCount = loadLocal()
+	if localCount > 0 then
+		print(`[AssetLoader] {localCount} assets from ServerStorage.Art`)
+	end
+	local list = {}
+	for _, item in collect() do
+		if not templates[item.name] then
+			table.insert(list, item)
+		end
+	end
 	if #list == 0 then
 		return
 	end

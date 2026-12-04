@@ -30,10 +30,15 @@ def info(o):
             "max": [round(max(p[k] for p in pts), 3) for k in range(3)]}
 
 
+MAX_PART = 2048  # Roblox MeshPart size limit (studs, any axis); bigger meshes get shrunk on import
+
+
 def check(objs, limit):
     for o in objs:
         if tris(o) > limit:
             raise ValueError("%s has %d triangles (limit %d)" % (o.name, tris(o), limit))
+        if max(o.dimensions) > MAX_PART:
+            raise ValueError("%s is %.0f studs long (Roblox limit %d)" % (o.name, max(o.dimensions), MAX_PART))
 
 
 def export_fbx(objs, name, scale=None):

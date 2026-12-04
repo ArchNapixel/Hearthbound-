@@ -108,7 +108,11 @@ After you update the add-on file itself, install it again (step 1), or restart B
 
 **Parts named `*_Glow`** are set to Neon. **`marker_*` entries** become Attachments under `Vale.VfxMarkers` (`butterfly`, `mist`) for future effects. Node positions don't depend on whether the art is loaded.
 
-### Upload (once per asset, again whenever it changes)
+### Quick way: no upload
+
+Import the FBX files with **Import 3D**, then move the imported Models into a folder **`ServerStorage/Art/Vale`**. Each Model's name must be its file name: `Vale_Tiles`, `tree_oak` and so on. Save the place. AssetLoader treats `Art/Vale/tree_oak` as `Vale.tree_oak`. Rojo never touches ServerStorage, and the ids can stay 0.
+
+### Upload (for publishing, or sharing across places)
 
 1. In Studio, use **Import 3D** on `assets/out/fbx/<name>.fbx` with the default settings. The palette texture is embedded in every file.
 2. Right-click the imported Model, choose **Save to Roblox**, then copy its asset id.
