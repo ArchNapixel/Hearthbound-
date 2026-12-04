@@ -75,10 +75,10 @@ local function signText(board: BasePart, text: string)
 end
 
 -- Text sign on a post ("Props.Sign"). Returns the part carrying the text (both faces).
-function Greybox.sign(parent: Instance, text: string, pos: Vector3, facing: Vector3, color: Color3?): BasePart
+function Greybox.sign(parent: Instance, text: string, pos: Vector3, facing: Vector3, color: Color3?, assetName: string?): BasePart
 	local centre = pos + Vector3.new(0, 5.25, 0)
 	local board: BasePart? = nil
-	local inst = Greybox.asset(parent, "Props.Sign", CFrame.lookAt(centre, centre + facing), Vector3.new(12, 10.5, 1), function()
+	local inst = Greybox.asset(parent, assetName or "Props.Sign", CFrame.lookAt(centre, centre + facing), Vector3.new(12, 10.5, 1), function()
 		local m = Greybox.model(parent, "Sign")
 		Greybox.part(m, "Post", Vector3.new(1, 8, 1), CFrame.new(pos + Vector3.new(0, 4, 0)), Color3.fromRGB(100, 70, 45), Enum.Material.Wood)
 		board = Greybox.part(m, "Board", Vector3.new(12, 4, 0.6), CFrame.lookAt(pos + Vector3.new(0, 8.5, 0), pos + Vector3.new(0, 8.5, 0) + facing), color or Color3.fromRGB(150, 110, 70), Enum.Material.Wood)

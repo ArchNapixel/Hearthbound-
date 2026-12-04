@@ -94,12 +94,23 @@ After you update the add-on file itself, install it again (step 1), or restart B
   - **`BLEND`** (50): zone transition width.
 - `lib/palette.py`: every colour, including the zone ground ramps. Keep glow entries named `glow_*`.
 
-## Notes for the Roblox side (the ValeBuilder task)
+## In the game (ValeBuilder)
 
-- **Palette texture:** every mesh uses `assets/out/palette.png`. Upload it once and use it as the texture of every MeshPart.
-- **Glow parts:** set `*_Glow` MeshParts to `Material = Neon`. They are lanterns, runes, the portal frame, mushroom caps and campfire embers. Lighting itself stays in ZoneLightingController.
-- **Tiles, borders and water:** their vertices are in Vale-origin space. In `vale_assets.json`, the `min`/`max` of an object with `"frame": "vale_origin"` gives its bounding box. Place each MeshPart at `origin + (min + max) / 2`.
-- **Assets** (`"frame": "asset"`) are modelled standing on their origin. Use `min`/`max` to put the bottom on the JSON `y`, then apply `rotY` (degrees) and `scale`.
-- **Nodes:** scatter can't know where gathering nodes spawn, because ValeBuilder picks them with Roblox `Random`. Skip scatter instances within about 8 studs of a spawned node (about 14 for trees) so nodes keep their clearings.
-- **Markers:** `marker_butterfly` and `marker_mist` entries in `vale_scatter.json` are anchors for future effects. They have no mesh.
-- **Water level:** the visible water surface is at y = −2. The water volumes and the bridge gap in ValeBuilder are unchanged.
+`build.py -- vale|all` also writes **`src/server/Data/ValeArt.json`**. Rojo turns it into a ModuleScript holding each asset's bounding box, the landmark placements and the scatter placements; commit it. ValeBuilder places everything from it through AssetLoader. Each piece switches from greybox to art on its own, as soon as its id in `Assets.Vale` is non-zero.
+
+| Registry name | Replaces | Notes |
+| --- | --- | --- |
+| `Vale.Vale_Tiles`, `Vale.Vale_Border`, `Vale.Vale_Water` | greybox zone tints, roads, river, lake, arena floor | One Model per FBX file. Water is faded to 25 % transparency. The flat greybox ground stays as an invisible collision floor at y = 0, so tiles don't collide. |
+| `Vale.Vale_Bridge`, `Vale.Vale_ArrivalArch`, `Vale.Vale_Arena` | greybox bridge, gate pillars, the 12 standing stones | The portal plane, return anchor and water volumes stay as they are. |
+| `Vale.Vale_Dock` | the Dock node visual | Turned to face the river; the whole dock fades while the node regrows. |
+| `Vale.Vale_Signpost` | `Props.Sign` in the Vale | Text is drawn on the board, the largest part. |
+| `Vale.<prop>` | greybox decorative trees (once any scatter art is loaded) | Scatter isn't collidable or queryable. Instances within 8 studs of a gathering node are skipped (14 for trees). |
+
+**Parts named `*_Glow`** are set to Neon. **`marker_*` entries** become Attachments under `Vale.VfxMarkers` (`butterfly`, `mist`) for future effects. Node positions don't depend on whether the art is loaded.
+
+### Upload (once per asset, again whenever it changes)
+
+1. In Studio, use **Import 3D** on `assets/out/fbx/<name>.fbx` with the default settings. The palette texture is embedded in every file.
+2. Right-click the imported Model, choose **Save to Roblox**, then copy its asset id.
+3. Put the id in `src/shared/Data/Assets.luau` under `Vale.<name>` and tick the box in `BLENDER_PRESET_LIST.md`.
+4. Play. AssetLoader preloads the art, and anything that fails to load stays greybox with a warning.

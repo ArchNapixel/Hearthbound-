@@ -36,19 +36,17 @@ for _, def in Ingredients.list do
 end
 
 -- Thornwood Vale art from the Blender pipeline (assets/blender). Names match the objects in assets/out/fbx
--- and the `asset` field of vale_landmarks.json / vale_scatter.json; ground tiles are Vale_Tile_<x>_<z>.
+-- and the `asset` field of vale_landmarks.json / vale_scatter.json. Vale_Tiles / Vale_Border / Vale_Water are
+-- one Model each (the whole FBX file: 64 tiles, 4 walls, river + lake).
 local VALE_ASSETS = {
+	"Vale_Tiles",
+	"Vale_Border",
+	"Vale_Water",
 	"Vale_Bridge",
 	"Vale_Dock",
 	"Vale_ArrivalArch",
 	"Vale_Arena",
 	"Vale_Signpost",
-	"Vale_Border_N",
-	"Vale_Border_E",
-	"Vale_Border_S",
-	"Vale_Border_W",
-	"Vale_RiverWater",
-	"Vale_LakeWater",
 	"bones",
 	"bush_flower",
 	"bush_round",
@@ -88,11 +86,6 @@ local VALE_ASSETS = {
 local Vale: { [string]: Entry } = {}
 for _, name in VALE_ASSETS do
 	Vale[name] = 0
-end
-for x = 0, 7 do
-	for z = 0, 7 do
-		Vale[`Vale_Tile_{x}_{z}`] = 0
-	end
 end
 
 local Assets = {

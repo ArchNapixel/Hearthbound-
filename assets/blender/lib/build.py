@@ -118,6 +118,31 @@ def export_vale(out):
         dict(zip(("x", "y", "z"), to_world(V, x, y, z)), asset=a, rotY=round(math.degrees(r) % 360, 1))
         for a, x, y, z, r in out["landmarks"]])
 
+    # Compact copy for the game (Rojo turns it into a ModuleScript ValeBuilder requires).
+    # bounds: one box per registry asset (all its parts), Roblox axes, in its own frame
+    # (tiles/borders/water: Vale-origin space; props/landmarks: origin = base centre).
+    bounds = {}
+    groups = [(out["tiles"], "Vale_Tiles"), (out["borders"], "Vale_Border"), (out["water"], "Vale_Water")]
+    for objs, key in groups + [(list(c.objects), n) for n, c in out["lib"].items()]:  # one box per uploaded Model
+        for o in objs:
+            e = export.info(o)
+            b = bounds.setdefault(key, e["min"] + e["max"])
+            bounds[key] = [min(b[k], e["min"][k]) for k in range(3)] + [max(b[3 + k], e["max"][k]) for k in range(3)]
+    # Rows are numbers only (asset = 1-based index into `assets`): Luau type-checks this module.
+    names = sorted({a for a, *_ in out["landmarks"]} | {a for a, *_ in out["scatter"]})
+    idx = {n: i + 1 for i, n in enumerate(names)}
+    art = {
+        "origin": V.data["vale"]["origin"],
+        "bounds": bounds,
+        "assets": names,
+        "landmarks": [[idx[a], *to_world(V, x, y, z), round(math.degrees(r) % 360, 1)] for a, x, y, z, r in out["landmarks"]],
+        "scatter": [[idx[a], *to_world(V, x, y, z), round(math.degrees(r) % 360, 1), round(s, 3)] for a, x, y, z, r, s in out["scatter"]],
+    }
+    path = os.path.join(export.ROOT, "src", "server", "Data", "ValeArt.json")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(art, f, separators=(",", ":"))
+    print("wrote", path)
+
 
 def main(target):
     if target == "calibrate":
