@@ -589,3 +589,20 @@ Checks on the current tree: type check **0 errors**; `rojo build` passes; all 6 
 ### 11.4 Next session
 
 Write `TavernController` plus the debug buttons, then README/ARCHITECTURE, then the type check, build and tests. After that, the user runs the P6 checklist in Studio.
+
+### 11.5 P6 finished (2026-12-05)
+
+**Status:** P6 is code complete. **Not tested in Studio yet**: run the new README section "How to test the Step 0 fixes + P6 in Studio" (15 steps). Note: the P6 server work was on `main` (`1ee0d74 last for now`); there is no `p6-wip` branch. This session's changes are uncommitted; committing is up to the user.
+
+Checks: type check **0 errors**; `rojo build` passes; all 6 test files pass. Rojo stays at 7.4.4. No server game logic changed; the client panels didn't expose any server bugs.
+
+| Piece | What was done |
+|---|---|
+| `TavernController.luau` (new) | **HUD day line** at (360, 70): day, phase, countdown (ticks locally between the 1 Hz `TavernState`), and the open order count.<br>**Menu panel** ("Menu"): every discovered dish with fair value and stock (same rule as the server's `expected`), Add / On menu toggle (sends the whole list with `MenuSet`; a 7th is refused client-side too), price −5/−1/+1/+5 with `PriceSet` (clamped 1..4× base), above-fair / overpriced warnings. When open: read-only with a red notice; it re-renders when the phase flips.<br>**Pass panel** ("Pass"): one card per order (the request phrase for requests), a patience bar, and the matching stored dishes (any dish for a request) with live temperatures from `Tavern.dishTemp` + `workspace:GetServerTimeNow()`, coloured by `Cook.tempScore`. It rebuilds only when the order keys or dish uids change; otherwise the bars and temperatures refresh in place every 0.5 s.<br>**Ledger panel** ("Ledger"): reputation, tier and the distance to the next tier; today's and last day's books with net; upgrade cards (Built / Needs N rep / Buy); the tier list with what each unlocks (derived from `Customers.minReputation` and `Upgrades.reputation`). |
+| `DebugController` | P6 row: Skip to opening, End day (back to prep), Spawn for each archetype (the Food Critic is one of them), a reputation TextBox plus Set reputation. |
+| Visual fixes (11.3 item 4) | **Menu board** faced the front wall 7 studs away (text unreadable from inside): turned 180° so its Front face looks into the room.<br>**Customer height**: they walked at floor height (y 1) outside too, floating over the lot (0.6), and stood on top of the chair (y 2). Now: lot height outside, a step over the sill, floor height inside and at the chair (the greybox has no sitting pose).<br>**Door-to-seat walk**: a straight line from the door, which cut through front-row tables and chairs for back-row seats. Now `route()` goes door → front aisle → the gap beside the table column → behind the chair (so they end up facing the table), using the shared grid `TavernBuilder.tableAt(i)`. `leaveVia` walks the passed waypoints back in reverse, so a customer leaving mid-walk also retraces their path. A scratch check of every segment for all 8 seats against all furniture footprints (with the customer's half-width) found 0 overlaps.<br>**Bubble**: name and speech used to share one auto-scaled label, so long lines shrank everything. Now a small name line plus a separate speech bubble on a dark rounded backing (wraps, max text 26), `AlwaysOnTop` so walls and tables don't hide it, MaxDistance 70. |
+| Docs | README: the P6 checklist. ARCHITECTURE: folder tree (Route, Tavern, Customers, TavernService, TavernController), schema version 3, P6 remotes in the contract table, a "Tavern day" math section, phase status (Step 0 prep and P5 marked verified per section 11). |
+
+**Watch in Studio:** whether `AlwaysOnTop` bubbles feel noisy for players walking past another player's tavern (lower `MaxDistance` in `FieldController` if so); the Pass card height with many request matches (it scrolls sideways).
+
+**Next:** the user runs the P6 checklist and reports Output errors; then P7 (PvP).

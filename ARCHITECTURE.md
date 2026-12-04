@@ -17,7 +17,7 @@
 ```
 default.project.json        Rojo tree (ServerPackages mapped into ServerScriptService)
 wally.toml / rokit.toml
-tests/*.test.luau            runnable checks: cooking, adventurer and combat math, Lost Pack split, profile migrations (no Studio needed)
+tests/*.test.luau            runnable checks: cooking, adventurer and combat math, Lost Pack split, water-avoiding routes, tavern-day math, profile migrations (no Studio needed)
 src/
   shared/                    -> ReplicatedStorage.Shared
     Types.luau               typed schemas (Ingredient, Dish, Adventurer, Gear, PartyExpedition, PlayerProfile)
@@ -26,15 +26,17 @@ src/
     Cooking/Cook.luau        PURE simulation: heat, doneness, flavor, taste, matching, grading
     Expedition/Adv.luau      PURE adventurer math: stats, derived, XP curves, perks, gather rolls, recruits, gear rolls
     Expedition/Combat.luau   PURE combat math: attack rolls (dodge, crit, armor), stances/flee, Lost Pack split, injury timers, drops
+    Expedition/Route.luau    PURE routing: chases and flights detour over the bridge / around the lake shore
+    Tavern/Tavern.luau       PURE tavern-day math: day clock, plate cooling, ordering, satisfaction, payment, reputation, requests
     Data/                    all content, data-only
       Ingredients.luau  Dishes.luau  Stations.luau  Upgrades.luau  Library.luau  WorldLayout.luau
       Assets.luau (name -> asset id registry: Food per ingredient x cut, Stations, Props, Nature, Monsters, Sounds, Icons)
       Classes.luau  Traits.luau  Perks.luau  Gear.luau  Zones.luau  LootTables.luau  Names.luau
       Monsters.luau (P5: stats, aggro, leash, attack interval, drops, material names)  Consumables.luau (Return Scroll, Recipe Scrap)
-      (later: Customers P6)
+      Customers.luau (P6: archetypes, reputation tiers, request wording, reaction lines)
   server/                    -> ServerScriptService.Server
     init.server.luau         bootstrap: require Services/*, Init() all, then Start() all
-    Data/Migrations.luau     PURE profile migrations (v1 -> v2: stack uids, dish platedAt/servedTemp)
+    Data/Migrations.luau     PURE profile migrations (v2: stack uids, dish platedAt/servedTemp; v3: reset lastPaidDay for tavern-day wages)
     World/                   Part-based greybox generators (read WorldLayout/Zones only)
       AssetLoader.luau  preloads registry art; Get/Place/Fit/Move/Tint/Fade; greybox fallback when an id is 0
       Greybox.luau  HubBuilder.luau  TavernBuilder.luau  ValeBuilder.luau
@@ -49,6 +51,7 @@ src/
       GuildService           recruit board, hiring, roster/party, stats, perks, equipment, Quartermaster, bench upkeep, Blacksmith stub prompt
       ExpeditionService      dispatch, pawns (4 Hz sim + Field snapshots), gathering/combat FSM, cached pathfinding, needs/rations,
                              map commands, revive/knockout/wipe, scouting, Return Scroll, combat-log linger, loot deposit, teleports
+      TavernService          tavern day clock (prep/open), customers (4 Hz, Diners snapshot), serving, menu/prices, upgrades, wages at closing
       MonsterService         monsters (spawn near parties, aggro/leash AI, damage), Lost Packs, client model templates (FieldModels)
       DebugService           Studio-only debug remotes
   client/                    -> StarterPlayerScripts.Client
@@ -63,13 +66,14 @@ src/
       JournalController      Recipe Journal (J) + Old Library panel
       GuildController        Guild panel (recruits, Quartermaster) + Party panel (P)
       ExpeditionController   Waygate expedition panel + HUD party status
-      FieldController        renders pawns + monsters from Field snapshots (interpolated), hit flashes, damage numbers
+      FieldController        renders pawns + monsters (Field) and tavern customers (Diners) from snapshots (interpolated), hit flashes, damage numbers
       MapController          Overview Map (M / Scrying Table): fog, markers, commands, live loot panel
       ZoneLightingController per-zone lighting/fog in the Vale
+      TavernController       HUD day line, Menu Board panel, Pass panel (live plate temperatures), Ledger panel
       DebugController        Studio-only debug panel (F8)
 ```
 
-Planned services/controllers (later phases): TavernService/CustomerAI (P6), PvPService (P7), OfflineService (P8), BlacksmithService (P9).
+Planned services/controllers (later phases): PvPService (P7), OfflineService (P8), BlacksmithService (P9).
 
 ## Rules every module follows
 
@@ -81,8 +85,8 @@ Planned services/controllers (later phases): TavernService/CustomerAI (P6), PvPS
 ## Schemas
 
 See `src/shared/Types.luau` for the authoritative definitions:
-`IngredientDef`, `DishArchetype` (+ `DishComponentReq`), `StationDef`, `IngredientStack`, `DishItem`, `JournalEntry`, `Adventurer`, `Gear`, `PartyExpedition`, `CustomerDef`, `PlayerProfile` (version 1).
-Profile migrations live in `src/server/Data/Migrations.luau` (`Steps[n]` upgrades v(n-1) to vn; current version 2). `DataService` runs `Reconcile()` then the migrations.
+`IngredientDef`, `DishArchetype` (+ `DishComponentReq`), `StationDef`, `IngredientStack`, `DishItem`, `JournalEntry`, `Adventurer`, `Gear`, `PartyExpedition`, `CustomerDef`, `TavernData`, `DaySummary`, `PlayerProfile`.
+Profile migrations live in `src/server/Data/Migrations.luau` (`Steps[n]` upgrades v(n-1) to vn; current version 3). `DataService` runs `Reconcile()` then the migrations.
 
 ## Remote contract (implemented)
 
@@ -114,6 +118,12 @@ Profile migrations live in `src/server/Data/Migrations.luau` (`Steps[n]` upgrade
 | ScrapRead | C→S | – | 2 |
 | ExpeditionState | S→C | live party summary or false (~1 Hz): members (HP, state), bag, materials, log, stance, scrolls, monsters/packs within Perception, waypoint | – |
 | Field | S→C (all) | 4 Hz snapshot: pawns `{k,o,n,c,x,z,s,hp,mh}`, monsters `{k,kind,x,z,hp,mh}`, hits `{k,d,c,m}` | – |
+| Diners | S→C (all) | 4 Hz: tavern customers `{k,c,n,x,y,z,s}` (s = speech bubble) | – |
+| TavernState | S→C | ~1 Hz to the owner: day, phase, seconds left, hasPlot, seats, diners, orders `{k,who,dish?,request?,price,left,patience}`, tier | – |
+| MenuSet | C→S | dishIds[] (prep only, discovered, ≤ 6) | 2 |
+| PriceSet | C→S | dishId, price (prep only, 1..4× base) | 8 |
+| ServeDish | C→S | customerKey, dishUid | 4 |
+| BuyUpgrade | C→S | upgradeId (reputation gate + gold) | 1 |
 | GuildHire | C→S | board slot 1..4 | 2 |
 | GuildDismiss | C→S | adventurerId | 2 |
 | GuildBuyGear | C→S | gearId or consumableId (Return Scroll) | 4 |
@@ -127,9 +137,9 @@ Profile migrations live in `src/server/Data/Migrations.luau` (`Steps[n]` upgrade
 | Recall | C→S | – | 1 |
 | MapCommand | C→S | kind ("move" x z · "gather" nodeId · "focus" · "stance" · "retreat" · "recall"), text?, x?, z? | 4 |
 | UseReturnScroll | C→S | – | 1 |
-| DebugGold / DebugGive / DebugUnlockAll / DebugJournal / DebugReset / DebugRecruits / DebugAdvXP / DebugMonster / DebugPartyHp / DebugInjure / DebugConsumable | C→S | Studio only (rejected elsewhere) | 1–8 |
+| DebugGold / DebugGive / DebugUnlockAll / DebugJournal / DebugReset / DebugRecruits / DebugAdvXP / DebugMonster / DebugPartyHp / DebugInjure / DebugConsumable / DebugDay / DebugCustomer / DebugReputation | C→S | Studio only (rejected elsewhere) | 1–8 |
 
-Planned (added with their phase): `MenuSet`, `PriceSet`, `BuyUpgrade`, `ServeDish`, `TavernState` S→C (P6); `LootPack` (P7); `ExpeditionReport` S→C (P8); `CraftGear` (P9).
+Planned (added with their phase): `LootPack` (P7); `ExpeditionReport` S→C (P8); `CraftGear` (P9).
 
 ## Cooking math (src/shared/Cooking/Cook.luau)
 
@@ -156,6 +166,15 @@ Planned (added with their phase): `MenuSet`, `PriceSet`, `BuyUpgrade`, `ServeDis
 ## Field networking (P5)
 
 Pawns and monsters are plain server tables simulated at 4 Hz (`ExpeditionService` loop, which also drives `MonsterService.Tick`). Each tick one `Field` snapshot goes to every client; `FieldController` clones `ReplicatedStorage.FieldModels.<Pawn|monsterId>` and interpolates each entity from its drawn position to the new one over 0.25 s. There are no server-side pawn or monster Instances, so nothing writes a CFrame per frame.
+
+## Tavern day (P6, src/shared/Tavern/Tavern.luau)
+
+- **Day clock:** 4 min prep (menu and prices can change), then 8 min open. Each player's clock (`profile.tavern.clock`) advances only while they are online. At closing: wages (`GuildService.PayWages`), `tavern.last` = today's books, day + 1.
+- **Plate cooling:** Newton cooling from `servedTemp` at `platedAt`, τ = 480 s, computed from timestamps. Customers score it with the shared `Cook.tempScore`.
+- **Ordering:** weighted pick by appeal = cosine flavor match × tier weight × expected grade × price score, only offers within the rolled budget. Some archetypes instead ask for an undiscovered dish in vague words (a Journal clue); any dish sharing its strongest flavor and the named category fulfils it.
+- **Satisfaction:** quality 40%, flavor preference 20%, temperature 15%, wait 10%, price 15%, + 0.25 for a fulfilled request. Price costs nothing up to 1.0× fair value and reaches 0 at 1.6×.
+- **Payment and reputation:** below 0.3 satisfaction they pay half; tips start above 0.6 (doubled for a fulfilled request). Reputation moves by (sat − 0.55) × 8 × archetype weight (critic × 6), minus 1 per 10% above 1.3× fair value; a walkout costs 2 × weight.
+- **Customers** are server tables like pawns: Enter → order → Wait (patience) → Eat (15 s) → Leave. They walk door → front aisle → the gap beside their table column → behind their chair (`TavernBuilder.tableAt` is the shared grid) and leave the way they came. Closing time sends waiting customers home without penalty.
 
 ## Asset pipeline
 
@@ -185,8 +204,10 @@ Pawns and monsters are plain server tables simulated at 4 Hz (`ExpeditionService
 | P2 Ingredients, cutting, stove, pot, grading, dishes | Verified in Studio (26 archetypes; Meadow/Whisperwood/Riverbend dishes become cookable with P4 loot) |
 | P3 Discovery, Journal, taste feedback, Library | Verified in Studio |
 | P4 Guild, adventurers, Thornwood Vale, gathering AI | Verified in Studio |
-| Step 0 prep (asset registry, 4 Hz pawn networking, in-place Party panel) | Built, needs Studio test |
-| P5 Overview Map, commands, monsters, combat, injuries, Lost Packs | Built, needs Studio test |
-| P6–P10 | Not started |
+| Step 0 prep (asset registry, 4 Hz pawn networking, in-place Party panel) | Verified in Studio |
+| P5 Overview Map, commands, monsters, combat, injuries, Lost Packs | Verified in Studio |
+| Step 0 fixes (Return Scroll channel, water-avoiding routes) | Built, needs Studio test |
+| P6 Customers, tavern day, menu, Pass, Ledger, reputation, upgrades | Built, needs Studio test |
+| P7–P10 | Not started |
 
 Already in place for later phases: oven, fryer and smoker simulation (they unlock with the P6 upgrades), preservation, mastery tracking, and the sizzle/steam/smoke/browning visuals.

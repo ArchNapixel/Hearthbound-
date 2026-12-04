@@ -25,6 +25,14 @@ function TavernBuilder.Base(plotCf: CFrame): CFrame
 	return plotCf * CFrame.new(0, 0, 6)
 end
 
+-- Tavern-local x, z of customer table i (4 per row, rows toward the door). Seat i is at z - 5,
+-- on the door side of its table. TavernService routes customers with the same grid.
+function TavernBuilder.tableAt(i: number): (number, number)
+	local col = (i - 1) % 4
+	local row = math.floor((i - 1) / 4)
+	return -24 + col * 14, -4 - row * 12
+end
+
 local function station(folder: Instance, cf: CFrame, id: string, size: Vector3, color: Color3, material: Enum.Material, assetName: string?): Part
 	local p = Greybox.part(folder, id, size, cf * CFrame.new(0, size.Y / 2, 0), color, material)
 	p:SetAttribute("Station", id)
@@ -109,8 +117,9 @@ function TavernBuilder.build(parent: Instance, plotCf: CFrame, ownerName: string
 	station(stations, at(0, 1, 10), "Pass", Vector3.new(30, 4, 4), WOOD, Enum.Material.Wood)
 	station(stations, at(32, 1, -12), "ScryingTable", Vector3.new(8, 4, 8), Color3.fromRGB(70, 80, 140), Enum.Material.Slate)
 	station(stations, at(-32, 1, -20), "Ledger", Vector3.new(4, 4, 3), DARK, Enum.Material.Wood)
-	-- Menu board by the door, facing the street; TavernService writes today's menu on it.
-	station(stations, at(20, 1, -26), "MenuBoard", Vector3.new(10, 8, 1), Color3.fromRGB(45, 40, 35), Enum.Material.Slate, "Props.MenuBoard")
+	-- Menu board just inside the door, its Front face turned into the room (toward +Z) so people
+	-- inside can read it; TavernService writes today's menu on the Front face.
+	station(stations, at(20, 1, -26) * CFrame.Angles(0, math.pi, 0), "MenuBoard", Vector3.new(10, 8, 1), Color3.fromRGB(45, 40, 35), Enum.Material.Slate, "Props.MenuBoard")
 
 	-- Customer seating: 2 base tables + upgrades.
 	local tables = 2
@@ -123,10 +132,7 @@ function TavernBuilder.build(parent: Instance, plotCf: CFrame, ownerName: string
 	seats.Name = "Seats"
 	seats.Parent = m
 	for i = 1, tables do
-		local col = (i - 1) % 4
-		local row = math.floor((i - 1) / 4)
-		local x = -24 + col * 14
-		local z = -4 - row * 12
+		local x, z = TavernBuilder.tableAt(i)
 		Greybox.asset(m, "Props.Table", at(x, 2.5, z), Vector3.new(6, 3, 6), function()
 			return Greybox.part(m, "Table", Vector3.new(6, 3, 6), at(x, 2.5, z), WOOD, Enum.Material.Wood)
 		end)

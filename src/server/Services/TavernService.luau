@@ -65,6 +65,8 @@ local EAT_TIME = 15
 local BUBBLE_TIME = 6
 local MAX_MENU = 6
 local FLOOR_Y = 1 -- floor top above the tavern base
+local LOT_Y = 0.6 -- plot lot top (PlotService), the ground outside the door
+local FRONT = -TavernBuilder.SIZE.Z / 2 -- front wall (door) z in tavern-local space
 local MAX_PRICE_MULT = 4 -- menu prices are capped at 4x a dish's base price
 
 local TavernService = {}
@@ -113,17 +115,31 @@ end
 
 -- ===================== Layout =====================
 
+local function at(t: Tav, x: number, y: number, z: number): Vector3
+	return (t.base * CFrame.new(x, y, z)).Position
+end
+
 local function doorOut(t: Tav): Vector3
-	return (t.base * CFrame.new(0, FLOOR_Y, -TavernBuilder.SIZE.Z / 2 - 10)).Position
+	return at(t, 0, LOT_Y, FRONT - 10)
 end
 
-local function doorIn(t: Tav): Vector3
-	return (t.base * CFrame.new(0, FLOOR_Y, -TavernBuilder.SIZE.Z / 2 + 5)).Position
-end
-
-local function seatPos(t: Tav, i: number): Vector3
-	local cf = t.seats[i]
-	return if cf then cf.Position + Vector3.new(0, 0.5, 0) else doorIn(t)
+-- Waypoints from outside the door to seat i, around the tables (models don't collide): step over
+-- the sill, along the front aisle to the gap beside the seat's table column (on the door side),
+-- up the gap, then into the chair from behind so the customer ends up facing the table.
+-- Feet stay on the floor at the chair (the greybox customer has no sitting pose).
+local function route(t: Tav, seat: number): { Vector3 }
+	local tx, tz = TavernBuilder.tableAt(seat)
+	local gx = if tx < 0 then tx + 7 else tx - 7
+	local aisle = FRONT + 5
+	return {
+		at(t, 0, LOT_Y, FRONT - 1),
+		at(t, 0, FLOOR_Y, FRONT + 0.5),
+		at(t, 0, FLOOR_Y, aisle),
+		at(t, gx, FLOOR_Y, aisle),
+		at(t, gx, FLOOR_Y, tz - 7.75), -- centre of the gap between this chair and the table behind it
+		at(t, tx, FLOOR_Y, tz - 7.75),
+		at(t, tx, FLOOR_Y, tz - 5),
+	}
 end
 
 local function freeSeat(t: Tav): number?
@@ -141,9 +157,16 @@ end
 
 -- ===================== Customers =====================
 
+-- Back out the way they came: the waypoints already passed, in reverse, then the street.
 local function leaveVia(t: Tav, c: Customer)
+	local r = route(t, c.seat)
+	local path = {}
+	for i = #r - #c.path, 1, -1 do
+		table.insert(path, r[i])
+	end
+	table.insert(path, doorOut(t))
 	c.state = "Leave"
-	c.path = { doorIn(t), doorOut(t) }
+	c.path = path
 end
 
 local function pickArchetype(rep: number): Customers.Def?
@@ -181,7 +204,7 @@ local function spawnCustomer(t: Tav, def: Customers.Def): boolean
 		name = if def.critic then def.name else `{first} the {def.name}`,
 		seat = seat,
 		pos = doorOut(t),
-		path = { doorIn(t), seatPos(t, seat) },
+		path = route(t, seat),
 		state = "Enter",
 		budget = rng:NextInteger(def.budget[1], def.budget[2]),
 		order = nil,

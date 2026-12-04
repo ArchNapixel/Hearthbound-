@@ -8,3 +8,7 @@
 sourcemap.json
 /Packages
 /ServerPackages
+
+# Blender pipeline output
+/assets/out/
+__pycache__/

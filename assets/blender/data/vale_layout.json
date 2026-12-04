@@ -1,0 +1,546 @@
+{
+  "vale": {
+    "arrival": [
+      4000,
+      0,
+      900
+    ],
+    "arrivalGate": [
+      4000,
+      0,
+      930
+    ],
+    "bossArena": {
+      "center": [
+        3750,
+        0,
+        -750
+      ],
+      "radius": 80
+    },
+    "bridge": [
+      4520,
+      0,
+      0
+    ],
+    "bridgeGap": 12,
+    "fishingSpots": [
+      [
+        4490,
+        0,
+        -220
+      ],
+      [
+        4550,
+        0,
+        -90
+      ],
+      [
+        4490,
+        0,
+        110
+      ],
+      [
+        4550,
+        0,
+        240
+      ]
+    ],
+    "groundColor": [
+      96,
+      128,
+      70
+    ],
+    "lake": {
+      "center": [
+        4380,
+        0,
+        -700
+      ],
+      "radius": 90
+    },
+    "mapCell": 100,
+    "origin": [
+      4000,
+      0,
+      0
+    ],
+    "river": {
+      "width": 50,
+      "x": 4520,
+      "zFrom": -300,
+      "zTo": 300
+    },
+    "roads": [
+      {
+        "a": [
+          4000,
+          0,
+          900
+        ],
+        "b": [
+          4000,
+          0,
+          350
+        ],
+        "w": 20
+      },
+      {
+        "a": [
+          4000,
+          0,
+          350
+        ],
+        "b": [
+          3550,
+          0,
+          50
+        ],
+        "w": 16
+      },
+      {
+        "a": [
+          4000,
+          0,
+          350
+        ],
+        "b": [
+          4450,
+          0,
+          50
+        ],
+        "w": 16
+      },
+      {
+        "a": [
+          4000,
+          0,
+          350
+        ],
+        "b": [
+          4000,
+          0,
+          -450
+        ],
+        "w": 16
+      }
+    ],
+    "signposts": [
+      {
+        "pos": [
+          3970,
+          0,
+          360
+        ],
+        "text": "<- Whisperwood"
+      },
+      {
+        "pos": [
+          4030,
+          0,
+          360
+        ],
+        "text": "Riverbend ->"
+      },
+      {
+        "pos": [
+          4000,
+          0,
+          320
+        ],
+        "text": "Old Grove (danger)"
+      },
+      {
+        "pos": [
+          4024,
+          0,
+          880
+        ],
+        "text": "Meadow Edge (safe)"
+      },
+      {
+        "pos": [
+          3500,
+          0,
+          280
+        ],
+        "zone": "Whisperwood"
+      },
+      {
+        "pos": [
+          4500,
+          0,
+          280
+        ],
+        "zone": "Riverbend"
+      },
+      {
+        "pos": [
+          4014,
+          0,
+          -320
+        ],
+        "zone": "OldGrove"
+      }
+    ],
+    "size": [
+      2000,
+      2000
+    ],
+    "zones": {
+      "MeadowEdge": {
+        "center": [
+          4000,
+          0,
+          650
+        ],
+        "size": [
+          1400,
+          700
+        ],
+        "tint": [
+          150,
+          200,
+          110
+        ]
+      },
+      "OldGrove": {
+        "center": [
+          4000,
+          0,
+          -650
+        ],
+        "size": [
+          2000,
+          700
+        ],
+        "tint": [
+          70,
+          50,
+          90
+        ]
+      },
+      "Riverbend": {
+        "center": [
+          4500,
+          0,
+          0
+        ],
+        "size": [
+          1000,
+          600
+        ],
+        "tint": [
+          80,
+          140,
+          190
+        ]
+      },
+      "Whisperwood": {
+        "center": [
+          3500,
+          0,
+          0
+        ],
+        "size": [
+          1000,
+          600
+        ],
+        "tint": [
+          50,
+          100,
+          60
+        ]
+      }
+    }
+  },
+  "zones": [
+    {
+      "dispatchable": true,
+      "id": "MeadowEdge",
+      "levels": [
+        1,
+        8
+      ],
+      "lighting": {
+        "ambient": [
+          80,
+          70,
+          60
+        ],
+        "brightness": 2.4,
+        "clockTime": 14,
+        "color": [
+          255,
+          230,
+          200
+        ],
+        "decay": [
+          210,
+          170,
+          120
+        ],
+        "density": 0.25,
+        "haze": 1,
+        "outdoorAmbient": [
+          150,
+          140,
+          120
+        ]
+      },
+      "monsters": {
+        "cap": 4,
+        "kinds": [
+          "slime"
+        ]
+      },
+      "name": "Meadow Edge",
+      "nodes": [
+        {
+          "count": 26,
+          "kind": "Forage",
+          "loot": "meadow_herbs",
+          "model": "Bush",
+          "respawn": 75
+        },
+        {
+          "count": 10,
+          "kind": "Hunt",
+          "loot": "meadow_warren",
+          "model": "Warren",
+          "respawn": 120
+        },
+        {
+          "count": 14,
+          "kind": "Chop",
+          "loot": "apple_tree",
+          "model": "AppleTree",
+          "respawn": 150
+        }
+      ],
+      "safe": true,
+      "tier": 1,
+      "treeAsset": "Nature.Tree",
+      "treeColor": [
+        90,
+        150,
+        70
+      ],
+      "treeScale": [
+        0.8,
+        1.2
+      ],
+      "trees": 35
+    },
+    {
+      "dispatchable": true,
+      "id": "Whisperwood",
+      "levels": [
+        8,
+        18
+      ],
+      "lighting": {
+        "ambient": [
+          50,
+          60,
+          50
+        ],
+        "brightness": 1.4,
+        "clockTime": 15.5,
+        "color": [
+          170,
+          200,
+          170
+        ],
+        "decay": [
+          90,
+          120,
+          90
+        ],
+        "density": 0.45,
+        "haze": 2,
+        "outdoorAmbient": [
+          90,
+          110,
+          90
+        ]
+      },
+      "monsters": {
+        "cap": 6,
+        "kinds": [
+          "wolf",
+          "giant_wasp"
+        ]
+      },
+      "name": "Whisperwood",
+      "nodes": [
+        {
+          "count": 18,
+          "kind": "Forage",
+          "loot": "mushrooms",
+          "model": "Mushrooms",
+          "respawn": 100
+        },
+        {
+          "count": 7,
+          "kind": "Forage",
+          "loot": "beehive",
+          "model": "Beehive",
+          "respawn": 180
+        },
+        {
+          "count": 7,
+          "kind": "Hunt",
+          "loot": "deer_trail",
+          "model": "DeerTrail",
+          "respawn": 200
+        },
+        {
+          "count": 18,
+          "kind": "Chop",
+          "loot": "oak_tree",
+          "model": "OakTree",
+          "respawn": 160
+        }
+      ],
+      "safe": false,
+      "tier": 2,
+      "treeAsset": "Nature.ForestTree",
+      "treeColor": [
+        45,
+        95,
+        55
+      ],
+      "treeScale": [
+        1.2,
+        1.9
+      ],
+      "trees": 140
+    },
+    {
+      "dispatchable": true,
+      "id": "Riverbend",
+      "levels": [
+        8,
+        18
+      ],
+      "lighting": {
+        "ambient": [
+          70,
+          75,
+          85
+        ],
+        "brightness": 2,
+        "clockTime": 13,
+        "color": [
+          210,
+          225,
+          240
+        ],
+        "decay": [
+          140,
+          160,
+          190
+        ],
+        "density": 0.3,
+        "haze": 1.5,
+        "outdoorAmbient": [
+          130,
+          140,
+          160
+        ]
+      },
+      "monsters": {
+        "cap": 4,
+        "kinds": [
+          "river_crab"
+        ]
+      },
+      "name": "Riverbend",
+      "nodes": [
+        {
+          "count": 4,
+          "kind": "Fish",
+          "loot": "fishing_spot",
+          "model": "Dock",
+          "placement": "fishing",
+          "respawn": 90
+        },
+        {
+          "count": 12,
+          "kind": "Forage",
+          "loot": "watercress_bed",
+          "model": "Cress",
+          "placement": "river",
+          "respawn": 80
+        }
+      ],
+      "safe": false,
+      "tier": 2,
+      "treeAsset": "Nature.RiverTree",
+      "treeColor": [
+        70,
+        130,
+        80
+      ],
+      "treeScale": [
+        0.9,
+        1.4
+      ],
+      "trees": 40
+    },
+    {
+      "dispatchable": false,
+      "id": "OldGrove",
+      "levels": [
+        18,
+        30
+      ],
+      "lighting": {
+        "ambient": [
+          40,
+          35,
+          55
+        ],
+        "brightness": 0.8,
+        "clockTime": 17.8,
+        "color": [
+          120,
+          110,
+          150
+        ],
+        "decay": [
+          60,
+          50,
+          80
+        ],
+        "density": 0.6,
+        "haze": 3,
+        "outdoorAmbient": [
+          60,
+          55,
+          80
+        ]
+      },
+      "monsters": {
+        "cap": 0,
+        "kinds": {}
+      },
+      "name": "Old Grove",
+      "nodes": {},
+      "safe": false,
+      "tier": 3,
+      "treeAsset": "Nature.AncientTree",
+      "treeColor": [
+        40,
+        60,
+        50
+      ],
+      "treeScale": [
+        3,
+        4.5
+      ],
+      "trees": 26
+    }
+  ]
+}

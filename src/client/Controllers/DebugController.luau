@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Ingredients = require(ReplicatedStorage.Shared.Data.Ingredients)
 local Monsters = require(ReplicatedStorage.Shared.Data.Monsters)
+local Customers = require(ReplicatedStorage.Shared.Data.Customers)
 local Make = require(script.Parent.Parent.UI.Make)
 local UI = require(script.Parent.UIController)
 
@@ -103,6 +104,35 @@ function DebugController.Start()
 	end)
 	act("+1 Recipe Scrap", function()
 		Net.Send("DebugConsumable", "recipe_scrap", 1)
+	end)
+	-- P6 tavern day
+	act("Skip to opening", function()
+		Net.Send("DebugDay", "open")
+	end, Color3.fromRGB(70, 110, 140))
+	act("End day (back to prep)", function()
+		Net.Send("DebugDay", "prep")
+	end, Color3.fromRGB(70, 110, 140))
+	for _, def in Customers.list do
+		act("Spawn " .. def.name, function()
+			Net.Send("DebugCustomer", def.id)
+		end, if def.critic then Color3.fromRGB(40, 40, 45) else Color3.fromRGB(90, 110, 70))
+	end
+	local repBox: TextBox = Make.new("TextBox", {
+		Parent = actions,
+		BackgroundColor3 = T.card,
+		TextColor3 = T.text,
+		PlaceholderText = "reputation",
+		Text = "150",
+		TextSize = 24,
+		Font = T.bold,
+		ClearTextOnFocus = false,
+	})
+	Make.new("UICorner", { Parent = repBox, CornerRadius = UDim.new(0, 10) })
+	act("Set reputation", function()
+		local v = tonumber(repBox.Text)
+		if v then
+			Net.Send("DebugReputation", v)
+		end
 	end)
 	local armed = false
 	local resetBtn: TextButton

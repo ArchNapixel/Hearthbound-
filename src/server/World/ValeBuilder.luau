@@ -56,7 +56,7 @@ local function inWater(p: Vector3, margin: number): boolean
 end
 
 ValeBuilder.inWater = inWater
-ValeBuilder.BRIDGE_GAP = 12 -- half-width of the dry passage the river volumes leave at the bridge
+ValeBuilder.BRIDGE_GAP = Layout.bridgeGap -- half-width of the dry passage the river volumes leave at the bridge
 
 -- Zone id whose rectangle contains p (nil outside every zone).
 function ValeBuilder.zoneAt(p: Vector3): string?
@@ -203,31 +203,26 @@ function ValeBuilder.build(): { nodes: { Node }, arrival: Vector3, folder: Folde
 
 	-- Arrival point: return arch + anchor for the "Return to Emberhollow" prompt.
 	local arrival = Layout.arrival
-	Greybox.asset(vale, "Props.ArrivalGate", CFrame.new(arrival + Vector3.new(0, 13, 30)), Vector3.new(33, 26, 5), function()
+	local gate = Layout.arrivalGate
+	Greybox.asset(vale, "Props.ArrivalGate", CFrame.new(gate + Vector3.new(0, 13, 0)), Vector3.new(33, 26, 5), function()
 		local m = Greybox.model(vale, "ArrivalGate")
 		for _, dx in { -14, 14 } do
-			Greybox.part(m, "ArrivalPillar", Vector3.new(5, 26, 5), CFrame.new(arrival + Vector3.new(dx, 13, 30)), STONE, Enum.Material.Slate)
+			Greybox.part(m, "ArrivalPillar", Vector3.new(5, 26, 5), CFrame.new(gate + Vector3.new(dx, 13, 0)), STONE, Enum.Material.Slate)
 		end
 		return m
 	end)
-	local portal = Greybox.part(vale, "ArrivalPortal", Vector3.new(22, 24, 1), CFrame.new(arrival + Vector3.new(0, 12, 30)), Color3.fromRGB(120, 200, 255), Enum.Material.Neon)
+	local portal = Greybox.part(vale, "ArrivalPortal", Vector3.new(22, 24, 1), CFrame.new(gate + Vector3.new(0, 12, 0)), Color3.fromRGB(120, 200, 255), Enum.Material.Neon)
 	portal.Transparency = 0.4
 	portal.CanCollide = false
-	local anchor = Greybox.part(vale, "ReturnAnchor", Vector3.new(4, 4, 4), CFrame.new(arrival + Vector3.new(0, 4, 24)), Color3.new(1, 1, 1))
+	local anchor = Greybox.part(vale, "ReturnAnchor", Vector3.new(4, 4, 4), CFrame.new(gate + Vector3.new(0, 4, -6)), Color3.new(1, 1, 1))
 	anchor.Transparency = 1
 	anchor.CanCollide = false
 
-	-- Signposts at the fork and zone edges.
-	local fork = o + Vector3.new(0, 0, 350)
-	Greybox.sign(vale, "<- Whisperwood", fork + Vector3.new(-30, 0, 10), Vector3.new(0, 0, 1))
-	Greybox.sign(vale, "Riverbend ->", fork + Vector3.new(30, 0, 10), Vector3.new(0, 0, 1))
-	Greybox.sign(vale, "Old Grove (danger)", fork + Vector3.new(0, 0, -30), Vector3.new(0, 0, 1))
-	Greybox.sign(vale, "Meadow Edge (safe)", arrival + Vector3.new(24, 0, -20), Vector3.new(0, 0, 1))
-	for id, z in ZoneRects do
-		local zd = Zones.byId[id]
-		if zd and id ~= "MeadowEdge" then
-			Greybox.sign(vale, `{zd.name} · Lv {zd.levels[1]}-{zd.levels[2]}`, z.center + Vector3.new(0, 0, z.size.Y / 2 - 20), Vector3.new(0, 0, 1))
-		end
+	-- Signposts at the fork and zone edges (positions in WorldLayout).
+	for _, s in Layout.signposts do
+		local zd = if s.zone then Zones.byId[s.zone] else nil
+		local text = if zd then `{zd.name} · Lv {zd.levels[1]}-{zd.levels[2]}` else s.text or ""
+		Greybox.sign(vale, text, s.pos, Vector3.new(0, 0, 1))
 	end
 
 	-- Decorative trees and gathering nodes, deterministic per zone.

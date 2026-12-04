@@ -35,6 +35,66 @@ for _, def in Ingredients.list do
 	Food[def.id] = row
 end
 
+-- Thornwood Vale art from the Blender pipeline (assets/blender). Names match the objects in assets/out/fbx
+-- and the `asset` field of vale_landmarks.json / vale_scatter.json; ground tiles are Vale_Tile_<x>_<z>.
+local VALE_ASSETS = {
+	"Vale_Bridge",
+	"Vale_Dock",
+	"Vale_ArrivalArch",
+	"Vale_Arena",
+	"Vale_Signpost",
+	"Vale_Border_N",
+	"Vale_Border_E",
+	"Vale_Border_S",
+	"Vale_Border_W",
+	"Vale_RiverWater",
+	"Vale_LakeWater",
+	"bones",
+	"bush_flower",
+	"bush_round",
+	"campfire",
+	"fence_ruin",
+	"fern",
+	"flower_patch",
+	"grass_clump",
+	"grass_grove",
+	"hay_bale",
+	"lily_pad",
+	"log_fallen",
+	"mushroom_cluster",
+	"mushroom_glow",
+	"reeds",
+	"rock_cliff",
+	"rock_large",
+	"rock_mossy",
+	"rock_small",
+	"rock_wet",
+	"ruin_pillar",
+	"ruin_wall",
+	"rune_stone",
+	"shrine",
+	"standing_stone",
+	"stump",
+	"tree_ancient",
+	"tree_apple",
+	"tree_dead",
+	"tree_forest",
+	"tree_hive",
+	"tree_oak",
+	"tree_pine",
+	"tree_willow",
+	"windmill",
+}
+local Vale: { [string]: Entry } = {}
+for _, name in VALE_ASSETS do
+	Vale[name] = 0
+end
+for x = 0, 7 do
+	for z = 0, 7 do
+		Vale[`Vale_Tile_{x}_{z}`] = 0
+	end
+end
+
 local Assets = {
 	Food = Food,
 
@@ -92,6 +152,9 @@ local Assets = {
 		DeerTrail = 0 :: Entry,
 		Cress = 0 :: Entry,
 	},
+
+	-- Thornwood Vale tiles, landmarks and scatter props (see VALE_ASSETS above). 0 = greybox / not placed yet.
+	Vale = Vale,
 
 	-- Monster models (Data/Monsters `asset`). Clients clone them from ReplicatedStorage.FieldModels;
 	-- an AnimationController + Animator is added if the model has none. P9 adds the mini-boss.

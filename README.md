@@ -109,6 +109,33 @@ Output should show `[Hearthbound] 11 services started` (MonsterService is new) w
 20. **Return Scroll**: buy one at the Guild Quartermaster (80g) or Debug **+1 Return Scroll**; the map button shows the count. Using it ends the trip instantly and deposits everything, even mid-fight.
 21. Combat-log rule: let a monster hit your party, then within 30 s stop the play session's client (or leave). On a 2-player test the other player still sees your pawns for 30 s; then they vanish. Rejoin: your pantry has the loot (deposited after the 30 s). Leaving with no recent combat deposits immediately, as before.
 
+## How to test the Step 0 fixes + P6 in Studio
+
+Output should show `[Hearthbound] 12 services started` (TavernService is new) with no errors. Claim a plot first. Debug (F8) has a P6 row: **Skip to opening**, **End day (back to prep)**, **Spawn <archetype>** (including the Food Critic) and a reputation box with **Set reputation**.
+
+**Step 0 fixes**
+1. Return Scroll: right after a fight the map button refuses ("wait Ns"). Outside combat it shows "Reading... 3s"; a hit on the party during those 3 s cancels it and keeps the scroll. Otherwise the trip ends when the channel completes.
+2. Near the river (Riverbend), when a pawn chases or flees from a monster across it, or walks over to revive someone on the other bank, it goes via the bridge, never through water. Near the lake those moves follow the shore.
+
+**P6: the day and the menu**
+3. The HUD shows a day line next to the gold panel: `Day 1 · Prep · opens in 3:59`, counting down smoothly.
+4. Cook and plate at least one dish so the Journal has it. At the **Menu Board** (just inside the door, text facing the room) press **Set Menu**. Every discovered dish is listed with its fair value and stock. **Add** puts it on the menu (on-menu rows move to the top); a 7th is refused with a toast. −5/−1/+1/+5 change the price; going above fair shows "above fair", and above 1.3× shows "overpriced". The board's text updates with the menu and prices.
+5. Debug **Skip to opening**: the toast says the doors are open; the HUD switches to `Open · closes in 7:59`. Reopen the Menu Board: the prices and toggles are locked, with a red notice. With an empty menu the toast warns that no customers will come.
+
+**P6: customers and the Pass**
+6. Within ~40 s (or Debug **Spawn Farmer**) a customer walks in at the door, along the front aisle, up the gap beside their table and into their chair facing the table. They never walk through tables or chairs, and their feet are on the ground outside and on the floor inside. Their name and a dark speech bubble float above them, readable through the walls; a long line wraps instead of shrinking the name.
+7. Seated, they order: the bubble shows the dish, and the ticket over the Pass lists it with a countdown. Press **F** at the Pass (**Serve Orders**): each order card shows a patience bar, and below it the matching dishes from your stock with a live temperature that drops while you watch (green near the dish's ideal, red when cold).
+8. Serve a dish: the customer reacts (bubble + toast with gold, tip, reputation and temperature), eats for 15 s and walks back out the way they came. The card disappears without the panel flickering or scrolling; new orders appear as they come in.
+9. Serve a cold dish (plated a few minutes earlier) or one priced well above fair: the reaction is "cold" / "pricey" and reputation drops. Let a customer wait past their patience: "gave up waiting" and a reputation loss.
+10. Some customers make a **special request** in vague words ("something rich from the river"): the toast mentions a new Journal clue, and the Pass card lets you serve any dish. A dish with the same strongest flavor and category fulfils it ("Request fulfilled!").
+11. Debug **Set reputation** 150, then **Spawn Food Critic**: the toast announces them, and serving gives a ★ verdict with a large reputation swing.
+
+**P6: closing and the Ledger**
+12. Debug **End day (back to prep)**: waiting customers say "Closing time already?" and leave (no reputation loss); the toast summarises the day (served, sales, tips, wages, reputation). The HUD reads `Day 2 · Prep`.
+13. At the **Ledger** press **Open Ledger**: reputation and tier with the distance to the next one; today's and last day's books (sales, tips, wages, net); upgrades with gold/reputation gates ("Needs N rep" when locked); and the tier list with what each tier unlocks (the current one marked ▶).
+14. Buy **Extra Tables** (needs 30 reputation, 300g): the tavern rebuilds with 4 tables; new customers use the new seats and still walk around the tables. Buy **Brick Oven**: it appears in the kitchen.
+15. Leave and rejoin: the day number and the time left in the phase resume where they were; the menu, prices, upgrades and last day's books are kept.
+
 ## Adding art
 
 All art ids live in `src/shared/Data/Assets.luau`; every id is 0 by default, which means greybox.

@@ -43,6 +43,8 @@ local Hub = {
 	},
 }
 
+export type Signpost = { pos: Vector3, text: string?, zone: string? }
+
 -- Thornwood Vale sits far east of the hub in the same place.
 local VALE = Vector3.new(4000, 0, 0)
 
@@ -52,6 +54,17 @@ local Vale = {
 	mapCell = 100, -- Overview Map fog-of-war cell (studs); scouted keys are "c<ix>_<iz>" from the NW corner
 	groundColor = Color3.fromRGB(96, 128, 70),
 	arrival = VALE + Vector3.new(0, 0, 900), -- south edge
+	arrivalGate = VALE + Vector3.new(0, 0, 930), -- return arch, just behind the arrival point
+	-- Signposts (text set by ValeBuilder). zone = sign at that zone's south edge (text = zone name + levels).
+	signposts = {
+		{ pos = VALE + Vector3.new(-30, 0, 360), text = "<- Whisperwood" },
+		{ pos = VALE + Vector3.new(30, 0, 360), text = "Riverbend ->" },
+		{ pos = VALE + Vector3.new(0, 0, 320), text = "Old Grove (danger)" },
+		{ pos = VALE + Vector3.new(24, 0, 880), text = "Meadow Edge (safe)" },
+		{ pos = VALE + Vector3.new(-500, 0, 280), zone = "Whisperwood" },
+		{ pos = VALE + Vector3.new(500, 0, 280), zone = "Riverbend" },
+		{ pos = VALE + Vector3.new(14, 0, -320), zone = "OldGrove" }, -- beside the north road, not on it
+	} :: { Signpost },
 	-- Zones are axis-aligned rectangles (center, size) in world space.
 	zones = {
 		MeadowEdge = { center = VALE + Vector3.new(0, 0, 650), size = Vector2.new(1400, 700), tint = Color3.fromRGB(150, 200, 110) },
@@ -67,6 +80,7 @@ local Vale = {
 	},
 	river = { x = VALE.X + 520, zFrom = VALE.Z - 300, zTo = VALE.Z + 300, width = 50 },
 	bridge = VALE + Vector3.new(520, 0, 0),
+	bridgeGap = 12, -- half-width of the dry passage the river water volumes leave at the bridge
 	fishingSpots = {
 		VALE + Vector3.new(490, 0, -220), VALE + Vector3.new(550, 0, -90),
 		VALE + Vector3.new(490, 0, 110), VALE + Vector3.new(550, 0, 240),

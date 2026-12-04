@@ -97,13 +97,37 @@ local function create(set: { [string]: Entity }, key: string, template: string, 
 	local host = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
 	local label, fill = billboard(host or model, size.Y)
 	if isDiner then
-		-- Customers have no HP bar; the label carries their name and speech bubble.
+		-- Customers have no HP bar: a small name line plus a speech bubble on a dark backing (so
+		-- long lines don't shrink the name). Drawn on top so walls and tables don't hide orders.
 		local hpBack = fill.Parent :: Frame
 		hpBack.Visible = false
 		local bb = label.Parent :: BillboardGui
-		bb.Size = UDim2.fromOffset(320, 70)
-		bb.MaxDistance = 90
-		label.Size = UDim2.fromScale(1, 1)
+		bb.Size = UDim2.fromOffset(340, 100)
+		bb.MaxDistance = 70
+		bb.AlwaysOnTop = true
+		label.Size = UDim2.new(1, 0, 0, 28)
+		local bubble = Instance.new("TextLabel")
+		bubble.Name = "Bubble"
+		bubble.Size = UDim2.new(1, 0, 0, 64)
+		bubble.Position = UDim2.fromOffset(0, 32)
+		bubble.BackgroundColor3 = Color3.fromRGB(28, 22, 18)
+		bubble.BackgroundTransparency = 0.15
+		bubble.TextColor3 = Color3.fromRGB(250, 238, 215)
+		bubble.Font = Enum.Font.GothamBold
+		bubble.TextScaled = true
+		bubble.TextWrapped = true
+		bubble.Visible = false
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 12)
+		corner.Parent = bubble
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
+		pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 6), UDim.new(0, 6)
+		pad.Parent = bubble
+		local cap = Instance.new("UITextSizeConstraint")
+		cap.MaxTextSize = 26
+		cap.Parent = bubble
+		bubble.Parent = bb
 	end
 	local pos = Vector3.new(d.x, d.y or 0, d.z)
 	model:PivotTo(CFrame.new(pos))
@@ -116,7 +140,12 @@ end
 local function refreshLabel(e: Entity)
 	local d = e.data
 	if e.isDiner then
-		e.label.Text = if d.s ~= "" then `{d.n}\n{d.s}` else d.n
+		e.label.Text = d.n
+		local bubble = (e.label.Parent :: Instance):FindFirstChild("Bubble") :: TextLabel?
+		if bubble then
+			bubble.Text = d.s
+			bubble.Visible = d.s ~= ""
+		end
 		return
 	end
 	local frac = math.clamp(d.hp / math.max(1, d.mh), 0, 1)
