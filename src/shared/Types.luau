@@ -76,6 +76,7 @@ export type StationDef = {
 -- ===== Runtime / persisted item instances =====
 
 export type IngredientStack = {
+	uid: string, -- stable id (clients target stacks by uid, never by index)
 	id: string,
 	q: number, -- quality 1..5
 	t: number, -- harvest timestamp (os.time)
@@ -93,6 +94,8 @@ export type DishItem = {
 	score: number, -- 0..100
 	value: number,
 	cookedAt: number,
+	platedAt: number, -- os.time() when plated
+	servedTemp: number, -- plate temperature (C) at plating; cooling on the pass comes in P6
 }
 
 export type JournalEntry = {

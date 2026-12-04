@@ -1,0 +1,67 @@
+--!strict
+-- Thornwood Vale zones. Geometry (centre/size) lives in WorldLayout.Vale.zones under the same id.
+-- nodes: gathering nodes ValeBuilder scatters inside the zone (placement "river" = along the river
+-- banks, "fishing" = WorldLayout fishing spots). kind maps to a party focus (Hunt/Forage/Fish/Chop).
+-- lighting is applied on the client by ZoneLightingController when a player is inside the zone.
+-- Monsters and PvP flags are read by later phases (P5/P7); Old Grove nodes arrive with Tier 3 in P9.
+
+export type NodeSpec = { kind: string, loot: string, count: number, respawn: number, placement: string?, model: string }
+export type Lighting = { clockTime: number, brightness: number, ambient: Color3, outdoorAmbient: Color3, density: number, haze: number, color: Color3, decay: Color3 }
+export type Zone = {
+	id: string,
+	name: string,
+	tier: number,
+	levels: { number },
+	safe: boolean,
+	dispatchable: boolean,
+	lighting: Lighting,
+	trees: number, -- decorative trees scattered by ValeBuilder
+	treeScale: { number },
+	treeColor: Color3,
+	nodes: { NodeSpec },
+}
+
+local list: { Zone } = {
+	{
+		id = "MeadowEdge", name = "Meadow Edge", tier = 1, levels = { 1, 8 }, safe = true, dispatchable = true,
+		lighting = { clockTime = 14, brightness = 2.4, ambient = Color3.fromRGB(80, 70, 60), outdoorAmbient = Color3.fromRGB(150, 140, 120), density = 0.25, haze = 1, color = Color3.fromRGB(255, 230, 200), decay = Color3.fromRGB(210, 170, 120) },
+		trees = 35, treeScale = { 0.8, 1.2 }, treeColor = Color3.fromRGB(90, 150, 70),
+		nodes = {
+			{ kind = "Forage", loot = "meadow_herbs", count = 26, respawn = 75, model = "Bush" },
+			{ kind = "Hunt", loot = "meadow_warren", count = 10, respawn = 120, model = "Warren" },
+			{ kind = "Chop", loot = "apple_tree", count = 14, respawn = 150, model = "AppleTree" },
+		},
+	},
+	{
+		id = "Whisperwood", name = "Whisperwood", tier = 2, levels = { 8, 18 }, safe = false, dispatchable = true,
+		lighting = { clockTime = 15.5, brightness = 1.4, ambient = Color3.fromRGB(50, 60, 50), outdoorAmbient = Color3.fromRGB(90, 110, 90), density = 0.45, haze = 2, color = Color3.fromRGB(170, 200, 170), decay = Color3.fromRGB(90, 120, 90) },
+		trees = 140, treeScale = { 1.2, 1.9 }, treeColor = Color3.fromRGB(45, 95, 55),
+		nodes = {
+			{ kind = "Forage", loot = "mushrooms", count = 18, respawn = 100, model = "Mushrooms" },
+			{ kind = "Forage", loot = "beehive", count = 7, respawn = 180, model = "Beehive" },
+			{ kind = "Hunt", loot = "deer_trail", count = 7, respawn = 200, model = "DeerTrail" },
+			{ kind = "Chop", loot = "oak_tree", count = 18, respawn = 160, model = "OakTree" },
+		},
+	},
+	{
+		id = "Riverbend", name = "Riverbend", tier = 2, levels = { 8, 18 }, safe = false, dispatchable = true,
+		lighting = { clockTime = 13, brightness = 2.0, ambient = Color3.fromRGB(70, 75, 85), outdoorAmbient = Color3.fromRGB(130, 140, 160), density = 0.3, haze = 1.5, color = Color3.fromRGB(210, 225, 240), decay = Color3.fromRGB(140, 160, 190) },
+		trees = 40, treeScale = { 0.9, 1.4 }, treeColor = Color3.fromRGB(70, 130, 80),
+		nodes = {
+			{ kind = "Fish", loot = "fishing_spot", count = 4, respawn = 90, placement = "fishing", model = "Dock" },
+			{ kind = "Forage", loot = "watercress_bed", count = 12, respawn = 80, placement = "river", model = "Cress" },
+		},
+	},
+	{
+		id = "OldGrove", name = "Old Grove", tier = 3, levels = { 18, 30 }, safe = false, dispatchable = false,
+		lighting = { clockTime = 17.8, brightness = 0.8, ambient = Color3.fromRGB(40, 35, 55), outdoorAmbient = Color3.fromRGB(60, 55, 80), density = 0.6, haze = 3, color = Color3.fromRGB(120, 110, 150), decay = Color3.fromRGB(60, 50, 80) },
+		trees = 26, treeScale = { 3, 4.5 }, treeColor = Color3.fromRGB(40, 60, 50),
+		nodes = {},
+	},
+}
+
+local byId: { [string]: Zone } = {}
+for _, z in list do
+	byId[z.id] = z
+end
+return { list = list, byId = byId }

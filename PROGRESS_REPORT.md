@@ -264,3 +264,146 @@ Also included:
 - Freshness and offline progress are computed from timestamps and never ticked.
 - No TODO stubs. Anything out of scope is stated explicitly.
 - Run the type-check and `rojo build` before handing anything over.
+
+---
+
+## 9. Update: Step 0 + P4 (2026-12-04)
+
+**Status:** P1–P3 were verified in Studio and committed (`f9ce91d initial commit`). Step 0 and P4 are **code complete but NOT tested in Studio**. They pass the type check (0 errors), `rojo build`, and all three test files (`cook`, `adv`, `migration`). Nothing new is committed; the user commits and pushes. Rojo stays at 7.4.4.
+
+This section supersedes the status lines in sections 1 and 6 where they differ.
+
+### 9.1 Step 0 (prep)
+
+| Item | What was done |
+|---|---|
+| Debug panel | `DebugService` (server) and `DebugController` (client; HUD "Debug" button or F8). The server registers the handlers only when `RunService:IsStudio()` and re-checks inside each one; the client builds the panel only in Studio. Remotes in `Net.Contract`: `DebugGold`, `DebugGive(id, qty, quality, freshness)` (freshness is turned into a back-dated harvest time; wood comes through the same remote), `DebugUnlockAll` (all upgrades plus a tavern rebuild), `DebugJournal("reveal"\|"reset")`, `DebugReset` (fresh template via `DataService.Reset`), and two extras for P4 testing: `DebugRecruits` (re-rolls the board) and `DebugAdvXP`. |
+| Stack uids | `IngredientStack.uid` was added. `InventoryService.find(data, uid)`; `takeOne(data, uid)`; `addStack` assigns a uid to every new, non-merged stack. Every pantry remote now takes a uid: `KitchenTake`, `MarketSellIngredient`, `PantryStore`, `PantryPreserve`. Both clients send `s.uid`. |
+| Dish fields | `DishItem.platedAt` and `DishItem.servedTemp` (from the new `Cook.Result.plateTemp`). Stored only; cooling on the pass is P6. |
+| Migrations | Moved into the pure module `src/server/Data/Migrations.luau` (CURRENT = 2). The v1 → v2 step assigns stack uids and backfills `platedAt = cookedAt` and `servedTemp = 22`. `DataService` runs `Reconcile()` then `Migrations.run`. Test: `tests/migration.test.luau`. |
+| Stale comment | Removed from `WorldService`; `ZoneLightingController` now exists. |
+| Rate-limit fix | Each remote's token bucket now holds at least one call, `max(1, rate × 2)`. Before, any rate below 0.5 per second could never fire. |
+| Bug found and fixed | The pattern `local _, a = if data then Find(...) else nil, nil` only took the if-expression's first value, so `a` was always nil. It was in the new Guild handlers and also in the P3-era `PantryStore`, `PantryPreserve` and `MarketSellIngredient` (introduced during the uid refactor, before any Studio run). All are rewritten as an early return followed by a plain call. |
+
+### 9.2 P4: what exists now
+
+**Data** (`src/shared/Data`):
+
+| Module | Contents |
+|---|---|
+| `Classes` | Hunter, Forager, Angler, Warden: base stats, per-level growth, skill affinity ×1.3 for their specialty, default focus, starter kit by slot, perk pool, pawn colour |
+| `Traits` | 12 traits: the 8 from the spec plus Strong Back, Lazy, Lumberjack and Quick Learner, each with good/bad and mods |
+| `Perks` | 16 class perks and 3 general perks |
+| `Gear` | 16 Common starter items across all 9 slot types (Accessory fits Accessory1/2), plus the rarity roll table |
+| `Zones` | Tier, level band, safe flag, dispatchable flag, lighting and fog, tree density, and node specs. Old Grove has no nodes until P9 and is not dispatchable. |
+| `LootTables` | 9 node tables: skill, time, XP and weighted entries |
+| `Names` | Name pool for recruits |
+
+The mod keys are documented in `Traits.luau`.
+
+**Pure math** (`src/shared/Expedition/Adv.luau`, tested by `tests/adv.test.luau`):
+- **Derived stats:**
+  - HP = 50 + 8·END + 4·level
+  - ATK = 5 + 2·STR + gear
+  - DEF = 1.5·END + gear
+  - Crit = 5% + 0.4%·FIN (max 50%)
+  - Dodge = 0.4%·AGI (max 40%)
+  - Move speed = 12 + 0.15·AGI studs/s (max 24)
+  - Carry = 15 + 1.5·STR kg
+  - GatherPower = (0.5·PER + 0.5·FIN + 2·skill level + tool power) × class affinity
+  - GatherSpeed = 1 + 0.01·AGI + 0.01·FIN + 0.03·skill level
+
+  Trait and perk mods apply on top.
+- **XP:** a level needs ⌊50·L^1.6⌋ XP. Each level gives +3 stat points plus class growth, and every 5th level flags a perk choice. Max level 30.
+- **Skills:** a skill level needs ⌊20·S^1.5⌋ XP. Max skill level 20.
+- **Perk options:** two from the class pool and one general perk, deterministic per level.
+- **Gather roll:** a weighted entry from the loot table. Count = base × (1 + power/40) × (1 + yield mod). Quality = round(1.5 + tier + (power − 6·tier)/15 + mods ± 0.6), clamped to 1–5.
+- **Recruits:** rarity weights Common 60 / Uncommon 28 / Rare 10 / Epic 2.
+
+  | Rarity | Stat budget | Traits | Fee | Wage |
+  |---|---|---|---|---|
+  | Common | 18–22 | 1 | 40g | 5g |
+  | Uncommon | 22–26 | 1–2 | 90g | 12g |
+  | Rare | 26–30 | 2 | 200g | 25g |
+  | Epic | 30–34 | 2–3 | 450g | 50g |
+
+  The hire fee also adds 2 × the stat total. Rare and Epic recruits mostly re-roll bad traits.
+- **Gear rolls by rarity:** Common none; Uncommon 1 roll of +1–2; Rare 2 rolls of +2–3; Epic 3 rolls of +3–4.
+
+**Server:**
+
+*`GuildService`:*
+- The board is generated per player and changes every 20 minutes, seeded by `recruitSeed` plus the board window; `recruitRefreshAt` is the next refresh time. Hired candidates are marked by id.
+- The roster holds up to 8 and the party up to 4. New hires auto-join the party if there is room.
+- Hiring builds the class kit at the adventurer's rarity and equips it.
+- Other handlers: SpendStat, ChoosePerk (validated against `perkOptions`), Equip/Unequip (slot fit, level requirement, moving gear between adventurers), Dismiss (gear stays in the bag), and Quartermaster purchases.
+- Hiring and buying require standing near the Guild Hall.
+- Every 10 s, benched adventurers recover: stamina +2, hunger −2, morale +1.
+- A wage is charged once per 12-minute "tavern day" while you're online. If it can't be paid, morale drops by 20. A benched adventurer at 0 morale quits.
+- The Blacksmith prompt says it opens in P9.
+
+*`ExpeditionService`:*
+- **Prompts:** the Waygate has "Expedition" (opens the panel) and "Enter Thornwood Vale" (teleports the player, with `RequestStreamAroundAsync`). The Vale arrival arch has "Return to Emberhollow". Each tavern's Scrying Table has "Recall Party", as the temporary recall until the P5 map.
+- **Dispatch:** done at the Waygate, one party at a time. It requires members with stamina ≥ 20 and a dispatchable zone. Up to 8 dishes can be packed as rations; they come back if not eaten.
+- **Pawns:** each adventurer is an anchored, non-colliding block with a name and state billboard. There is no Humanoid, and pawns are moved every frame along path waypoints.
+- **State machine,** ticked every 0.5 s: Travel → Seek → ToNode → Gather → … → Return → Arrived. Other states: Idle (no free node; retries after 3 s), Exhausted (stamina 0, walks back) and Resting.
+  - Seek picks the nearest free node of the focus kind, falling back to any free node in the zone.
+  - Nodes are claimed so two pawns never share one. A gathered node dims and respawns on a timer (75–200 s).
+- **Pathfinding:** `PathfindingService` with `Costs = {Water = math.huge}`. The river and lake carry a "Water" `PathfindingModifier` volume with a gap at the bridge. Paths are cached by 24-stud start and end cells (up to 300 entries). If no path is found, the pawn walks in a straight line.
+- **Needs:** hunger fills in about 10 minutes. At 60 the pawn eats the best-graded ration: hunger resets to 0, stamina +25, morale + a grade bonus, and a 5-minute gather-speed buff (S ×1.25 … F ×1.0). Morale drains about 1 per minute (×3 when starving) and never below 1 on a trip. Each gather costs 4 × staminaUse.
+- **Bag:** the bag is party-wide and capped by the sum of members' carry. A full bag triggers the return.
+- **XP:** each gather gives skill XP plus half as much character XP. Completion adds 10 XP per minute out, capped at 200 per adventurer.
+- **Scouting:** nodes within 60 + 3·PER studs are written to `profile.scouted` (for the P5 fog of war).
+- **Persistence:** the bag lives in `profile.expedition`. On return, the bag goes into the pantry through `addStack` (new uids), materials into `profile.materials`, and leftover rations back to the dishes.
+- **Leaving or crashing:** leaving the server ends the trip at once and deposits the bag (offline simulation is P8). A crash leftover is deposited on the next load.
+- **Live updates:** the live party summary streams to the client about once a second through `ExpeditionState`, and the roster replicates each second while a party is out.
+
+*`ValeBuilder` (called by `WorldService`; nodes are exposed as `WorldService.Vale`):*
+- 2000×2000 ground with zone tints and roads.
+- The river (visual water plus two impassable volumes) and a bridge with rails.
+- The 4 fishing docks are the Riverbend fishing nodes.
+- The Old Grove lake (impassable) and the boss arena: a clearing, a ring of 12 stones and a sign. The fight itself is P9.
+- The arrival arch and signposts.
+- Decorative trees, seeded per zone.
+- About 110 nodes (Meadow 50, Whisperwood 50, Riverbend 16, Old Grove 0), placed to avoid roads, water and each other. Each node model carries `NodeId`, `Kind` and `Zone` attributes.
+
+**Client:**
+
+| Controller | What it does |
+|---|---|
+| `GuildController` | Guild panel: recruit cards with a refresh countdown; the Quartermaster.<br>Party panel (P): roster cards (party badge, ★ level-up marker, stamina bar) and a detail view (XP bar, Bench/In-party toggle, two-step Dismiss, stats with + buttons, derived stats, skills with power and speed, needs, traits and perks with the perk picker, 9 equipment slots with Unequip, gear bag with Equip buttons). It keeps the scroll position on refresh. |
+| `ExpeditionController` | Planning view: party, zone, focus and ration toggles, then Dispatch.<br>Live view: members, bag, weight bar, log, Recall.<br>HUD line under the gold. |
+| `ZoneLightingController` | Tweens Lighting and Atmosphere to the zone's settings when the player crosses into it, and back to the hub look outside the Vale. |
+| `DebugController` | The Studio debug panel described in 9.1. |
+
+**DataService** now also replicates `roster`, `party`, `gearBag` and an `expedition` summary (or `false`).
+
+**These existing profile fields are now used** (no duplicates were created): `roster`, `party`, `expedition`, `gearBag`, `materials`, `scouted`, `recruitSeed`, `recruitRefreshAt`. Still unused: `gankCount` and `bountyUntil` (P7), and `consumables` beyond recipe scraps.
+
+### 9.3 P4 limits and things to watch in Studio
+
+1. **Nothing in Step 0 or P4 has run in Studio yet.** The likeliest trouble spots:
+   - pathfinding over long distances (a straight-line fallback exists);
+   - pawns clipping through trees when the fallback is used;
+   - billboard and pawn visuals;
+   - the two prompts stacked on the Waygate (Expedition on E, Enter Vale on F);
+   - zone lighting timing on first load;
+   - Party panel performance while it re-renders every second during an expedition.
+2. **No monsters or combat (P5).** Attack, defense, HP, crit, dodge and the "Coward" flee mod are computed but unused. Stance is stored as "Defensive". No materials drop yet, so `exp.materials` stays empty.
+3. **No Overview Map (P5).** The only commands are dispatch with zone and focus, and recall. Scouting data is collected but not displayed.
+4. **Hunting is gathering for now.** Rabbits and deer come from "warren" and "deer trail" nodes. In P5 they could become creatures.
+5. **Offline expeditions (P8):** leaving returns the party at once.
+6. **Wages:** charged only while the player is online, once per 12-minute day. When the P6 day cycle exists, wage timing should follow it.
+7. **Recruit board:** a dismissed adventurer can reappear on the board until it refreshes (hired status is checked by id). Roster maximum is 8; the planned +2 game pass is P10.
+8. **Injury:** `injuredUntil` exists but nothing sets it until knockouts in P5.
+9. **Balance is first-pass** and needs P10 tuning: XP curve, wages, fees, gather times and respawns, hunger and morale rates.
+10. **Dishes cookable after P4 loot:**
+    - Meadow forage: Herb Potatoes, Garlic Rabbit, Bramble Compote, Meadow Salad, and Herb garnishes.
+    - Whisperwood and Riverbend loot: Butter Mushrooms, Mushroom Soup, Venison Steak/Braise, Pan Trout, Crayfish Boil, Watercress Soup.
+    - With Debug **Unlock all**, the oven, fryer and smoker dishes too.
+
+    River crab (for Crab Cakes) and Tier 3 ingredients don't drop yet (P5/P9).
+
+### 9.4 Next: P5
+
+Overview Map (M key and Scrying Table) with fog of war from `profile.scouted`, the map commands, the live loot panel and Return Scrolls. Data-driven monsters (slimes, wolves, giant wasps, river crabs) that spawn only near parties. Server-resolved combat, the downed/revive/knockout rules, injuries, Lost Packs, and monster drops (materials and recipe scraps, which feed `ScrapRead`). Replace the temporary Scrying Table recall prompt with the map.

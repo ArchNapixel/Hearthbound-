@@ -12,7 +12,10 @@ local Types = require(ReplicatedStorage.Shared.Types)
 
 type PlayerProfile = Types.PlayerProfile
 
-local CURRENT_VERSION = 1
+local Migrations = require(script.Parent.Parent.Data.Migrations)
+local HttpService = game:GetService("HttpService")
+
+local CURRENT_VERSION = Migrations.CURRENT
 local STORE_NAME = "Hearthbound_v1"
 
 local function template(): PlayerProfile
@@ -42,12 +45,6 @@ local function template(): PlayerProfile
 		cookCount = 0,
 	}
 end
-
--- Migrations: Migrations[n] upgrades a profile from version n-1 to n.
--- Add an entry and bump CURRENT_VERSION whenever the persisted shape changes.
-local Migrations: { [number]: (any) -> () } = {
-	[1] = function(_data) end, -- v0 -> v1: initial schema; Reconcile fills every field
-}
 
 local store = ProfileStore.New(STORE_NAME, template())
 
@@ -90,6 +87,23 @@ local Replicated: { [string]: (PlayerProfile) -> any } = {
 	materials = function(d)
 		return d.materials
 	end,
+	roster = function(d)
+		return d.roster
+	end,
+	party = function(d)
+		return d.party
+	end,
+	gearBag = function(d)
+		return d.gearBag
+	end,
+	-- Persisted expedition summary only; live member states stream via ExpeditionState.
+	expedition = function(d)
+		local e = d.expedition
+		if not e then
+			return false
+		end
+		return { zone = e.zone, focus = e.focus, startedAt = e.startedAt, members = e.members, rations = #e.rations }
+	end,
 }
 
 function DataService.OnLoaded(cb: (Player, PlayerProfile) -> ())
@@ -131,6 +145,23 @@ function DataService.ReplicateAll(player: Player)
 	end
 end
 
+-- Replaces a profile's contents with a fresh template (Studio debug only).
+function DataService.Reset(player: Player)
+	local data = DataService.Get(player)
+	if not data then
+		return
+	end
+	local d = data :: any
+	for k in d do
+		d[k] = nil
+	end
+	for k, v in template() :: any do
+		d[k] = v
+	end
+	d.firstJoin = os.time()
+	DataService.ReplicateAll(player)
+end
+
 -- Gold changes go through here so they are always replicated and never negative.
 function DataService.AddGold(player: Player, amount: number): boolean
 	local data = DataService.Get(player)
@@ -142,16 +173,12 @@ function DataService.AddGold(player: Player, amount: number): boolean
 	return true
 end
 
+local function newUid(): string
+	return string.sub(HttpService:GenerateGUID(false), 1, 12)
+end
+
 local function migrate(data: any)
-	local v = data.version or 0
-	while v < CURRENT_VERSION do
-		v += 1
-		local m = Migrations[v]
-		if m then
-			m(data)
-		end
-	end
-	data.version = CURRENT_VERSION
+	Migrations.run(data, newUid)
 end
 
 local function onPlayerAdded(player: Player)

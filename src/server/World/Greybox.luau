@@ -1,5 +1,9 @@
 --!strict
 -- Tiny Part factory for greybox blockouts. Everything is anchored and low-poly.
+-- Composite props (signs, buildings, trees) go through AssetLoader: registry art when an id
+-- exists in Data/Assets.luau, otherwise these greybox parts.
+
+local AssetLoader = require(script.Parent.AssetLoader)
 
 local Greybox = {}
 
@@ -47,11 +51,12 @@ function Greybox.strip(parent: Instance, name: string, a: Vector3, b: Vector3, w
 	return Greybox.part(parent, name, Vector3.new(width, 0.4, len + width), cf, color, material)
 end
 
--- Text sign on a post. Returns the board part.
-function Greybox.sign(parent: Instance, text: string, pos: Vector3, facing: Vector3, color: Color3?): Part
-	local m = Greybox.model(parent, "Sign_" .. text)
-	Greybox.part(m, "Post", Vector3.new(1, 8, 1), CFrame.new(pos + Vector3.new(0, 4, 0)), Color3.fromRGB(100, 70, 45), Enum.Material.Wood)
-	local board = Greybox.part(m, "Board", Vector3.new(12, 4, 0.6), CFrame.lookAt(pos + Vector3.new(0, 8.5, 0), pos + Vector3.new(0, 8.5, 0) + facing), color or Color3.fromRGB(150, 110, 70), Enum.Material.Wood)
+-- Registry art placed into a greybox footprint, or the greybox itself (see AssetLoader.Place).
+function Greybox.asset(parent: Instance, name: string, cf: CFrame, size: Vector3, fallback: () -> Instance): Instance
+	return AssetLoader.Place(parent, name, cf, size, fallback)
+end
+
+local function signText(board: BasePart, text: string)
 	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
 		local g = Instance.new("SurfaceGui")
 		g.Face = face
@@ -67,42 +72,65 @@ function Greybox.sign(parent: Instance, text: string, pos: Vector3, facing: Vect
 		l.Parent = g
 		g.Parent = board
 	end
-	return board
 end
 
--- Box building with a doorway on the facing side and a pitched roof.
--- facing: unit vector the door faces.
-function Greybox.building(parent: Instance, name: string, center: Vector3, size: Vector3, color: Color3, facing: Vector3): Model
-	local m = Greybox.model(parent, name)
+-- Text sign on a post ("Props.Sign"). Returns the part carrying the text (both faces).
+function Greybox.sign(parent: Instance, text: string, pos: Vector3, facing: Vector3, color: Color3?): BasePart
+	local centre = pos + Vector3.new(0, 5.25, 0)
+	local board: BasePart? = nil
+	local inst = Greybox.asset(parent, "Props.Sign", CFrame.lookAt(centre, centre + facing), Vector3.new(12, 10.5, 1), function()
+		local m = Greybox.model(parent, "Sign")
+		Greybox.part(m, "Post", Vector3.new(1, 8, 1), CFrame.new(pos + Vector3.new(0, 4, 0)), Color3.fromRGB(100, 70, 45), Enum.Material.Wood)
+		board = Greybox.part(m, "Board", Vector3.new(12, 4, 0.6), CFrame.lookAt(pos + Vector3.new(0, 8.5, 0), pos + Vector3.new(0, 8.5, 0) + facing), color or Color3.fromRGB(150, 110, 70), Enum.Material.Wood)
+		return m
+	end)
+	inst.Name = "Sign_" .. text
+	local surface = board or AssetLoader.LargestPart(inst)
+	assert(surface, "sign asset has no parts")
+	signText(surface, text)
+	return surface
+end
+
+-- Box building with a doorway on the facing side and a pitched roof (or the registry asset,
+-- fitted to the same footprint including the roof). facing: unit vector the door faces.
+function Greybox.building(parent: Instance, name: string, center: Vector3, size: Vector3, color: Color3, facing: Vector3, assetName: string?): Instance
 	local base = CFrame.lookAt(center, center + facing) -- local -Z = facing
-	local t = 2
-	local wallColor = color
-	local function wall(n: string, s: Vector3, off: Vector3)
-		Greybox.part(m, n, s, base * CFrame.new(off), wallColor, Enum.Material.Brick)
-	end
-	Greybox.part(m, "Floor", Vector3.new(size.X, 1, size.Z), base * CFrame.new(0, 0.5, 0), Color3.fromRGB(120, 90, 60), Enum.Material.WoodPlanks)
 	local h = size.Y
-	wall("Back", Vector3.new(size.X, h, t), Vector3.new(0, h / 2, size.Z / 2))
-	wall("Left", Vector3.new(t, h, size.Z), Vector3.new(-size.X / 2, h / 2, 0))
-	wall("Right", Vector3.new(t, h, size.Z), Vector3.new(size.X / 2, h / 2, 0))
-	local door = 12
-	local side = (size.X - door) / 2
-	wall("FrontL", Vector3.new(side, h, t), Vector3.new(-(door / 2 + side / 2), h / 2, -size.Z / 2))
-	wall("FrontR", Vector3.new(side, h, t), Vector3.new(door / 2 + side / 2, h / 2, -size.Z / 2))
-	wall("FrontTop", Vector3.new(door, h - 16, t), Vector3.new(0, 16 + (h - 16) / 2, -size.Z / 2))
 	local roofH = size.X * 0.3
-	local roofColor = Color3.fromRGB(140, 60, 50)
-	Greybox.wedge(m, "RoofL", Vector3.new(size.Z + 4, roofH, size.X / 2 + 2), base * CFrame.new(-size.X / 4, h + roofH / 2, 0) * CFrame.Angles(0, math.rad(90), 0), roofColor)
-	Greybox.wedge(m, "RoofR", Vector3.new(size.Z + 4, roofH, size.X / 2 + 2), base * CFrame.new(size.X / 4, h + roofH / 2, 0) * CFrame.Angles(0, math.rad(-90), 0), roofColor)
-	return m
+	local inst = Greybox.asset(parent, assetName or ("Props." .. name), base * CFrame.new(0, (h + roofH) / 2, 0), Vector3.new(size.X + 2, h + roofH, size.Z + 4), function()
+		local m = Greybox.model(parent, name)
+		local t = 2
+		local function wall(n: string, s: Vector3, off: Vector3)
+			Greybox.part(m, n, s, base * CFrame.new(off), color, Enum.Material.Brick)
+		end
+		Greybox.part(m, "Floor", Vector3.new(size.X, 1, size.Z), base * CFrame.new(0, 0.5, 0), Color3.fromRGB(120, 90, 60), Enum.Material.WoodPlanks)
+		wall("Back", Vector3.new(size.X, h, t), Vector3.new(0, h / 2, size.Z / 2))
+		wall("Left", Vector3.new(t, h, size.Z), Vector3.new(-size.X / 2, h / 2, 0))
+		wall("Right", Vector3.new(t, h, size.Z), Vector3.new(size.X / 2, h / 2, 0))
+		local door = 12
+		local side = (size.X - door) / 2
+		wall("FrontL", Vector3.new(side, h, t), Vector3.new(-(door / 2 + side / 2), h / 2, -size.Z / 2))
+		wall("FrontR", Vector3.new(side, h, t), Vector3.new(door / 2 + side / 2, h / 2, -size.Z / 2))
+		wall("FrontTop", Vector3.new(door, h - 16, t), Vector3.new(0, 16 + (h - 16) / 2, -size.Z / 2))
+		local roofColor = Color3.fromRGB(140, 60, 50)
+		Greybox.wedge(m, "RoofL", Vector3.new(size.Z + 4, roofH, size.X / 2 + 2), base * CFrame.new(-size.X / 4, h + roofH / 2, 0) * CFrame.Angles(0, math.rad(90), 0), roofColor)
+		Greybox.wedge(m, "RoofR", Vector3.new(size.Z + 4, roofH, size.X / 2 + 2), base * CFrame.new(size.X / 4, h + roofH / 2, 0) * CFrame.Angles(0, math.rad(-90), 0), roofColor)
+		return m
+	end)
+	inst.Name = name
+	return inst
 end
 
-function Greybox.tree(parent: Instance, pos: Vector3, scale: number, canopy: Color3?)
-	local m = Greybox.model(parent, "Tree")
+-- Tree ("Nature.Tree" unless another registry name is given), standing on pos.
+function Greybox.tree(parent: Instance, pos: Vector3, scale: number, canopy: Color3?, assetName: string?): Instance
 	local h = 14 * scale
-	Greybox.part(m, "Trunk", Vector3.new(h, 2 * scale, 2 * scale), CFrame.new(pos + Vector3.new(0, h / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(95, 65, 40), Enum.Material.Wood, Enum.PartType.Cylinder)
-	Greybox.part(m, "Canopy", Vector3.one * 12 * scale, CFrame.new(pos + Vector3.new(0, h + 3 * scale, 0)), canopy or Color3.fromRGB(70, 130, 60), Enum.Material.Grass, Enum.PartType.Ball)
-	return m
+	local total = h + 9 * scale
+	return Greybox.asset(parent, assetName or "Nature.Tree", CFrame.new(pos + Vector3.new(0, total / 2, 0)), Vector3.new(12 * scale, total, 12 * scale), function()
+		local m = Greybox.model(parent, "Tree")
+		Greybox.part(m, "Trunk", Vector3.new(h, 2 * scale, 2 * scale), CFrame.new(pos + Vector3.new(0, h / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(95, 65, 40), Enum.Material.Wood, Enum.PartType.Cylinder)
+		Greybox.part(m, "Canopy", Vector3.one * 12 * scale, CFrame.new(pos + Vector3.new(0, h + 3 * scale, 0)), canopy or Color3.fromRGB(70, 130, 60), Enum.Material.Grass, Enum.PartType.Ball)
+		return m
+	end)
 end
 
 -- Facing name -> unit vector.

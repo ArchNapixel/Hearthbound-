@@ -81,10 +81,10 @@ function InventoryController.Start()
 				local f = InventoryController.Freshness(s)
 				set(f, freshColor(f))
 				Make.button(row, "Sell 1", UDim2.fromOffset(140, 60), UDim2.new(1, -304, 0, 10), function()
-					Net.Send("MarketSellIngredient", i, 1)
+					Net.Send("MarketSellIngredient", s.uid, 1)
 				end, T.buttonAlt)
 				Make.button(row, "Sell all", UDim2.fromOffset(140, 60), UDim2.new(1, -152, 0, 10), function()
-					Net.Send("MarketSellIngredient", i, s.n)
+					Net.Send("MarketSellIngredient", s.uid, s.n)
 				end)
 			end
 		end
@@ -142,14 +142,14 @@ function InventoryController.Start()
 				local x = 0.5
 				for _, st in { "Pantry", "Icebox", "Cellar" } do
 					Make.button(row, st, UDim2.new(0.08, -6, 0, 40), UDim2.new(x, 0, 0, 6), function()
-						Net.Send("PantryStore", i, st)
+						Net.Send("PantryStore", s.uid, st)
 					end, if s.s == st then T.cardHi else T.buttonAlt)
 					x += 0.08
 				end
 				x = 0.5
 				for _, pr in { "Salted", "Pickled", "Dried", "Smoked" } do
 					Make.button(row, pr, UDim2.new(0.08, -6, 0, 40), UDim2.new(x, 0, 0, 50), function()
-						Net.Send("PantryPreserve", i, pr)
+						Net.Send("PantryPreserve", s.uid, pr)
 					end)
 					x += 0.08
 				end

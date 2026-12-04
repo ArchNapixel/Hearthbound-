@@ -1,0 +1,131 @@
+--!strict
+-- Asset registry: name -> asset id. 0 means "no asset yet": the game uses its greybox stand-in.
+-- Names are dotted paths, e.g. "Stations.Pan", "Nature.Tree", "Food.rabbit_loin.Dice".
+--
+-- An entry is either a number (an uploaded Model asset, loaded with InsertService) or a table:
+--   { id = 123, kind = "Mesh", texture = 456 }  -- a mesh id, built with AssetService:CreateMeshPartAsync
+--   { id = 123, kind = "Model" }                -- same as a plain number
+-- The asset must be owned by the experience's creator (or be free/public) for the server to load it.
+--
+-- Placement: AssetLoader scales each asset to fit the greybox footprint it replaces, so authoring
+-- scale doesn't matter. Station assets may contain a BasePart named "Glow" (used as the heat
+-- indicator / food surface). Food assets are tinted for browning: untextured parts use Color;
+-- textured food should use a SurfaceAppearance (its Color property is tinted).
+-- Sounds and Icons are plain ids used directly (no loading); 0 = none.
+
+local Ingredients = require(script.Parent.Ingredients)
+
+export type Entry = number | { id: number, kind: string?, texture: number? }
+
+local CUTS = { "Whole", "Chunk", "Fillet", "Slice", "Dice", "Mince" }
+
+-- Food assets per ingredient per cut. Fill in only what you have; missing cuts fall back to
+-- the ingredient's "Whole" asset (scaled down), then to a greybox block.
+local FoodOverrides: { [string]: { [string]: Entry } } = {
+	-- rabbit_loin = { Whole = 1234567890, Dice = 1234567891 },
+}
+
+local Food: { [string]: { [string]: Entry } } = {}
+for _, def in Ingredients.list do
+	local row: { [string]: Entry } = {}
+	local o = FoodOverrides[def.id] or {}
+	for _, cut in CUTS do
+		row[cut] = o[cut] or 0
+	end
+	Food[def.id] = row
+end
+
+local Assets = {
+	Food = Food,
+
+	-- Kitchen stations, by station kind / id (see TavernBuilder).
+	Stations = {
+		Pan = 0 :: Entry,
+		Pot = 0 :: Entry,
+		Oven = 0 :: Entry,
+		Fryer = 0 :: Entry,
+		Smoker = 0 :: Entry,
+		Pantry = 0 :: Entry,
+		CuttingBoard = 0 :: Entry,
+		Pass = 0 :: Entry,
+		ScryingTable = 0 :: Entry,
+		Ledger = 0 :: Entry,
+	},
+
+	-- Buildings and set dressing.
+	Props = {
+		Fountain = 0 :: Entry,
+		Sign = 0 :: Entry, -- text is drawn on its largest part (front and back)
+		Waygate = 0 :: Entry, -- arch only; the glowing portal plane stays
+		SpectatorPlatform = 0 :: Entry,
+		GuildHall = 0 :: Entry,
+		Library = 0 :: Entry,
+		Blacksmith = 0 :: Entry,
+		Counter = 0 :: Entry,
+		MarketStall = 0 :: Entry,
+		SellStall = 0 :: Entry,
+		TavernShell = 0 :: Entry,
+		Lamp = 0 :: Entry,
+		Table = 0 :: Entry,
+		Fence = 0 :: Entry,
+		Bridge = 0 :: Entry,
+		ArrivalGate = 0 :: Entry,
+		Dock = 0 :: Entry,
+	},
+
+	-- Trees, rocks and gathering nodes.
+	Nature = {
+		Tree = 0 :: Entry, -- hub + Meadow
+		ForestTree = 0 :: Entry, -- Whisperwood
+		RiverTree = 0 :: Entry, -- Riverbend
+		AncientTree = 0 :: Entry, -- Old Grove
+		StandingStone = 0 :: Entry,
+		Bush = 0 :: Entry,
+		Warren = 0 :: Entry,
+		AppleTree = 0 :: Entry,
+		OakTree = 0 :: Entry,
+		Mushrooms = 0 :: Entry,
+		Beehive = 0 :: Entry,
+		DeerTrail = 0 :: Entry,
+		Cress = 0 :: Entry,
+	},
+
+	-- Used from P5 (monsters) and P9 (mini-boss).
+	Monsters = {
+		Slime = 0 :: Entry,
+		Wolf = 0 :: Entry,
+		GiantWasp = 0 :: Entry,
+		RiverCrab = 0 :: Entry,
+		ThornbackBoar = 0 :: Entry,
+	},
+
+	-- Sound ids (must be owned by / shared with the experience). 0 = silent.
+	Sounds = {
+		Sizzle = 0, -- looped; PlaybackSpeed follows pan temperature
+		Boil = 0, -- looped while a pot boils
+		Chop = 0, -- each cutting tap
+		GradeStamp = 0, -- grade reveal sting
+		Discovery = 0, -- new recipe fanfare
+		Coins = 0,
+	},
+
+	-- Image ids for UI. 0 = text only.
+	Icons = {
+		Gold = 0,
+		Reputation = 0,
+		Journal = 0,
+		Party = 0,
+	},
+
+	CUTS = CUTS,
+}
+
+-- "rbxassetid://<id>" for a Sounds/Icons id, or "" when unset.
+function Assets.content(id: number?): string
+	if not id or id == 0 then
+		return ""
+	end
+	return "rbxassetid://" .. tostring(id)
+end
+
+return Assets

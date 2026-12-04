@@ -71,11 +71,14 @@ function MarketService.Start()
 		end
 	end)
 
-	Net.On("MarketSellIngredient", function(player, index: number, count: number)
+	Net.On("MarketSellIngredient", function(player, uid: string, count: number)
 		local data = DataService.Get(player)
-		local s = data and data.pantry[index]
+		if not data then
+			return
+		end
+		local index, s = InventoryService.find(data, uid)
 		count = math.floor(count)
-		if not data or not s or count < 1 or count > s.n or not nearMarket(player) then
+		if not data or not index or not s or count < 1 or count > s.n or not nearMarket(player) then
 			return
 		end
 		local def = Ingredients.byId[s.id]

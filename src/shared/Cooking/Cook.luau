@@ -719,6 +719,7 @@ export type Result = {
 	parts: { [string]: number },
 	hint: string?,
 	match: number,
+	plateTemp: number,
 }
 
 -- Full evaluation of a plate. ctx.garnishLast tells whether the last placed item was raw garnish.
@@ -840,6 +841,7 @@ function Cook.evaluate(dishes: { DishDef }, plated: { Plated }, positions: { num
 		parts = parts,
 		hint = hint,
 		match = if m then m.score else 0,
+		plateTemp = math.floor(plateTemp * 10 + 0.5) / 10,
 	}
 end
 

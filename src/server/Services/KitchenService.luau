@@ -493,7 +493,7 @@ function KitchenService.Init()
 		end
 	end)
 
-	Net.On("KitchenTake", function(player, index: number)
+	Net.On("KitchenTake", function(player, uid: string)
 		local k = ownKitchen(player)
 		local data = DataService.Get(player)
 		if not k or not data then
@@ -503,13 +503,13 @@ function KitchenService.Init()
 			notify(player, "The counter is full.", "bad")
 			return
 		end
-		local s = data.pantry[math.floor(index)]
+		local _, s = InventoryService.find(data, uid)
 		local def = s and Ingredients.byId[s.id]
 		if not s or not def or def.category == "Wood" then
 			return
 		end
 		local fresh = InventoryService.freshness(s)
-		local unit = InventoryService.takeOne(data, math.floor(index))
+		local unit = InventoryService.takeOne(data, uid)
 		if not unit then
 			return
 		end
@@ -755,9 +755,9 @@ function KitchenService.Init()
 		if not k or not data or not v or v.kind ~= "Smoker" or not def or not def.smokeFlavor then
 			return
 		end
-		for i, s in data.pantry do
+		for _, s in data.pantry do
 			if s.id == woodId then
-				InventoryService.takeOne(data, i)
+				InventoryService.takeOne(data, s.uid)
 				DataService.Replicate(player, "pantry")
 				v.wood = def.smokeFlavor
 				k.woodTime[stationId] = 300
@@ -936,6 +936,8 @@ function KitchenService.Init()
 			score = result.score,
 			value = result.value,
 			cookedAt = os.time(),
+			platedAt = os.time(),
+			servedTemp = result.plateTemp,
 		}
 		local stored = InventoryService.addDish(player, dish)
 		local record = RecipeService.Record(player, result)

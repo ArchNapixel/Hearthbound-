@@ -23,16 +23,17 @@ local Contract: { [string]: Spec } = {
 	CutBeat = { kind = "Event", dir = "S2C" }, -- (compId, style, beatSeconds, taps) start of a cutting minigame
 	GradeReveal = { kind = "Event", dir = "S2C" }, -- (result table)
 	OpenPanel = { kind = "Event", dir = "S2C" }, -- (panel: string) server-side prompt opened a UI
+	ExpeditionState = { kind = "Event", dir = "S2C" }, -- (live party summary | false) ~1 Hz while a party is out
 
 	-- ===== Client -> Server (intents) =====
 	MarketBuy = { kind = "Event", dir = "C2S", rate = 6, args = { "string", "number" } }, -- (ingredientId, units)
 	MarketSellDish = { kind = "Event", dir = "C2S", rate = 6, args = { "string" } }, -- (dishUid)
-	MarketSellIngredient = { kind = "Event", dir = "C2S", rate = 6, args = { "number", "number" } }, -- (pantryIndex, count)
-	PantryStore = { kind = "Event", dir = "C2S", rate = 4, args = { "number", "string" } }, -- (pantryIndex, storage)
-	PantryPreserve = { kind = "Event", dir = "C2S", rate = 4, args = { "number", "string" } }, -- (pantryIndex, "Salted"|"Pickled"|"Dried"|"Smoked")
+	MarketSellIngredient = { kind = "Event", dir = "C2S", rate = 6, args = { "string", "number" } }, -- (stackUid, count)
+	PantryStore = { kind = "Event", dir = "C2S", rate = 4, args = { "string", "string" } }, -- (stackUid, storage)
+	PantryPreserve = { kind = "Event", dir = "C2S", rate = 4, args = { "string", "string" } }, -- (stackUid, "Salted"|"Pickled"|"Dried"|"Smoked")
 
 	KitchenClose = { kind = "Event", dir = "C2S", rate = 4, args = {} },
-	KitchenTake = { kind = "Event", dir = "C2S", rate = 6, args = { "number" } }, -- (pantryIndex) -> counter
+	KitchenTake = { kind = "Event", dir = "C2S", rate = 6, args = { "string" } }, -- (stackUid) -> counter
 	KitchenWash = { kind = "Event", dir = "C2S", rate = 4, args = { "string" } }, -- (compId)
 	KitchenGut = { kind = "Event", dir = "C2S", rate = 4, args = { "string" } },
 	KitchenButcher = { kind = "Event", dir = "C2S", rate = 4, args = { "string" } },
@@ -50,6 +51,28 @@ local Contract: { [string]: Spec } = {
 	KitchenWood = { kind = "Event", dir = "C2S", rate = 4, args = { "string", "string" } }, -- (stationId, woodId)
 
 	LibraryRead = { kind = "Event", dir = "C2S", rate = 2, args = { "string" } }, -- (bookId)
+
+	-- ===== Guild, party, equipment (P4) =====
+	GuildHire = { kind = "Event", dir = "C2S", rate = 2, args = { "number" } }, -- (board slot 1..4)
+	GuildDismiss = { kind = "Event", dir = "C2S", rate = 2, args = { "string" } }, -- (adventurerId)
+	GuildBuyGear = { kind = "Event", dir = "C2S", rate = 4, args = { "string" } }, -- (gearId)
+	PartySet = { kind = "Event", dir = "C2S", rate = 4, args = { "string", "boolean" } }, -- (adventurerId, inParty)
+	SpendStat = { kind = "Event", dir = "C2S", rate = 8, args = { "string", "string", "number" } }, -- (adventurerId, stat, points)
+	ChoosePerk = { kind = "Event", dir = "C2S", rate = 2, args = { "string", "string" } }, -- (adventurerId, perkId)
+	Equip = { kind = "Event", dir = "C2S", rate = 6, args = { "string", "string", "string" } }, -- (adventurerId, gearUid, slot)
+	Unequip = { kind = "Event", dir = "C2S", rate = 6, args = { "string", "string" } }, -- (adventurerId, slot)
+	-- ===== Expedition (P4; the Overview Map adds more commands in P5) =====
+	Dispatch = { kind = "Event", dir = "C2S", rate = 1, args = { "string", "string", "table" } }, -- (zoneId, focus, rationDishUids)
+	Recall = { kind = "Event", dir = "C2S", rate = 1, args = {} },
+
+	-- ===== Studio-only debug (DebugService rejects every call outside Studio) =====
+	DebugGold = { kind = "Event", dir = "C2S", rate = 4, args = { "number" } }, -- (amount)
+	DebugGive = { kind = "Event", dir = "C2S", rate = 8, args = { "string", "number", "number", "number" } }, -- (id, qty, quality, freshness 0..1)
+	DebugUnlockAll = { kind = "Event", dir = "C2S", rate = 1, args = {} },
+	DebugJournal = { kind = "Event", dir = "C2S", rate = 1, args = { "string" } }, -- ("reveal"|"reset")
+	DebugReset = { kind = "Event", dir = "C2S", rate = 1, args = {} },
+	DebugRecruits = { kind = "Event", dir = "C2S", rate = 1, args = {} },
+	DebugAdvXP = { kind = "Event", dir = "C2S", rate = 2, args = { "number" } }, -- (xp to every rostered adventurer)
 	ScrapRead = { kind = "Event", dir = "C2S", rate = 2, args = {} },
 }
 
@@ -146,11 +169,12 @@ local function allow(player: Player, name: string, rate: number): boolean
 	end
 	local now = os.clock()
 	local b = pb[name]
+	local burst = math.max(1, rate * 2)
 	if not b then
-		b = { tokens = rate * 2, at = now }
+		b = { tokens = burst, at = now }
 		pb[name] = b
 	end
-	b.tokens = math.min(rate * 2, b.tokens + (now - b.at) * rate)
+	b.tokens = math.min(burst, b.tokens + (now - b.at) * rate)
 	b.at = now
 	if b.tokens < 1 then
 		return false

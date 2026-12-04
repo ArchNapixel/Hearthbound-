@@ -1,11 +1,14 @@
 --!strict
--- Builds the greybox world at boot and sets base lighting. Zone-specific fog/light in the
--- Vale is applied per-client by ZoneLightingController (the server only sets the hub look).
+-- Builds the greybox world (hub + Thornwood Vale) at boot and sets the hub's base lighting.
 
 local Lighting = game:GetService("Lighting")
 local HubBuilder = require(script.Parent.Parent.World.HubBuilder)
+local ValeBuilder = require(script.Parent.Parent.World.ValeBuilder)
 
 local WorldService = {}
+
+-- Filled in Init: Thornwood Vale gathering nodes + arrival point (used by ExpeditionService).
+WorldService.Vale = (nil :: any) :: { nodes: { ValeBuilder.Node }, arrival: Vector3, folder: Folder }
 
 function WorldService.Init()
 	local old = workspace:FindFirstChild("Baseplate")
@@ -13,6 +16,7 @@ function WorldService.Init()
 		old:Destroy()
 	end
 	HubBuilder.build()
+	WorldService.Vale = ValeBuilder.build()
 
 	Lighting.ClockTime = 14.5
 	Lighting.Brightness = 2.2

@@ -1,6 +1,7 @@
 --!strict
 -- Builds Emberhollow from WorldLayout.Hub. Services attach ProximityPrompts to the named
 -- anchor parts afterwards (Hub.Anchors.<Name>), so building and behaviour stay separate.
+-- Every prop goes through Greybox.asset/AssetLoader: registry art if present, else greybox.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Greybox = require(script.Parent.Greybox)
@@ -33,15 +34,18 @@ function HubBuilder.build(): Model
 	local sq = Layout.square
 	Greybox.part(hub, "Square", Vector3.new(sq.size.X, 0.4, sq.size.Y), CFrame.new(sq.center + Vector3.new(0, 0.2, 0)), COBBLE, Enum.Material.Cobblestone)
 	local f = Layout.fountain
-	Greybox.part(hub, "FountainRim", Vector3.new(3, f.radius * 2, f.radius * 2), CFrame.new(f.center + Vector3.new(0, 1.5, 0)) * CFrame.Angles(0, 0, math.rad(90)), STONE, Enum.Material.Slate, Enum.PartType.Cylinder)
-	local water = Greybox.part(hub, "FountainWater", Vector3.new(0.4, f.radius * 2 - 3, f.radius * 2 - 3), CFrame.new(f.center + Vector3.new(0, 3.1, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(80, 150, 210), Enum.Material.Glass, Enum.PartType.Cylinder)
-	water.Transparency = 0.3
-	Greybox.part(hub, "FountainSpire", Vector3.new(3, 12, 3), CFrame.new(f.center + Vector3.new(0, 6, 0)), STONE, Enum.Material.Slate)
+	Greybox.asset(hub, "Props.Fountain", CFrame.new(f.center + Vector3.new(0, 6, 0)), Vector3.new(f.radius * 2, 12, f.radius * 2), function()
+		local m = Greybox.model(hub, "Fountain")
+		Greybox.part(m, "FountainRim", Vector3.new(3, f.radius * 2, f.radius * 2), CFrame.new(f.center + Vector3.new(0, 1.5, 0)) * CFrame.Angles(0, 0, math.rad(90)), STONE, Enum.Material.Slate, Enum.PartType.Cylinder)
+		local water = Greybox.part(m, "FountainWater", Vector3.new(0.4, f.radius * 2 - 3, f.radius * 2 - 3), CFrame.new(f.center + Vector3.new(0, 3.1, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(80, 150, 210), Enum.Material.Glass, Enum.PartType.Cylinder)
+		water.Transparency = 0.3
+		Greybox.part(m, "FountainSpire", Vector3.new(3, 12, 3), CFrame.new(f.center + Vector3.new(0, 6, 0)), STONE, Enum.Material.Slate)
+		return m
+	end)
 
-	-- Town menu board (signature dishes are written onto it later)
+	-- Town menu board (signature dishes are written onto it later, P9). The anchor marks its text surface.
 	local board = Greybox.sign(hub, "Emberhollow Menu", Layout.menuBoard, Vector3.new(0, 0, 1), Color3.fromRGB(60, 45, 35))
-	board.Name = "MenuBoard"
-	board.Parent = anchors
+	anchor("MenuBoard", board.Position)
 
 	for i, r in Layout.roads do
 		Greybox.strip(hub, "Road" .. i, r.a, r.b, r.w, COBBLE, Enum.Material.Cobblestone, 0.15)
@@ -51,9 +55,13 @@ function HubBuilder.build(): Model
 	local wg = Layout.waygate
 	local gate = Greybox.model(hub, "Waygate")
 	local c = wg.center
-	Greybox.part(gate, "PillarL", Vector3.new(6, wg.height, 6), CFrame.new(c + Vector3.new(-wg.width / 2, wg.height / 2, 0)), STONE, Enum.Material.Slate)
-	Greybox.part(gate, "PillarR", Vector3.new(6, wg.height, 6), CFrame.new(c + Vector3.new(wg.width / 2, wg.height / 2, 0)), STONE, Enum.Material.Slate)
-	Greybox.part(gate, "Lintel", Vector3.new(wg.width + 6, 6, 7), CFrame.new(c + Vector3.new(0, wg.height + 3, 0)), STONE, Enum.Material.Slate)
+	Greybox.asset(gate, "Props.Waygate", CFrame.new(c + Vector3.new(0, (wg.height + 6) / 2, 0)), Vector3.new(wg.width + 6, wg.height + 6, 7), function()
+		local arch = Greybox.model(gate, "Arch")
+		Greybox.part(arch, "PillarL", Vector3.new(6, wg.height, 6), CFrame.new(c + Vector3.new(-wg.width / 2, wg.height / 2, 0)), STONE, Enum.Material.Slate)
+		Greybox.part(arch, "PillarR", Vector3.new(6, wg.height, 6), CFrame.new(c + Vector3.new(wg.width / 2, wg.height / 2, 0)), STONE, Enum.Material.Slate)
+		Greybox.part(arch, "Lintel", Vector3.new(wg.width + 6, 6, 7), CFrame.new(c + Vector3.new(0, wg.height + 3, 0)), STONE, Enum.Material.Slate)
+		return arch
+	end)
 	local portal = Greybox.part(gate, "Portal", Vector3.new(wg.width - 6, wg.height - 2, 1), CFrame.new(c + Vector3.new(0, wg.height / 2, 0)), Color3.fromRGB(120, 200, 255), Enum.Material.Neon)
 	portal.Transparency = 0.4
 	portal.CanCollide = false
@@ -64,7 +72,10 @@ function HubBuilder.build(): Model
 	light.Parent = portal
 	anchor("Waygate", c + Vector3.new(0, 4, 8))
 	local sp = Layout.spectator
-	Greybox.part(hub, "SpectatorPlatform", sp.size, CFrame.new(sp.center + Vector3.new(0, sp.size.Y / 2, 0)), STONE, Enum.Material.Slate)
+	local spCf = CFrame.new(sp.center + Vector3.new(0, sp.size.Y / 2, 0))
+	Greybox.asset(hub, "Props.SpectatorPlatform", spCf, sp.size, function()
+		return Greybox.part(hub, "SpectatorPlatform", sp.size, spCf, STONE, Enum.Material.Slate)
+	end)
 	Greybox.sign(hub, "Thornwood Vale", c + Vector3.new(20, 0, 16), Vector3.new(0, 0, 1))
 
 	-- East / West buildings
@@ -75,7 +86,10 @@ function HubBuilder.build(): Model
 		Greybox.sign(hub, b.name, front + Vector3.new(0, 0, 10), facing)
 		-- Interaction anchor inside, near the far wall (a counter/board/shelf stands there).
 		local inside = b.center - facing * (b.size.Z / 4)
-		Greybox.part(hub, b.id .. "Counter", Vector3.new(14, 4, 4), CFrame.lookAt(inside + Vector3.new(0, 2, 0), inside + Vector3.new(0, 2, 0) + facing), WOOD, Enum.Material.Wood)
+		local counterCf = CFrame.lookAt(inside + Vector3.new(0, 2, 0), inside + Vector3.new(0, 2, 0) + facing)
+		Greybox.asset(hub, "Props.Counter", counterCf, Vector3.new(14, 4, 4), function()
+			return Greybox.part(hub, b.id .. "Counter", Vector3.new(14, 4, 4), counterCf, WOOD, Enum.Material.Wood)
+		end)
 		anchor(b.id, inside + Vector3.new(0, 4, 0) + facing * 4)
 	end
 
@@ -83,16 +97,23 @@ function HubBuilder.build(): Model
 	local ms = Layout.marketStalls
 	for i, off in ms.stalls do
 		local p = ms.center + off
-		local stall = Greybox.model(hub, "Stall" .. i)
-		Greybox.part(stall, "Table", Vector3.new(16, 4, 8), CFrame.new(p + Vector3.new(0, 2, 0)), WOOD, Enum.Material.Wood)
-		Greybox.part(stall, "Awning", Vector3.new(18, 0.6, 10), CFrame.new(p + Vector3.new(0, 11, 0)), if i % 2 == 0 then Color3.fromRGB(190, 70, 60) else Color3.fromRGB(230, 200, 90), Enum.Material.Fabric)
-		for _, dx in { -8, 8 } do
-			Greybox.part(stall, "Pole", Vector3.new(0.8, 11, 0.8), CFrame.new(p + Vector3.new(dx, 5.5, 4.5)), WOOD, Enum.Material.Wood)
-		end
+		local stallInst = Greybox.asset(hub, "Props.MarketStall", CFrame.new(p + Vector3.new(0, 5.65, 0)), Vector3.new(18, 11.3, 10), function()
+			local stall = Greybox.model(hub, "Stall")
+			Greybox.part(stall, "Table", Vector3.new(16, 4, 8), CFrame.new(p + Vector3.new(0, 2, 0)), WOOD, Enum.Material.Wood)
+			Greybox.part(stall, "Awning", Vector3.new(18, 0.6, 10), CFrame.new(p + Vector3.new(0, 11, 0)), if i % 2 == 0 then Color3.fromRGB(190, 70, 60) else Color3.fromRGB(230, 200, 90), Enum.Material.Fabric)
+			for _, dx in { -8, 8 } do
+				Greybox.part(stall, "Pole", Vector3.new(0.8, 11, 0.8), CFrame.new(p + Vector3.new(dx, 5.5, 4.5)), WOOD, Enum.Material.Wood)
+			end
+			return stall
+		end)
+		stallInst.Name = "Stall" .. i
 		anchor("MarketStall" .. i, p + Vector3.new(0, 5, 5))
 	end
 	local sell = ms.center + ms.sellStall
-	Greybox.part(hub, "SellStall", Vector3.new(10, 4, 10), CFrame.new(sell + Vector3.new(0, 2, 0)), Color3.fromRGB(90, 130, 90), Enum.Material.Wood)
+	local sellCf = CFrame.new(sell + Vector3.new(0, 2, 0))
+	Greybox.asset(hub, "Props.SellStall", sellCf, Vector3.new(10, 4, 10), function()
+		return Greybox.part(hub, "SellStall", Vector3.new(10, 4, 10), sellCf, Color3.fromRGB(90, 130, 90), Enum.Material.Wood)
+	end)
 	anchor("SellStall", sell + Vector3.new(0, 5, 0))
 	Greybox.sign(hub, "Market", ms.center + Vector3.new(50, 0, 0), Vector3.new(1, 0, 0))
 

@@ -1,0 +1,47 @@
+--!strict
+-- Profile migrations. Pure (no Roblox APIs) so tests/migration.test.luau can run them.
+-- Steps[n] upgrades a profile from version n-1 to n. Bump CURRENT with every new step.
+
+local Migrations = {}
+
+Migrations.CURRENT = 2
+
+local Steps: { [number]: (any, () -> string) -> () } = {
+	-- v0 -> v1: initial schema; DataService's Reconcile fills every field.
+	[1] = function(_data, _uid) end,
+	-- v1 -> v2: stable ids on pantry stacks; dishes record serving temperature and plating time.
+	[2] = function(data, uid)
+		for _, s in data.pantry or {} do
+			if type(s.uid) ~= "string" or s.uid == "" then
+				s.uid = uid()
+			end
+		end
+		for _, d in data.dishes or {} do
+			if type(d.platedAt) ~= "number" then
+				d.platedAt = d.cookedAt or 0
+			end
+			if type(d.servedTemp) ~= "number" then
+				d.servedTemp = 22 -- unknown for old dishes: assume they cooled to room temperature
+			end
+		end
+	end,
+}
+Migrations.Steps = Steps
+
+-- Runs every missing step in order; returns the number of steps applied.
+function Migrations.run(data: any, uid: () -> string): number
+	local v = data.version or 0
+	local applied = 0
+	while v < Migrations.CURRENT do
+		v += 1
+		local step = Steps[v]
+		if step then
+			step(data, uid)
+		end
+		applied += 1
+	end
+	data.version = Migrations.CURRENT
+	return applied
+end
+
+return Migrations

@@ -49,7 +49,18 @@ local function sameP(a: { string }?, b: { string }?): boolean
 	return true
 end
 
+-- Finds a pantry stack by its stable uid.
+function InventoryService.find(data: Profile, uid: string): (number?, Stack?)
+	for i, s in data.pantry do
+		if s.uid == uid then
+			return i, s
+		end
+	end
+	return nil, nil
+end
+
 -- Adds a stack, merging into a compatible one (keeps the OLDER timestamp: conservative).
+-- A stack that doesn't merge keeps its uid if it has one, otherwise gets a new one.
 function InventoryService.addStack(data: Profile, stack: Stack): boolean
 	for _, s in data.pantry do
 		if s.id == stack.id and s.q == stack.q and s.s == stack.s and sameP(s.p, stack.p) and math.abs(s.t - stack.t) <= MERGE_WINDOW then
@@ -60,6 +71,9 @@ function InventoryService.addStack(data: Profile, stack: Stack): boolean
 	end
 	if #data.pantry >= MAX_STACKS then
 		return false
+	end
+	if stack.uid == "" or InventoryService.find(data, stack.uid) then
+		stack.uid = InventoryService.uid()
 	end
 	table.insert(data.pantry, stack)
 	return true
@@ -76,19 +90,19 @@ function InventoryService.give(player: Player, id: string, q: number, n: number,
 		DataService.Replicate(player, "pinches")
 		return true
 	end
-	local ok = InventoryService.addStack(data, { id = id, q = math.clamp(q, 1, 5), t = harvestedAt or os.time(), n = n, s = "Pantry" })
+	local ok = InventoryService.addStack(data, { uid = "", id = id, q = math.clamp(math.floor(q), 1, 5), t = harvestedAt or os.time(), n = n, s = "Pantry" })
 	DataService.Replicate(player, "pantry")
 	return ok
 end
 
--- Removes one unit from a pantry stack; returns a copy describing the unit.
-function InventoryService.takeOne(data: Profile, index: number): Stack?
-	local s = data.pantry[index]
-	if not s or s.n < 1 then
+-- Removes one unit from a pantry stack (by uid); returns a copy describing the unit.
+function InventoryService.takeOne(data: Profile, uid: string): Stack?
+	local index, s = InventoryService.find(data, uid)
+	if not index or not s or s.n < 1 then
 		return nil
 	end
 	s.n -= 1
-	local unit: Stack = { id = s.id, q = s.q, t = s.t, n = 1, s = s.s, p = s.p }
+	local unit: Stack = { uid = "", id = s.id, q = s.q, t = s.t, n = 1, s = s.s, p = s.p }
 	if s.n <= 0 then
 		table.remove(data.pantry, index)
 	end
@@ -135,9 +149,12 @@ local STORAGE_UPGRADE: { [string]: string? } = { Pantry = nil, Icebox = "icebox"
 function InventoryService.Init()
 	-- Move a stack between storages. Rebasing the timestamp keeps current freshness, so
 	-- cold storage only slows FUTURE decay (no retroactive refreshing).
-	Net.On("PantryStore", function(player, index: number, storage: string)
+	Net.On("PantryStore", function(player, uid: string, storage: string)
 		local data = DataService.Get(player)
-		local s = data and data.pantry[index]
+		if not data then
+			return
+		end
+		local _, s = InventoryService.find(data, uid)
 		if not data or not s or (storage ~= "Pantry" and storage ~= "Icebox" and storage ~= "Cellar") then
 			return
 		end
@@ -156,9 +173,12 @@ function InventoryService.Init()
 
 	-- Preserve a whole stack. Cost scales with unit count; changes flavor (Cook.PRESERVE_FLAVOR)
 	-- and slows decay (Cook.PRESERVE_MULT). Timestamp is rebased like a storage move.
-	Net.On("PantryPreserve", function(player, index: number, kind: string)
+	Net.On("PantryPreserve", function(player, uid: string, kind: string)
 		local data = DataService.Get(player)
-		local s = data and data.pantry[index]
+		if not data then
+			return
+		end
+		local _, s = InventoryService.find(data, uid)
 		if not data or not s or not Cook.PRESERVE_MULT[kind] then
 			return
 		end
@@ -183,19 +203,19 @@ function InventoryService.Init()
 				Net.Fire("Notify", player, "You need a Smoker (tavern upgrade).", "bad")
 				return
 			end
-			local woodIdx: number? = nil
-			for i, w in data.pantry do
+			local woodUid: string? = nil
+			for _, w in data.pantry do
 				local wd = Ingredients.byId[w.id]
 				if wd and wd.category == "Wood" then
-					woodIdx = i
+					woodUid = w.uid
 					break
 				end
 			end
-			if not woodIdx then
+			if not woodUid then
 				Net.Fire("Notify", player, "Smoking needs a piece of wood.", "bad")
 				return
 			end
-			InventoryService.takeOne(data, woodIdx)
+			InventoryService.takeOne(data, woodUid)
 		end
 		local now = os.time()
 		local oldMult = InventoryService.mult(s)

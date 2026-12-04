@@ -279,7 +279,7 @@ function KitchenController.Start()
 			local def = Ingredients.byId[s.id]
 			if def and def.category ~= "Wood" then
 				local card = Make.button(pantryList, "", UDim2.new(1, -12, 0, 78), nil, function()
-					Net.Send("KitchenTake", i)
+					Net.Send("KitchenTake", s.uid)
 				end, T.card)
 				card.LayoutOrder = i
 				Make.text(card, `<b>{def.name}</b> x{s.n}`, UDim2.new(1, -16, 0, 30), UDim2.fromOffset(10, 4), 22)

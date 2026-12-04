@@ -10,27 +10,30 @@
 | Rojo 7.4.4 | sync to Studio / build | `rojo serve`, `rojo build -o Hearthbound.rbxl` |
 | Wally | packages (`wally.toml`) | `wally install` (creates `ServerPackages/`) |
 | luau-lsp | type-check | `rojo sourcemap -o sourcemap.json` then `luau-lsp analyze --defs=<roblox defs> --sourcemap=sourcemap.json src` |
-| luau | pure-logic tests | `luau tests/cook.test.luau` |
+| luau | pure-logic tests | `luau tests/cook.test.luau`, `tests/adv.test.luau`, `tests/migration.test.luau` |
 
 ## Folder tree
 
 ```
 default.project.json        Rojo tree (ServerPackages mapped into ServerScriptService)
 wally.toml / rokit.toml
-tests/cook.test.luau         runnable checks for the cooking math (no Studio needed)
+tests/*.test.luau            runnable checks: cooking math, adventurer math, profile migrations (no Studio needed)
 src/
   shared/                    -> ReplicatedStorage.Shared
     Types.luau               typed schemas (Ingredient, Dish, Adventurer, Gear, PartyExpedition, PlayerProfile)
     Net.luau                 remote contract + guarded wrappers (rate limit, arg validation)
     Config.luau              tuning knobs + sound asset ids
     Cooking/Cook.luau        PURE simulation: heat, doneness, flavor, taste, matching, grading
+    Expedition/Adv.luau      PURE adventurer math: stats, derived, XP curves, perks, gather rolls, recruits, gear rolls
     Data/                    all content, data-only
       Ingredients.luau  Dishes.luau  Stations.luau  Upgrades.luau  Library.luau  WorldLayout.luau
-      (P4+: Classes, Traits, Perks, Gear, Monsters, Zones, LootTables, Customers)
+      Classes.luau  Traits.luau  Perks.luau  Gear.luau  Zones.luau  LootTables.luau  Names.luau
+      (later: Monsters P5, Customers P6)
   server/                    -> ServerScriptService.Server
     init.server.luau         bootstrap: require Services/*, Init() all, then Start() all
-    World/                   Part-based greybox generators (read WorldLayout only)
-      Greybox.luau  HubBuilder.luau  TavernBuilder.luau  (P4: ValeBuilder.luau)
+    Data/Migrations.luau     PURE profile migrations (v1 -> v2: stack uids, dish platedAt/servedTemp)
+    World/                   Part-based greybox generators (read WorldLayout/Zones only)
+      Greybox.luau  HubBuilder.luau  TavernBuilder.luau  ValeBuilder.luau
     Services/
       DataService            ProfileStore sessions, migrations, State replication, gold
       WorldService           builds the map, base lighting
@@ -39,6 +42,9 @@ src/
       MarketService          staples + farmer's cart, sell-back
       KitchenService         authoritative cooking sim, station visuals, kitchen intents
       RecipeService          discovery, journal, hints, mastery, Library, recipe scraps
+      GuildService           recruit board, hiring, roster/party, stats, perks, equipment, Quartermaster, bench upkeep, Blacksmith stub prompt
+      ExpeditionService      dispatch, pawns, gathering FSM + cached pathfinding, needs/rations, recall, loot deposit, Waygate/Vale teleports
+      DebugService           Studio-only debug remotes
   client/                    -> StarterPlayerScripts.Client
     init.client.luau         bootstrap: same Init/Start lifecycle for controllers
     UI/Make.luau             UI helpers + theme (1920x1080 reference, touch-sized)
@@ -49,9 +55,13 @@ src/
       KitchenController      kitchen UI, cutting rhythm overlay, plating overlay
       GradeController        grade reveal stamp + breakdown
       JournalController      Recipe Journal (J) + Old Library panel
+      GuildController        Guild panel (recruits, Quartermaster) + Party panel (P)
+      ExpeditionController   Waygate expedition panel + HUD party status
+      ZoneLightingController per-zone lighting/fog in the Vale
+      DebugController        Studio-only debug panel (F8)
 ```
 
-Planned services/controllers (later phases): GuildService/PartyController (P4), ExpeditionService + AdventurerAI (P4–P5), CombatService (P5), MapController (P5), TavernService/CustomerAI (P6), PvPService (P7), OfflineService (P8), BlacksmithService (P9).
+Planned services/controllers (later phases): CombatService + MapController (P5), TavernService/CustomerAI (P6), PvPService (P7), OfflineService (P8), BlacksmithService (P9).
 
 ## Rules every module follows
 
@@ -64,7 +74,7 @@ Planned services/controllers (later phases): GuildService/PartyController (P4), 
 
 See `src/shared/Types.luau` for the authoritative definitions:
 `IngredientDef`, `DishArchetype` (+ `DishComponentReq`), `StationDef`, `IngredientStack`, `DishItem`, `JournalEntry`, `Adventurer`, `Gear`, `PartyExpedition`, `CustomerDef`, `PlayerProfile` (version 1).
-Profile migrations live in `DataService` (`Migrations[n]` upgrades v(n-1) to vn; `Reconcile()` fills new fields).
+Profile migrations live in `src/server/Data/Migrations.luau` (`Steps[n]` upgrades v(n-1) to vn; current version 2). `DataService` runs `Reconcile()` then the migrations.
 
 ## Remote contract (implemented)
 
@@ -78,11 +88,11 @@ Profile migrations live in `DataService` (`Migrations[n]` upgrades v(n-1) to vn;
 | GradeReveal | S→C | result | – |
 | MarketBuy | C→S | ingredientId, units | 6 |
 | MarketSellDish | C→S | dishUid | 6 |
-| MarketSellIngredient | C→S | pantryIndex, count | 6 |
-| PantryStore | C→S | pantryIndex, storage | 4 |
-| PantryPreserve | C→S | pantryIndex, kind | 4 |
+| MarketSellIngredient | C→S | stackUid, count | 6 |
+| PantryStore | C→S | stackUid, storage | 4 |
+| PantryPreserve | C→S | stackUid, kind | 4 |
 | KitchenClose | C→S | – | 4 |
-| KitchenTake | C→S | pantryIndex | 6 |
+| KitchenTake | C→S | stackUid | 6 |
 | KitchenWash / Gut / Butcher / Grind / Discard | C→S | compId | 4 |
 | KitchenCutStart | C→S | compId, style | 4 |
 | KitchenCutTap | C→S | – (server timestamps receipt) | 12 |
@@ -94,8 +104,20 @@ Profile migrations live in `DataService` (`Migrations[n]` upgrades v(n-1) to vn;
 | KitchenPlate | C→S | entries[], positions[], garnishId? | 2 |
 | LibraryRead | C→S | bookId | 2 |
 | ScrapRead | C→S | – | 2 |
+| ExpeditionState | S→C | live party summary or false (~1 Hz) | – |
+| GuildHire | C→S | board slot 1..4 | 2 |
+| GuildDismiss | C→S | adventurerId | 2 |
+| GuildBuyGear | C→S | gearId | 4 |
+| PartySet | C→S | adventurerId, inParty | 4 |
+| SpendStat | C→S | adventurerId, stat, points | 8 |
+| ChoosePerk | C→S | adventurerId, perkId | 2 |
+| Equip | C→S | adventurerId, gearUid, slot | 6 |
+| Unequip | C→S | adventurerId, slot | 6 |
+| Dispatch | C→S | zoneId, focus, rationDishUids[] | 1 |
+| Recall | C→S | – | 1 |
+| DebugGold / DebugGive / DebugUnlockAll / DebugJournal / DebugReset / DebugRecruits / DebugAdvXP | C→S | Studio only (rejected elsewhere) | 1–8 |
 
-Planned (added with their phase): `GuildHire`, `GuildRefresh`, `PartySet`, `Equip`, `Unequip`, `SpendStat`, `ChoosePerk`, `Dispatch`, `Rations` (P4); `MapCommand {move|gather|focus|stance|retreat|recall}`, `UseReturnScroll`, `MapState` S→C (P5); `MenuSet`, `PriceSet`, `BuyUpgrade`, `ServeDish`, `TavernState` S→C (P6); `LootPack` (P7); `ExpeditionReport` S→C (P8); `CraftGear` (P9).
+Planned (added with their phase): `MapCommand {move|gather|focus|stance|retreat|recall}`, `UseReturnScroll`, `MapState` S→C (P5); `MenuSet`, `PriceSet`, `BuyUpgrade`, `ServeDish`, `TavernState` S→C (P6); `LootPack` (P7); `ExpeditionReport` S→C (P8); `CraftGear` (P9).
 
 ## Cooking math (src/shared/Cooking/Cook.luau)
 
@@ -123,9 +145,10 @@ Planned (added with their phase): `GuildHire`, `GuildRefresh`, `PartySet`, `Equi
 
 | Phase | Status |
 |---|---|
-| P1 Hub greybox, plot claiming, ProfileStore | Built, needs Studio test |
-| P2 Ingredients, cutting, stove, pot, grading, dishes | Built (26 archetypes defined; 4 cookable today with Market goods + starter pan/pot), needs Studio test |
-| P3 Discovery, Journal, taste feedback, Library | Built, needs Studio test |
-| P4–P10 | Not started (out of scope until P1–P3 are confirmed) |
+| P1 Hub greybox, plot claiming, ProfileStore | Verified in Studio |
+| P2 Ingredients, cutting, stove, pot, grading, dishes | Verified in Studio (26 archetypes; Meadow/Whisperwood/Riverbend dishes become cookable with P4 loot) |
+| P3 Discovery, Journal, taste feedback, Library | Verified in Studio |
+| P4 Guild, adventurers, Thornwood Vale, gathering AI | Built, needs Studio test |
+| P5–P10 | Not started |
 
 Already in place for later phases: oven, fryer and smoker simulation (they unlock with the P6 upgrades), preservation, mastery tracking, and the sizzle/steam/smoke/browning visuals.
