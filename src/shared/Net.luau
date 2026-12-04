@@ -1,0 +1,231 @@
+--!strict
+-- Remote contract + guarded wrappers. The server creates every remote listed in Contract;
+-- clients only ever send intents. Every client->server call is rate limited (token bucket),
+-- arity/type checked, and NaN/inf/oversized-string sanitized before a handler sees it.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+export type Spec = {
+	kind: "Event" | "Function",
+	dir: "C2S" | "S2C",
+	rate: number?, -- client->server: max sustained calls/sec (burst = 2x)
+	args: { string }?, -- client->server: typeof() per argument; suffix "?" = optional
+}
+
+local Contract: { [string]: Spec } = {
+	-- ===== Server -> Client =====
+	State = { kind = "Event", dir = "S2C" }, -- (key: string, value: any) replicated profile slice
+	Notify = { kind = "Event", dir = "S2C" }, -- (text: string, tone: "info"|"good"|"bad")
+	KitchenState = { kind = "Event", dir = "S2C" }, -- (snapshot) ~4 Hz while cooking
+	KitchenOpen = { kind = "Event", dir = "S2C" }, -- (isOpen: boolean)
+	CutBeat = { kind = "Event", dir = "S2C" }, -- (compId, style, beatSeconds, taps) start of a cutting minigame
+	GradeReveal = { kind = "Event", dir = "S2C" }, -- (result table)
+	OpenPanel = { kind = "Event", dir = "S2C" }, -- (panel: string) server-side prompt opened a UI
+
+	-- ===== Client -> Server (intents) =====
+	MarketBuy = { kind = "Event", dir = "C2S", rate = 6, args = { "string", "number" } }, -- (ingredientId, units)
+	MarketSellDish = { kind = "Event", dir = "C2S", rate = 6, args = { "string" } }, -- (dishUid)
+	MarketSellIngredient = { kind = "Event", dir = "C2S", rate = 6, args = { "number", "number" } }, -- (pantryIndex, count)
+	PantryStore = { kind = "Event", dir = "C2S", rate = 4, args = { "number", "string" } }, -- (pantryIndex, storage)
+	PantryPreserve = { kind = "Event", dir = "C2S", rate = 4, args = { "number", "string" } }, -- (pantryIndex, "Salted"|"Pickled"|"Dried"|"Smoked")
+
+	KitchenClose = { kind = "Event", dir = "C2S", rate = 4, args = {} },
+	KitchenTake = { kind = "Event", dir = "C2S", rate = 6, args = { "number" } }, -- (pantryIndex) -> counter
+	KitchenWash = { kind = "Event", dir = "C2S", rate = 4, args = { "string" } }, -- (compId)
+	KitchenGut = { kind = "Event", dir = "C2S", rate = 4, args = { "string" } },
+	KitchenButcher = { kind = "Event", dir = "C2S", rate = 4, args = { "string" } },
+	KitchenGrind = { kind = "Event", dir = "C2S", rate = 4, args = { "string" } },
+	KitchenCutStart = { kind = "Event", dir = "C2S", rate = 4, args = { "string", "string" } }, -- (compId, style)
+	KitchenCutTap = { kind = "Event", dir = "C2S", rate = 12, args = {} }, -- server timestamps receipt
+	KitchenMove = { kind = "Event", dir = "C2S", rate = 6, args = { "string", "string" } }, -- (compId, stationId|"Counter")
+	KitchenKnob = { kind = "Event", dir = "C2S", rate = 10, args = { "string", "number" } }, -- (stationId, 0..1)
+	KitchenFat = { kind = "Event", dir = "C2S", rate = 4, args = { "string", "string" } }, -- (stationId, fatId)
+	KitchenFill = { kind = "Event", dir = "C2S", rate = 4, args = { "string", "string" } }, -- (stationId, liquidId)
+	KitchenSeason = { kind = "Event", dir = "C2S", rate = 8, args = { "string", "string" } }, -- (stationId|compId, seasoningId)
+	KitchenTaste = { kind = "Function", dir = "C2S", rate = 2, args = { "string" } }, -- (stationId|compId) -> string
+	KitchenPlate = { kind = "Event", dir = "C2S", rate = 2, args = { "table", "table", "string?" } }, -- (compIds, positions, garnishCompId)
+	KitchenDiscard = { kind = "Event", dir = "C2S", rate = 4, args = { "string" } },
+	KitchenWood = { kind = "Event", dir = "C2S", rate = 4, args = { "string", "string" } }, -- (stationId, woodId)
+
+	LibraryRead = { kind = "Event", dir = "C2S", rate = 2, args = { "string" } }, -- (bookId)
+	ScrapRead = { kind = "Event", dir = "C2S", rate = 2, args = {} },
+}
+
+local MAX_STRING = 64
+local MAX_TABLE = 16
+
+local Net = {}
+Net.Contract = Contract
+
+local folder: Folder? = nil
+
+local function getFolder(): Folder
+	local cached = folder
+	if cached then
+		return cached
+	end
+	local f: Folder
+	if RunService:IsServer() then
+		local existing = ReplicatedStorage:FindFirstChild("Remotes")
+		if existing and existing:IsA("Folder") then
+			f = existing
+		else
+			f = Instance.new("Folder")
+			f.Name = "Remotes"
+			for name, spec in Contract do
+				local r = Instance.new(if spec.kind == "Event" then "RemoteEvent" else "RemoteFunction")
+				r.Name = name
+				r.Parent = f
+			end
+			f.Parent = ReplicatedStorage
+		end
+	else
+		f = ReplicatedStorage:WaitForChild("Remotes") :: Folder
+	end
+	folder = f
+	return f
+end
+
+local function remote(name: string): Instance
+	assert(Contract[name], "Unknown remote " .. name)
+	return getFolder():WaitForChild(name)
+end
+
+-- A table argument is allowed one level deep: strings and finite numbers only.
+local function cleanValue(v: any, depth: number): boolean
+	local t = typeof(v)
+	if t == "number" then
+		return v == v and v ~= math.huge and v ~= -math.huge
+	elseif t == "string" then
+		return #v <= MAX_STRING
+	elseif t == "boolean" then
+		return true
+	elseif t == "table" and depth == 0 then
+		local n = 0
+		for k, x in v do
+			n += 1
+			if n > MAX_TABLE or not cleanValue(k, 1) or not cleanValue(x, 1) then
+				return false
+			end
+		end
+		return true
+	end
+	return false
+end
+
+local function validate(spec: Spec, args: { any }, count: number): boolean
+	local want: { string } = spec.args or {}
+	if count > #want then
+		return false
+	end
+	for i, typ in want do
+		local v = args[i]
+		local optional = string.sub(typ, -1) == "?"
+		local base = if optional then string.sub(typ, 1, -2) else typ
+		if v == nil then
+			if not optional then
+				return false
+			end
+		elseif typeof(v) ~= base or not cleanValue(v, 0) then
+			return false
+		end
+	end
+	return true
+end
+
+-- Token bucket per player per remote.
+local buckets: { [Player]: { [string]: { tokens: number, at: number } } } = {}
+
+local function allow(player: Player, name: string, rate: number): boolean
+	local pb = buckets[player]
+	if not pb then
+		pb = {}
+		buckets[player] = pb
+	end
+	local now = os.clock()
+	local b = pb[name]
+	if not b then
+		b = { tokens = rate * 2, at = now }
+		pb[name] = b
+	end
+	b.tokens = math.min(rate * 2, b.tokens + (now - b.at) * rate)
+	b.at = now
+	if b.tokens < 1 then
+		return false
+	end
+	b.tokens -= 1
+	return true
+end
+
+if RunService:IsServer() then
+	Players.PlayerRemoving:Connect(function(p)
+		buckets[p] = nil
+	end)
+end
+
+-- ===== Server API =====
+
+function Net.On(name: string, handler: (Player, ...any) -> ())
+	local spec = Contract[name]
+	assert(spec and spec.dir == "C2S" and spec.kind == "Event", "Net.On needs a C2S event: " .. name)
+	local r = remote(name) :: RemoteEvent
+	r.OnServerEvent:Connect(function(player, ...)
+		local args = { ... }
+		if not allow(player, name, spec.rate or 4) or not validate(spec, args, select("#", ...)) then
+			return
+		end
+		local ok, err = pcall(handler :: any, player, ...)
+		if not ok then
+			warn(`[Net] {name} handler error: {err}`)
+		end
+	end)
+end
+
+function Net.Handle(name: string, handler: (Player, ...any) -> any)
+	local spec = Contract[name]
+	assert(spec and spec.dir == "C2S" and spec.kind == "Function", "Net.Handle needs a C2S function: " .. name)
+	local r = remote(name) :: RemoteFunction
+	r.OnServerInvoke = function(player, ...)
+		local args = { ... }
+		if not allow(player, name, spec.rate or 2) or not validate(spec, args, select("#", ...)) then
+			return nil
+		end
+		local ok, res = pcall(handler, player, ...)
+		if not ok then
+			warn(`[Net] {name} handler error: {res}`)
+			return nil
+		end
+		return res
+	end
+end
+
+function Net.Fire(name: string, player: Player, ...: any)
+	(remote(name) :: RemoteEvent):FireClient(player, ...)
+end
+
+function Net.FireAll(name: string, ...: any)
+	(remote(name) :: RemoteEvent):FireAllClients(...)
+end
+
+-- ===== Client API =====
+
+function Net.Listen(name: string, fn: (...any) -> ())
+	(remote(name) :: RemoteEvent).OnClientEvent:Connect(fn)
+end
+
+function Net.Send(name: string, ...: any)
+	(remote(name) :: RemoteEvent):FireServer(...)
+end
+
+function Net.Invoke(name: string, ...: any): any
+	return (remote(name) :: RemoteFunction):InvokeServer(...)
+end
+
+-- Server calls this at boot so remotes exist before any client looks.
+function Net.Init()
+	getFolder()
+end
+
+return Net

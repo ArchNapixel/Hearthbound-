@@ -1,0 +1,10 @@
+# Built place files
+/*.rbxl
+/*.rbxlx
+/*.rbxl.lock
+/*.rbxlx.lock
+
+# Generated
+sourcemap.json
+/Packages
+/ServerPackages

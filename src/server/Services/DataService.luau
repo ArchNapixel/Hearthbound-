@@ -1,0 +1,217 @@
+--!strict
+-- ProfileStore sessions (session-locked), versioned migrations, and replication of
+-- profile slices to the owning client via the "State" remote.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local ProfileStore = require(ServerScriptService.ServerPackages.ProfileStore)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Types = require(ReplicatedStorage.Shared.Types)
+
+type PlayerProfile = Types.PlayerProfile
+
+local CURRENT_VERSION = 1
+local STORE_NAME = "Hearthbound_v1"
+
+local function template(): PlayerProfile
+	return {
+		version = CURRENT_VERSION,
+		gold = 150,
+		reputation = 0,
+		firstJoin = 0,
+		lastSeen = 0,
+		pantry = {},
+		pinches = {},
+		dishes = {},
+		journal = {},
+		hints = {},
+		tavern = { upgrades = {}, prices = {}, menu = {} },
+		roster = {},
+		party = {},
+		expedition = nil,
+		gearBag = {},
+		materials = {},
+		consumables = {},
+		scouted = {},
+		recruitSeed = 0,
+		recruitRefreshAt = 0,
+		gankCount = 0,
+		bountyUntil = 0,
+		cookCount = 0,
+	}
+end
+
+-- Migrations: Migrations[n] upgrades a profile from version n-1 to n.
+-- Add an entry and bump CURRENT_VERSION whenever the persisted shape changes.
+local Migrations: { [number]: (any) -> () } = {
+	[1] = function(_data) end, -- v0 -> v1: initial schema; Reconcile fills every field
+}
+
+local store = ProfileStore.New(STORE_NAME, template())
+
+local DataService = {}
+
+local profiles: { [Player]: any } = {}
+local loadedCallbacks: { (Player, PlayerProfile) -> () } = {}
+local releasingCallbacks: { (Player, PlayerProfile) -> () } = {}
+
+-- Slices of the profile the client may see. Each maps to a function that builds a
+-- client-safe snapshot (keeps internal fields out and payloads small).
+local Replicated: { [string]: (PlayerProfile) -> any } = {
+	gold = function(d)
+		return d.gold
+	end,
+	reputation = function(d)
+		return d.reputation
+	end,
+	pantry = function(d)
+		return d.pantry
+	end,
+	pinches = function(d)
+		return d.pinches
+	end,
+	dishes = function(d)
+		return d.dishes
+	end,
+	journal = function(d)
+		return d.journal
+	end,
+	hints = function(d)
+		return d.hints
+	end,
+	tavern = function(d)
+		return d.tavern
+	end,
+	consumables = function(d)
+		return d.consumables
+	end,
+	materials = function(d)
+		return d.materials
+	end,
+}
+
+function DataService.OnLoaded(cb: (Player, PlayerProfile) -> ())
+	table.insert(loadedCallbacks, cb)
+	for player, profile in profiles do
+		task.spawn(cb, player, profile.Data)
+	end
+end
+
+function DataService.OnReleasing(cb: (Player, PlayerProfile) -> ())
+	table.insert(releasingCallbacks, cb)
+end
+
+function DataService.Get(player: Player): PlayerProfile?
+	local p = profiles[player]
+	return if p then p.Data else nil
+end
+
+function DataService.Replicate(player: Player, ...: string)
+	local data = DataService.Get(player)
+	if not data then
+		return
+	end
+	for _, key in { ... } do
+		local fn = Replicated[key]
+		if fn then
+			Net.Fire("State", player, key, fn(data))
+		end
+	end
+end
+
+function DataService.ReplicateAll(player: Player)
+	local data = DataService.Get(player)
+	if not data then
+		return
+	end
+	for key, fn in Replicated do
+		Net.Fire("State", player, key, fn(data))
+	end
+end
+
+-- Gold changes go through here so they are always replicated and never negative.
+function DataService.AddGold(player: Player, amount: number): boolean
+	local data = DataService.Get(player)
+	if not data or data.gold + amount < 0 then
+		return false
+	end
+	data.gold = math.floor(data.gold + amount)
+	DataService.Replicate(player, "gold")
+	return true
+end
+
+local function migrate(data: any)
+	local v = data.version or 0
+	while v < CURRENT_VERSION do
+		v += 1
+		local m = Migrations[v]
+		if m then
+			m(data)
+		end
+	end
+	data.version = CURRENT_VERSION
+end
+
+local function onPlayerAdded(player: Player)
+	local profile = store:StartSessionAsync(`Player_{player.UserId}`, {
+		Cancel = function()
+			return player.Parent ~= Players
+		end,
+	})
+	if profile == nil then
+		player:Kick("Your save could not be loaded. Please rejoin.")
+		return
+	end
+	profile:AddUserId(player.UserId)
+	profile:Reconcile()
+	migrate(profile.Data)
+	profile.OnSessionEnd:Connect(function()
+		profiles[player] = nil
+		player:Kick("Your save session ended (opened on another server). Please rejoin.")
+	end)
+	if player.Parent ~= Players then
+		profile:EndSession()
+		return
+	end
+	local data = profile.Data :: PlayerProfile
+	if data.firstJoin == 0 then
+		data.firstJoin = os.time()
+	end
+	profiles[player] = profile
+	DataService.ReplicateAll(player)
+	for _, cb in loadedCallbacks do
+		task.spawn(cb, player, data)
+	end
+end
+
+function DataService.Init()
+	Net.Init()
+end
+
+function DataService.Start()
+	for _, p in Players:GetPlayers() do
+		task.spawn(onPlayerAdded, p)
+	end
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	Players.PlayerRemoving:Connect(function(player)
+		local profile = profiles[player]
+		if not profile then
+			return
+		end
+		local data = profile.Data :: PlayerProfile
+		-- Releasing callbacks run synchronously so services can write final state before save.
+		for _, cb in releasingCallbacks do
+			local ok, err = pcall(cb :: any, player, data)
+			if not ok then
+				warn("[DataService] release callback failed: " .. tostring(err))
+			end
+		end
+		data.lastSeen = os.time()
+		profiles[player] = nil
+		profile:EndSession()
+	end)
+end
+
+return DataService
