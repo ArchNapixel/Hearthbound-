@@ -137,16 +137,22 @@ class Geo:
     def tris(self):
         return sum(len(f) - 2 for f in self.f)
 
-    def objects(self, coll, name, loc=(0, 0, 0)):
-        """One object for the solid faces, plus "<name>_Glow" if any face is emissive."""
+    def objects(self, coll, name, loc=(0, 0, 0), split_colors=False):
+        """One object for the solid faces, plus "<name>_Glow" if any face is emissive.
+        split_colors: one object per palette colour instead, named "<name>__<colour>". Used for the
+        huge ground meshes: Roblox shows big parts with a low-res texture, which blurs the palette,
+        so ValeBuilder gives these pieces a solid Color (from the name) instead of the texture."""
+        if split_colors:
+            groups = [(name + "__" + P.NAMES[c], [k for k, kc in enumerate(self.c) if kc == c]) for c in sorted(set(self.c))]
+        else:
+            groups = [(name + ("_Glow" if glow else ""), [k for k, c in enumerate(self.c) if P.is_glow(c) == glow]) for glow in (False, True)]
         out = []
-        for glow in (False, True):
-            keep = [k for k, c in enumerate(self.c) if P.is_glow(c) == glow]
+        for objname, keep in groups:
             if not keep:
                 continue
             used = sorted({i for k in keep for i in self.f[k]})
             remap = {old: new for new, old in enumerate(used)}
-            me = bpy.data.meshes.new(name + ("_Glow" if glow else ""))
+            me = bpy.data.meshes.new(objname)
             me.from_pydata([self.v[i] for i in used], [], [tuple(remap[i] for i in self.f[k]) for k in keep])
             uvs = []
             for k in keep:

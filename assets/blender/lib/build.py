@@ -131,8 +131,10 @@ def export_vale(out):
     # Rows are numbers only (asset = 1-based index into `assets`): Luau type-checks this module.
     names = sorted({a for a, *_ in out["landmarks"]} | {a for a, *_ in out["scatter"]})
     idx = {n: i + 1 for i, n in enumerate(names)}
+    used = {o.name.split("__", 1)[1] for objs, _ in groups for o in objs if "__" in o.name}
     art = {
         "origin": V.data["vale"]["origin"],
+        "colors": {n: list(palette.RGB[n]) for n in sorted(used)},  # solid colours of the ground pieces
         "bounds": bounds,
         "assets": names,
         "landmarks": [[idx[a], *to_world(V, x, y, z), round(math.degrees(r) % 360, 1)] for a, x, y, z, r in out["landmarks"]],

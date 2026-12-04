@@ -106,6 +106,41 @@ Placement comes from `assets/out/vale_landmarks.json` / `vale_scatter.json`; `*_
 - [ ] `Vale.tree_willow`: Willow: leans toward +X (scatter turns +X to face the water), weeping strands. ~19 studs; 14x19x14 studs
 - [ ] `Vale.windmill`: Windmill silhouette for the Meadow border hills; sails face -Y (south). ~26 studs; 21x27x9 studs
 
+## Emberhollow hub (Blender pipeline, planned)
+
+Design and rules in `HUB_DESIGN.md`. Not started: the `Assets.Hub` registry entries are added in step 1 of that plan. Same pipeline as the Vale; `*_Glow` parts are set to Neon. Vale props reused in the hub (trees, bushes, rocks, `Vale_Signpost`) need no new model.
+
+- [ ] `Hub.Hub_Ground`: one Model, 4x5 tiles `Hub_Tile_<x>_<z>` over 640x820; roads, square ring and plot lots baked in
+- [ ] `Hub.Hub_Border`: one Model, rolling hills with rooftop/windmill silhouettes outside the map
+- [ ] `Hub.Hub_Fountain`: 28x16x28, stone basin + ember brazier `Hub_Fountain_Glow`, water as `Hub_Fountain_Water`
+- [ ] `Hub.Hub_Waygate`: 36x40x8, rune arch only (portal stays), opening >= 24x32, blue `_Glow` runes
+- [ ] `Hub.Hub_Spectator`: 80x8x30, viewing terrace with front steps, railings, 2 banner poles
+- [ ] `Hub.Hub_GuildHall`: 72x52x60 (<8k tris), faces west, 12x16 doorway, recruit desk at the anchor, trophy wall
+- [ ] `Hub.Hub_Library`: 58x56x46 (<8k tris), corner reading tower, shelves, lectern at the anchor, window `_Glow`
+- [ ] `Hub.Hub_Blacksmith`: 52x34x46 (<8k tris), open forge facing east, chimney, forge `_Glow`, anvil at the anchor
+- [ ] `Hub.Hub_TownBoard`: 16x14x4, roofed chalkboard; board is the largest part (text surface)
+- [ ] `Hub.Hub_MarketStall_A`: 18x12x10, red awning, produce on the table
+- [ ] `Hub.Hub_MarketStall_B`: 18x12x10, gold awning
+- [ ] `Hub.Hub_SellStall`: 12x9x10, buyback counter, scale, coin chest
+- [ ] `Hub.Hub_PlotLot`: 120x6x120, fence on 3 sides, lantern gate posts on the street side, empty inside
+- [ ] `Hub.Hub_House_A`: ~30x30x30 backdrop house, narrow 2-storey (not enterable)
+- [ ] `Hub.Hub_House_B`: ~30x30x30 backdrop cottage
+- [ ] `Hub.Hub_House_C`: ~30x30x30 backdrop house over a shopfront
+- [ ] `Hub.lamp_post`: 2x12x2, iron post + lantern `_Glow`
+- [ ] `Hub.bench`: 7x3x3
+- [ ] `Hub.barrel`: 3x4x3
+- [ ] `Hub.crate_stack`: 5x5x4, two or three crates
+- [ ] `Hub.sack_pile`: 4x2x4
+- [ ] `Hub.produce_cart`: 10x6x5, the farmer's cart loaded with veg
+- [ ] `Hub.planter`: 6x2x2, flower box
+- [ ] `Hub.well`: 7x9x7, roofed
+- [ ] `Hub.notice_board`: 8x8x2, pinned notices
+- [ ] `Hub.banner_pole`: 3x16x1, ember-crest banner
+- [ ] `Hub.bunting`: 20x2x1, string of flags
+- [ ] `Hub.woodpile`: 6x3x3
+- [ ] `Hub.hedge`: 8x3x2
+- [ ] `Hub.fence_wood`: 8x3x1, intact fence
+
 ## Monsters
 
 - [ ] `Monsters.Slime`

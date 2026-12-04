@@ -64,13 +64,13 @@ def build(coll, data, zone=None, make_asset=None):
 
     out = {"V": V, "tiles": [], "borders": [], "water": [], "landmarks": [], "scatter": [], "lib": {}}
     for name, g in ground.tiles(V, region):
-        out["tiles"] += g.objects(coll, name)
+        out["tiles"] += g.objects(coll, name, split_colors=True)
     for name, g in ground.borders(V):  # always: zone previews need the valley walls too
-        out["borders"] += g.objects(coll, name)
+        out["borders"] += g.objects(coll, name, split_colors=True)
     if inside(V.river["x"], (V.river["y0"] + V.river["y1"]) / 2):
-        out["water"] += river.water(V).objects(coll, "Vale_RiverWater")
+        out["water"] += river.water(V).objects(coll, "Vale_RiverWater", split_colors=True)
     if inside(*V.lake[0]):
-        out["water"] += lake.water(V).objects(coll, "Vale_LakeWater")
+        out["water"] += lake.water(V).objects(coll, "Vale_LakeWater", split_colors=True)
 
     lib = library(coll)
     got = out["lib"]

@@ -13,7 +13,7 @@ local Greybox = require(script.Parent.Greybox)
 local AssetLoader = require(script.Parent.AssetLoader)
 local Layout = require(ReplicatedStorage.Shared.Data.WorldLayout).Vale
 local Zones = require(ReplicatedStorage.Shared.Data.Zones)
--- { origin, bounds = { [asset] = {minX, minY, minZ, maxX, maxY, maxZ} }, assets = { name },
+-- { origin, colors = { [paletteName] = {r, g, b} }, bounds = { [asset] = {minX, minY, minZ, maxX, maxY, maxZ} }, assets = { name },
 --   landmarks = { {assetIndex, x, y, z, rotY} }, scatter = { {assetIndex, x, y, z, rotY, scale} } }; world studs, degrees.
 local ValeArt: any = require(script.Parent.Parent.Data.ValeArt)
 
@@ -129,6 +129,10 @@ end
 -- --- Blender art -------------------------------------------------------------------------------
 
 local NODE_CLEAR = 8 -- scatter keeps this far from gathering nodes (trees: NODE_CLEAR_TREE)
+-- Studio's 3D importer turns the pipeline's FBX files half a turn about Y (measured: ground tile
+-- Vale_Tile_4_7 imported at z -825 instead of +825). Every import is turned the same way, so it is
+-- undone here. Set to 0 if the exporter's axis_forward is ever changed and the art re-imported.
+local IMPORT_TURN = 180
 local NODE_CLEAR_TREE = 14
 
 local function hasArt(asset: string): boolean
@@ -168,13 +172,35 @@ local function placeArt(parent: Instance, asset: string, pos: Vector3, rotY: num
 			inst.Size *= scale
 		end
 	end
+	-- Keep the geometry's imported world axes (Studio's import already maps Blender to Roblox axes);
+	-- the model's pivot orientation is arbitrary, so never align to it. Move the bounding-box centre
+	-- to the origin, turn it rotY about world Y, then put it where the authored centre belongs.
 	local rot = CFrame.Angles(0, math.rad(rotY), 0)
-	local centre = Vector3.new(b[1] + b[4], b[2] + b[5], b[3] + b[6]) * (scale / 2)
-	AssetLoader.Move(inst, CFrame.new(pos + rot:VectorToWorldSpace(centre)) * rot)
+	local turn = CFrame.Angles(0, math.rad(rotY + IMPORT_TURN), 0) -- applied to the imported geometry
+	local target = pos + rot:VectorToWorldSpace(Vector3.new(b[1] + b[4], b[2] + b[5], b[3] + b[6]) * (scale / 2))
+	if inst:IsA("Model") then
+		local current = inst:GetBoundingBox().Position
+		inst:PivotTo(CFrame.new(target) * turn * CFrame.new(-current) * inst:GetPivot())
+	elseif inst:IsA("BasePart") then
+		inst.CFrame = CFrame.new(target) * turn * CFrame.new(-inst.Position) * inst.CFrame
+	end
 	inst.Name = asset
 	decorate(inst, solid)
 	inst.Parent = parent
 	return inst
+end
+
+-- Ground pieces are named "<tile>__<paletteName>": drop the palette texture and use that solid colour.
+-- (Roblox shows huge parts with a low-res texture, which blurs the small palette cells to grey.)
+local function solidColors(inst: Instance)
+	for _, d in inst:GetDescendants() do
+		local key = string.match(d.Name, "__(.+)$")
+		local rgb = key and ValeArt.colors[key]
+		if rgb and d:IsA("MeshPart") then
+			d.TextureID = ""
+			d.Color = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+		end
+	end
 end
 
 -- Footprint (box size; it stands on the ground) each node's art is fitted into.
@@ -224,11 +250,14 @@ function ValeBuilder.build(): { nodes: { Node }, arrival: Vector3, folder: Folde
 	local useTiles = hasArt("Vale_Tiles")
 	if useTiles then
 		ground.Transparency = 1
-		placeArt(vale, "Vale_Tiles", o, 0, 1, false)
-		placeArt(vale, "Vale_Border", o, 0, 1, false)
-		local w = placeArt(vale, "Vale_Water", o, 0, 1, false)
-		if w then
-			AssetLoader.Fade(w, 0.25)
+		for _, name in { "Vale_Tiles", "Vale_Border", "Vale_Water" } do
+			local inst = placeArt(vale, name, o, 0, 1, false)
+			if inst then
+				solidColors(inst)
+				if name == "Vale_Water" then
+					AssetLoader.Fade(inst, 0.25)
+				end
+			end
 		end
 	else
 		-- Zone tints
