@@ -6,7 +6,7 @@
 -- FSM: Travel -> Seek -> ToNode -> Gather -> ... -> Return -> Arrived, interrupted by
 -- Fight / Flee / Revive / Downed, and by map commands (Move, Retreat, ToPack).
 -- Paths come from PathfindingService (water volumes are impassable) and are cached by grid cell;
--- chases and flights walk straight lines. The bag is persisted in profile.expedition so a crash
+-- chases, flights and revives walk straight lines routed around the water (Expedition/Route). The bag is persisted in profile.expedition so a crash
 -- never loses loot. Leaving returns the party with what it carried (after 30 s if it was in
 -- combat in the last 30 s: the combat-log rule); offline simulation is P8.
 
@@ -16,6 +16,7 @@ local HttpService = game:GetService("HttpService")
 
 local Adv = require(ReplicatedStorage.Shared.Expedition.Adv)
 local Combat = require(ReplicatedStorage.Shared.Expedition.Combat)
+local Route = require(ReplicatedStorage.Shared.Expedition.Route)
 local Consumables = require(ReplicatedStorage.Shared.Data.Consumables)
 local Ingredients = require(ReplicatedStorage.Shared.Data.Ingredients)
 local LootTables = require(ReplicatedStorage.Shared.Data.LootTables)
@@ -85,6 +86,7 @@ type Party = {
 	lingering: boolean,
 	finished: boolean,
 	scoutDirty: boolean,
+	scrollEnd: number, -- os.clock() when a Return Scroll channel completes (0 = not reading)
 }
 
 local TICK = 0.25 -- simulation + Field snapshot rate (4 Hz)
@@ -98,6 +100,8 @@ local LOG_LINES = 12
 local HELP_RANGE = 35 -- Defensive/Aggressive adventurers help allies under attack this close
 local HUNT_RANGE = 45 -- Aggressive adventurers seek monsters this close (capped by Perception)
 local REGEN_DELAY = 8 -- seconds without being hit before HP regenerates (1% per second)
+local SCROLL_COMBAT_LOCK = 10 -- a Return Scroll can't be read this soon after the last hit given or taken
+local SCROLL_CHANNEL = 3 -- seconds of reading; any damage to the party interrupts it
 local RATION_BUFF: { [string]: { speed: number, morale: number } } = {
 	S = { speed = 1.25, morale = 30 },
 	A = { speed = 1.18, morale = 24 },
@@ -129,6 +133,17 @@ local ValeLayout = Layout.Vale
 local VALE_MIN = Vector3.new(ValeLayout.origin.X - ValeLayout.size.X / 2, 0, ValeLayout.origin.Z - ValeLayout.size.Y / 2)
 local CELL = ValeLayout.mapCell
 local CELLS_X, CELLS_Z = math.ceil(ValeLayout.size.X / CELL), math.ceil(ValeLayout.size.Y / CELL)
+local WATER: Route.Water = {
+	riverX = ValeLayout.river.x,
+	riverW = ValeLayout.river.width,
+	riverZ0 = ValeLayout.river.zFrom,
+	riverZ1 = ValeLayout.river.zTo,
+	bridgeZ = ValeLayout.bridge.Z,
+	gap = ValeBuilder.BRIDGE_GAP,
+	lakeX = ValeLayout.lake.center.X,
+	lakeZ = ValeLayout.lake.center.Z,
+	lakeR = ValeLayout.lake.radius,
+}
 
 local function notify(player: Player, text: string, tone: string?)
 	Net.Fire("Notify", player, text, tone or "info")
@@ -157,6 +172,15 @@ end
 
 local function cellKey(a: Vector3, b: Vector3): string
 	return string.format("%d,%d>%d,%d", a.X // CACHE_CELL, a.Z // CACHE_CELL, b.X // CACHE_CELL, b.Z // CACHE_CELL)
+end
+
+-- Straight-line waypoints that cross the river on the bridge and skirt the lake.
+local function dryRoute(from: Vector3, to: Vector3): { Vector3 }
+	local out = {}
+	for _, q in Route.plan(from.X, from.Z, to.X, to.Z, WATER) do
+		table.insert(out, Vector3.new(q[1], PAWN_Y, q[2]))
+	end
+	return out
 end
 
 local function requestPath(p: Pawn, target: Vector3)
@@ -196,7 +220,7 @@ local function requestPath(p: Pawn, target: Vector3)
 			pathCache[key] = points
 			cacheSize += 1
 		else
-			points = { to } -- no route found: walk straight (greybox terrain is flat)
+			points = dryRoute(from, to) -- no route found: straight lines, still around the water
 		end
 		if p.pathId ~= myId then
 			return -- the pawn was given another route meanwhile
@@ -208,11 +232,11 @@ local function requestPath(p: Pawn, target: Vector3)
 	end)
 end
 
--- Straight-line move (chasing, fleeing, reviving): no pathfinding round trip.
+-- Direct move (chasing, fleeing, reviving): no pathfinding round trip, but never through water.
 local function setDirect(p: Pawn, target: Vector3)
 	p.pathId += 1
 	p.pathing = false
-	p.path, p.wp = { flat(target) }, 1
+	p.path, p.wp = dryRoute(p.pos, flat(target)), 1
 end
 
 local function stopMoving(p: Pawn)
@@ -371,6 +395,7 @@ local function summary(party: Party): any
 		capacity = math.floor(party.capacity),
 		rations = #party.exp.rations,
 		scrolls = party.data.consumables.return_scroll or 0,
+		scrollLeft = if party.scrollEnd > 0 then math.max(0, math.ceil(party.scrollEnd - os.clock())) else nil,
 		members = members,
 		bag = bag,
 		materials = party.exp.materials,
@@ -549,6 +574,11 @@ local function onPawnHit(p: Pawn, hit: Combat.Hit, m: Monster?)
 	pushHit(p.key, hit)
 	if hit.dodged then
 		return
+	end
+	if party.scrollEnd > 0 then
+		party.scrollEnd = 0
+		log(party, "The Return Scroll reading was interrupted!")
+		notify(party.player, "Return Scroll interrupted by an attack - it wasn't used up.", "bad")
 	end
 	p.hp -= hit.damage
 	p.hitAt = os.clock()
@@ -985,6 +1015,14 @@ local function tickPawn(party: Party, p: Pawn, now: number, dt: number)
 end
 
 local function tickParty(party: Party, now: number, dt: number)
+	if party.scrollEnd > 0 and now >= party.scrollEnd then
+		party.scrollEnd = 0
+		if (party.data.consumables.return_scroll or 0) >= 1 then
+			party.data.consumables.return_scroll -= 1
+			finish(party, "Return Scroll")
+			return
+		end
+	end
 	for _, p in party.pawns do
 		tickPawn(party, p, now, dt)
 		if party.finished then
@@ -1122,7 +1160,7 @@ local function dispatch(player: Player, zoneId: string, focus: string, rationUid
 	local zoneLayout = Layout.Vale.zones[zoneId]
 	local party: Party = {
 		player = player, data = data, exp = exp, pawns = {}, capacity = 0, returning = false, reason = "",
-		anchor = nil, calmUntil = 0, lingering = false, finished = false, scoutDirty = false,
+		anchor = nil, calmUntil = 0, lingering = false, finished = false, scoutDirty = false, scrollEnd = 0,
 	}
 	for i, a in members do
 		local start = flat(WorldService.Vale.arrival + Vector3.new((i - 2.5) * 4, 0, 0))
@@ -1279,8 +1317,18 @@ local function useReturnScroll(player: Player)
 		notify(player, "You have no Return Scroll. The Guild Quartermaster sells them.", "bad")
 		return
 	end
-	data.consumables.return_scroll -= 1
-	finish(party, "Return Scroll")
+	if party.scrollEnd > 0 then
+		return
+	end
+	local since = os.time() - (party.exp.lastCombatAt or 0)
+	if since < SCROLL_COMBAT_LOCK then
+		notify(player, `Too close to the fighting - wait {SCROLL_COMBAT_LOCK - since}s before reading the scroll.`, "bad")
+		return
+	end
+	-- Used up only when the 3 s reading completes (tickParty); damage cancels it (onPawnHit).
+	party.scrollEnd = os.clock() + SCROLL_CHANNEL
+	log(party, "Reading the Return Scroll... (3 s; damage interrupts)")
+	notify(player, "Reading the Return Scroll... keep the party out of harm for 3 s.", "info")
 end
 
 function ExpeditionService.Get(player: Player): any

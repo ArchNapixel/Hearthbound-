@@ -95,7 +95,7 @@ export type DishItem = {
 	value: number,
 	cookedAt: number,
 	platedAt: number, -- os.time() when plated
-	servedTemp: number, -- plate temperature (C) at plating; cooling on the pass comes in P6
+	servedTemp: number, -- plate temperature (C) at plating; it cools from here (Tavern.dishTemp)
 }
 
 export type JournalEntry = {
@@ -161,14 +161,34 @@ export type PartyExpedition = {
 	lastCombatAt: number?, -- os.time() of the last hit given or taken (combat-log rule, P5)
 }
 
+-- Customer archetypes live in Data/Customers.luau (Customers.Def); this is the shape of one.
 export type CustomerDef = {
 	id: string,
 	name: string,
-	budget: number,
-	patience: number, -- seconds
+	budget: { number }, -- { min, max } gold per visit
+	patience: number, -- seconds waiting for food after ordering
 	likes: Flavor, -- preference weights
+	tiers: { [number]: number }, -- weight per dish tier
 	minReputation: number,
+	weight: number,
 	tip: number,
+	repWeight: number,
+	requestChance: number,
+	critic: boolean?,
+	color: { number },
+}
+
+-- One tavern day's books (P6). today accumulates; last is the previous day's (day 0 = none yet).
+export type DaySummary = { day: number, sales: number, tips: number, wages: number, rep: number, served: number, lost: number }
+
+export type TavernData = {
+	upgrades: { [string]: boolean },
+	prices: { [string]: number }, -- dishId -> menu price
+	menu: { string }, -- dish ids on today's menu (set during prep)
+	day: number, -- tavern day number (advances only while the player is online)
+	clock: number, -- seconds into the current day: [0, PREP) prep, [PREP, DAY) open
+	today: DaySummary,
+	last: DaySummary,
 }
 
 -- ===== Profile =====
@@ -184,7 +204,7 @@ export type PlayerProfile = {
 	dishes: { DishItem },
 	journal: { [string]: JournalEntry },
 	hints: { [string]: number }, -- dishId -> number of hints revealed
-	tavern: { upgrades: { [string]: boolean }, prices: { [string]: number }, menu: { string } },
+	tavern: TavernData,
 	roster: { Adventurer },
 	party: { string },
 	expedition: PartyExpedition?,

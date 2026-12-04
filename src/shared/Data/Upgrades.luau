@@ -1,5 +1,6 @@
 --!strict
--- Tavern upgrades: bought at the tavern ledger. Reputation gates them (P6 sets the economy).
+-- Tavern upgrades: bought at the tavern Ledger (TavernService, BuyUpgrade) with gold once the
+-- tavern's reputation reaches the gate. seats = extra customer tables.
 export type Def = { id: string, name: string, cost: number, reputation: number, seats: number?, desc: string }
 
 local list: { Def } = {

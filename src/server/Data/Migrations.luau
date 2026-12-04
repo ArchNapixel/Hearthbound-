@@ -4,7 +4,7 @@
 
 local Migrations = {}
 
-Migrations.CURRENT = 2
+Migrations.CURRENT = 3
 
 local Steps: { [number]: (any, () -> string) -> () } = {
 	-- v0 -> v1: initial schema; DataService's Reconcile fills every field.
@@ -23,6 +23,13 @@ local Steps: { [number]: (any, () -> string) -> () } = {
 			if type(d.servedTemp) ~= "number" then
 				d.servedTemp = 22 -- unknown for old dishes: assume they cooled to room temperature
 			end
+		end
+	end,
+	-- v2 -> v3 (P6): wages moved to the per-player tavern day counter (tavern.day, starting at 1).
+	-- lastPaidDay used to be os.time() // 720, which would never be "behind" the new counter.
+	[3] = function(data, _uid)
+		for _, a in data.roster or {} do
+			a.lastPaidDay = 0
 		end
 	end,
 }

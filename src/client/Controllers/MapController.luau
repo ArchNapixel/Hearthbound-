@@ -238,7 +238,7 @@ function MapController.Start()
 		Make.clear(info)
 		local s = live
 		local scrolls = (State.Get("consumables") or {}).return_scroll or 0
-		scrollBtn.Text = `Return Scroll ({if s then s.scrolls else scrolls})`
+		scrollBtn.Text = if s and s.scrollLeft then `Reading... {s.scrollLeft}s` else `Return Scroll ({if s then s.scrolls else scrolls})`
 		for id, b in focusBtns do
 			b.BackgroundColor3 = if s and s.focus == id then T.button else T.buttonAlt
 		end

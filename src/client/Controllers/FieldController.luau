@@ -4,6 +4,7 @@
 -- AssetLoader). Each snapshot becomes the new target: an entity glides from where it is drawn now
 -- to the target over one snapshot period, so motion is smooth with no per-frame server writes.
 -- Hits flash the model and float a damage number. MapController reads positions from here.
+-- Tavern customers (P6) come from the Diners snapshot and use the same models-and-glide path.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -12,6 +13,7 @@ local TweenService = game:GetService("TweenService")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Classes = require(ReplicatedStorage.Shared.Data.Classes)
 local Monsters = require(ReplicatedStorage.Shared.Data.Monsters)
+local Customers = require(ReplicatedStorage.Shared.Data.Customers)
 
 local PERIOD = 0.25 -- server snapshot interval
 local DRAW_RANGE = 700 -- models farther than this from the camera are not re-pivoted
@@ -28,10 +30,12 @@ type Entity = {
 	yaw: number,
 	data: any, -- last snapshot entry
 	isPawn: boolean,
+	isDiner: boolean,
 }
 
 local FieldController = {}
-local entities: { [string]: Entity } = {}
+local entities: { [string]: Entity } = {} -- pawns + monsters (Field snapshot)
+local diners: { [string]: Entity } = {} -- tavern customers (Diners snapshot)
 local folder: Folder
 
 -- Interpolated ground position of a pawn (adventurer id) or monster id, if it is in the field.
@@ -75,7 +79,7 @@ local function billboard(host: Instance, height: number): (TextLabel, Frame)
 	return l, fill
 end
 
-local function create(key: string, template: string, d: any, isPawn: boolean): Entity?
+local function create(set: { [string]: Entity }, key: string, template: string, d: any, isPawn: boolean): Entity?
 	local models = ReplicatedStorage:FindFirstChild("FieldModels")
 	local t = models and models:FindFirstChild(template)
 	if not t or not t:IsA("Model") then
@@ -83,26 +87,38 @@ local function create(key: string, template: string, d: any, isPawn: boolean): E
 	end
 	local model = t:Clone()
 	model.Name = key
-	if isPawn then
-		local class = Classes.byId[d.c]
-		local body = model:FindFirstChild("Body", true)
-		if class and body and body:IsA("BasePart") then
-			body.Color = Color3.fromRGB(class.color[1], class.color[2], class.color[3])
-		end
+	local isDiner = set == diners
+	local tint = if isPawn then Classes.byId[d.c] elseif isDiner then Customers.byId[d.c] else nil
+	local body = model:FindFirstChild("Body", true)
+	if tint and body and body:IsA("BasePart") then
+		body.Color = Color3.fromRGB(tint.color[1], tint.color[2], tint.color[3])
 	end
 	local _, size = model:GetBoundingBox()
 	local host = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
 	local label, fill = billboard(host or model, size.Y)
-	local pos = Vector3.new(d.x, 0, d.z)
+	if isDiner then
+		-- Customers have no HP bar; the label carries their name and speech bubble.
+		local hpBack = fill.Parent :: Frame
+		hpBack.Visible = false
+		local bb = label.Parent :: BillboardGui
+		bb.Size = UDim2.fromOffset(320, 70)
+		bb.MaxDistance = 90
+		label.Size = UDim2.fromScale(1, 1)
+	end
+	local pos = Vector3.new(d.x, d.y or 0, d.z)
 	model:PivotTo(CFrame.new(pos))
 	model.Parent = folder
-	local e: Entity = { model = model, host = host, label = label, hpFill = fill, from = pos, to = pos, pos = pos, t0 = os.clock(), yaw = 0, data = d, isPawn = isPawn }
-	entities[key] = e
+	local e: Entity = { model = model, host = host, label = label, hpFill = fill, from = pos, to = pos, pos = pos, t0 = os.clock(), yaw = 0, data = d, isPawn = isPawn, isDiner = isDiner }
+	set[key] = e
 	return e
 end
 
 local function refreshLabel(e: Entity)
 	local d = e.data
+	if e.isDiner then
+		e.label.Text = if d.s ~= "" then `{d.n}\n{d.s}` else d.n
+		return
+	end
 	local frac = math.clamp(d.hp / math.max(1, d.mh), 0, 1)
 	e.hpFill.Size = UDim2.fromScale(frac, 1)
 	e.hpFill.BackgroundColor3 = if frac > 0.5 then Color3.fromRGB(120, 200, 110) elseif frac > 0.25 then Color3.fromRGB(240, 190, 70) else Color3.fromRGB(230, 90, 80)
@@ -115,13 +131,13 @@ local function refreshLabel(e: Entity)
 	end
 end
 
-local function upsert(key: string, template: string, d: any, isPawn: boolean, now: number)
-	local e = entities[key] or create(key, template, d, isPawn)
+local function upsert(set: { [string]: Entity }, key: string, template: string, d: any, isPawn: boolean, now: number)
+	local e = set[key] or create(set, key, template, d, isPawn)
 	if not e then
 		return
 	end
 	e.from = e.pos
-	e.to = Vector3.new(d.x, 0, d.z)
+	e.to = Vector3.new(d.x, d.y or 0, d.z)
 	e.t0 = now
 	e.data = d
 	refreshLabel(e)
@@ -177,11 +193,11 @@ function FieldController.Start()
 		local seen: { [string]: boolean } = {}
 		for _, p in s.p do
 			seen[p.k] = true
-			upsert(p.k, "Pawn", p, true, now)
+			upsert(entities, p.k, "Pawn", p, true, now)
 		end
 		for _, m in s.m do
 			seen[m.k] = true
-			upsert(m.k, m.kind, m, false, now)
+			upsert(entities, m.k, m.kind, m, false, now)
 		end
 		-- Hits first: a killing blow arrives in the snapshot that no longer lists the monster.
 		for _, h in s.h do
@@ -202,24 +218,46 @@ function FieldController.Start()
 		end
 	end)
 
+	Net.Listen("Diners", function(list: any)
+		local now = os.clock()
+		local seen: { [string]: boolean } = {}
+		for _, c in list do
+			seen[c.k] = true
+			upsert(diners, c.k, "Customer", c, false, now)
+		end
+		for key, e in diners do
+			if not seen[key] then
+				diners[key] = nil
+				e.model:Destroy()
+			end
+		end
+	end)
+
+	local function draw(e: Entity, now: number, camPos: Vector3)
+		local a = math.clamp((now - e.t0) / PERIOD, 0, 1)
+		e.pos = e.from:Lerp(e.to, a)
+		local dir = Vector3.new(e.to.X - e.from.X, 0, e.to.Z - e.from.Z) -- face the walk, ignore steps up onto a seat
+		if dir.Magnitude > 0.05 then
+			e.yaw = math.atan2(-dir.X, -dir.Z)
+		end
+		if (e.pos - camPos).Magnitude <= DRAW_RANGE then
+			local cf = CFrame.new(e.pos) * CFrame.Angles(0, e.yaw, 0)
+			if e.isPawn and e.data.s == "Downed" then
+				cf *= CFrame.Angles(math.rad(-80), 0, 0) -- lying on the ground
+			end
+			e.model:PivotTo(cf)
+		end
+	end
+
 	RunService.RenderStepped:Connect(function()
 		local now = os.clock()
 		local cam = workspace.CurrentCamera
 		local camPos = if cam then cam.CFrame.Position else Vector3.zero
 		for _, e in entities do
-			local a = math.clamp((now - e.t0) / PERIOD, 0, 1)
-			e.pos = e.from:Lerp(e.to, a)
-			local dir = e.to - e.from
-			if dir.Magnitude > 0.05 then
-				e.yaw = math.atan2(-dir.X, -dir.Z)
-			end
-			if (e.pos - camPos).Magnitude <= DRAW_RANGE then
-				local cf = CFrame.new(e.pos) * CFrame.Angles(0, e.yaw, 0)
-				if e.isPawn and e.data.s == "Downed" then
-					cf *= CFrame.Angles(math.rad(-80), 0, 0) -- lying on the ground
-				end
-				e.model:PivotTo(cf)
-			end
+			draw(e, now, camPos)
+		end
+		for _, e in diners do
+			draw(e, now, camPos)
 		end
 	end)
 end

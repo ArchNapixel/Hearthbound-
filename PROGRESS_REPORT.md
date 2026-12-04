@@ -530,3 +530,62 @@ The panel rebuilds only when a structural signature changes (selection, dismiss 
 ### 10.7 Next: P6
 
 Customers and the tavern day: archetypes, the daily menu and prices, the 12-minute day cycle, reputation, the Ledger with upgrade purchases, dish cooling on the pass, and customer-request clues.
+
+---
+
+## 11. Update: Step 0 fixes + P6 (PARTIAL, stopped at the weekly usage limit) (2026-12-04)
+
+**Status:** P5 verified in Studio and committed (`dd2a149 p5`). The Step 0 fixes are done. P6 is **about 70% done**: the server side, data, pure math and tests are written, but the client panels aren't. **Don't run P6 in Studio yet.** The server will run and customers will walk in, but there is no UI to set the menu, serve orders or use the Ledger, so the loop can't be completed by hand (the Debug panel buttons are missing too).
+
+Checks on the current tree: type check **0 errors**; `rojo build` passes; all 6 test files pass (`cook`, `adv`, `combat`, `migration`, `route` (new), `tavern` (new)). Nothing is committed. Rojo stays at 7.4.4.
+
+### 11.1 Step 0 fixes (done)
+
+1. **Return Scroll** (`ExpeditionService`):
+   - It's refused within 10 s of `exp.lastCombatAt` ("wait Ns").
+   - Otherwise it starts a 3 s channel (`party.scrollEnd`).
+   - Any damage that lands on a party member (dodges don't count) cancels the channel, and the scroll isn't consumed.
+   - The scroll is consumed and the trip ends only when the channel completes (in `tickParty`), so downed adventurers are rescued only then.
+   - The summary carries `scrollLeft`, and the map button shows "Reading... Ns".
+2. **Chases and flights avoid water:**
+   - New pure module `src/shared/Expedition/Route.luau`, tested by `tests/route.test.luau`, including 400 random routes that must all stay dry.
+   - A move whose path crosses the river is sent over the bridge: the route goes to the near bridge head, across, then on to the target.
+   - A move through the lake follows the shore in 45° arcs.
+   - The router is recursive, so a lake detour that then needs the bridge also works.
+   - `setDirect` (chase, flee, revive) and the pathfinding "no route" fallback both use it.
+   - `ValeBuilder.BRIDGE_GAP` is now exported.
+
+### 11.2 P6 parts that are written
+
+| Piece | State |
+|---|---|
+| `Data/Customers.luau` (new) | Six archetypes: farmer, guard, adventurer, merchant, noble, critic. Each has a budget range, patience, flavor likes, tier weights, reputation gate, spawn weight, tip rate, reputation weight, request chance and colour. Also 5 reputation tiers, request wording (flavor words, place words, templates) and reaction lines with emotes. |
+| `Tavern/Tavern.luau` (new, pure) | Day phases (4 min prep, then 8 min open). Dish cooling: Newton cooling from `servedTemp`/`platedAt` with τ = 480 s, computed from timestamps. Cosine flavor preference. Price score: free up to 1.0× fair value, zero at 1.6×. Weighted menu choice (preference × tier × expected grade × price, budget-capped). Satisfaction: quality 40, preference 20, temperature 15, wait 10, price 15, plus 0.25 for a fulfilled request. Payment: half price below 0.3 satisfaction; tips above 0.6, doubled for a fulfilled request. Reputation change, with an extra penalty above 1.3× fair price and a critic weight of ×6. Walkout penalty, spawn interval by reputation, tier lookup, reaction key, and request traits, phrase and match. |
+| `Cook.tempScore` | The asymmetric serving-temperature score is now shared by grading and by customers. |
+| `tests/tavern.test.luau` (new) | Day clock, cooling (exact at τ, monotonic, a day-old dish is at room temperature, a chilled dish warms up), pricing and overpricing reputation, satisfaction and payment, reactions, ordering (preference, budget, grade, statistical weighting), tiers, and request phrase and match for all 26 dishes. |
+| `TavernService.luau` (new) | **Day clock:** per player in `profile.tavern.day`/`clock`; it advances only while online and resumes on rejoin. At day end: wages through `GuildService.PayWages`, `tavern.last` summary, a toast, and a reset of `today`.<br>**Customers:** server tables at 4 Hz: Enter → order or request → Wait (patience) → Eat → Leave. They spawn only while open, with a non-empty menu and a free seat. Reputation-gated weighted archetypes. Seats are read from the tavern's `Seats` folder. Doors close at day end without penalty, and leaving the server removes customers without penalty.<br>**Requests** reveal the next Journal hint for that dish (`RecipeService.RevealHint(player, nil, dishId)`).<br>**`ServeDish`:** validates ownership and the order, removes the dish, computes the cooled temperature, satisfaction, payment, tip and reputation, then shows a bubble and toast. The critic's verdict toast shows stars.<br>**Remotes:** `MenuSet`/`PriceSet` (prep only, discovered dishes, ≤ 6 items, price 1..4× base) and `BuyUpgrade` (reputation gate, gold, `PlotService.Rebuild`).<br>**World:** menu board SurfaceGui text, an order-ticket billboard over the Pass, and prompts: Menu Board "Set Menu", Pass "Serve Orders" (F), Ledger "Open Ledger".<br>**Networking:** `Diners` snapshot to all clients; `TavernState` to the owner at 1 Hz. |
+| `TavernBuilder` | `Base()`/`SIZE` exported, plus a `MenuBoard` station part (`Assets.Props.MenuBoard`). `Assets.Props.Customer` was added. |
+| `GuildService` | Wages moved out of the 10 s upkeep into `PayWages` (called at day end). `Today()` was removed. |
+| Migration v3 | Resets `lastPaidDay` (the old `os.time()//720` scale would have blocked wages forever). Tested. The new `tavern.day/clock/today/last` fields come from `Reconcile` (ProfileStore's is deep, which I checked). |
+| `Net.Contract` | Added `Diners`, `TavernState`, `MenuSet`, `PriceSet`, `ServeDish`, `BuyUpgrade`, `DebugDay`, `DebugCustomer` and `DebugReputation`. |
+| `DebugService` | Handlers for skip to open, end the day (back to prep), spawn by archetype (also used for the critic), and set reputation. |
+| `FieldController` | A second entity set for diners from the `Diners` snapshot, with the same glide interpolation. Customers are tinted by archetype and have no HP bar; the label shows name plus bubble. |
+| `Types` | `TavernData`, `DaySummary` and the real `CustomerDef` shape. |
+
+### 11.3 What's missing (cut off by the usage limit)
+
+1. **`src/client/Controllers/TavernController.luau`. This is the main gap.** It needs:
+   - a HUD day line (phase and countdown from `TavernState`, around (360, 70));
+   - a **Menu** panel (discovered dishes, an on/off toggle that sends the whole list with `MenuSet`, price −5/−1/+1/+5 with `PriceSet`, fair value and stock grade, and a prep-only notice);
+   - a **Pass** panel (orders from `TavernState`, the matching stored dishes per order with a live temperature from `Tavern.dishTemp` and `workspace:GetServerTimeNow()`, sending `ServeDish`; rebuild only when the order keys or dish uids change);
+   - a **Ledger** panel (reputation and tier, today's and the last day's books from the `tavern` slice, upgrade Buy buttons with gold and reputation gates, and what each tier unlocks).
+
+   The server already sends `OpenPanel` "Menu", "Pass" and "Ledger".
+2. **`DebugController` buttons:** skip to open, end day, spawn each archetype, spawn critic, and set reputation (a TextBox). The server side exists.
+3. **Docs:** a README P6 Studio checklist; ARCHITECTURE updates (remote table, `TavernService`, the `Tavern.luau` math, phase status, test list).
+4. **Not reviewed yet:** customer y-height on the floor and seats, and whether the walk from the door clips through tables (models don't collide, so it's only visual); bubble readability; the menu board's face direction.
+5. **The memory note and the commit are up to the user.** Nothing is committed.
+
+### 11.4 Next session
+
+Write `TavernController` plus the debug buttons, then README/ARCHITECTURE, then the type check, build and tests. After that, the user runs the P6 checklist in Studio.

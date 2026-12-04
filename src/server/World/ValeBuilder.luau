@@ -56,6 +56,7 @@ local function inWater(p: Vector3, margin: number): boolean
 end
 
 ValeBuilder.inWater = inWater
+ValeBuilder.BRIDGE_GAP = 12 -- half-width of the dry passage the river volumes leave at the bridge
 
 -- Zone id whose rectangle contains p (nil outside every zone).
 function ValeBuilder.zoneAt(p: Vector3): string?
@@ -170,7 +171,7 @@ function ValeBuilder.build(): { nodes: { Node }, arrival: Vector3, folder: Folde
 	water.Transparency = 0.2
 	water.CanCollide = false
 	local bridge = Layout.bridge
-	local gap = 12
+	local gap = ValeBuilder.BRIDGE_GAP
 	waterBlock(vale, "RiverBlockN", Vector3.new(rv.width, 10, (bridge.Z - gap) - rv.zFrom), CFrame.new(rv.x, 4, (rv.zFrom + bridge.Z - gap) / 2))
 	waterBlock(vale, "RiverBlockS", Vector3.new(rv.width, 10, rv.zTo - (bridge.Z + gap)), CFrame.new(rv.x, 4, (rv.zTo + bridge.Z + gap) / 2))
 	Greybox.asset(vale, "Props.Bridge", CFrame.new(bridge + Vector3.new(0, 2, 0)), Vector3.new(rv.width + 20, 4, 20), function()

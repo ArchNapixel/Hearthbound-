@@ -18,6 +18,13 @@ local W, D, H = 84, 66, 22 -- building width/depth/height
 
 local TavernBuilder = {}
 
+TavernBuilder.SIZE = Vector3.new(W, H, D)
+
+-- The tavern's own frame on a plot (set back a little from the street; -Z faces the street).
+function TavernBuilder.Base(plotCf: CFrame): CFrame
+	return plotCf * CFrame.new(0, 0, 6)
+end
+
 local function station(folder: Instance, cf: CFrame, id: string, size: Vector3, color: Color3, material: Enum.Material, assetName: string?): Part
 	local p = Greybox.part(folder, id, size, cf * CFrame.new(0, size.Y / 2, 0), color, material)
 	p:SetAttribute("Station", id)
@@ -33,7 +40,7 @@ end
 
 function TavernBuilder.build(parent: Instance, plotCf: CFrame, ownerName: string, upgrades: { [string]: boolean }): Model
 	local m = Greybox.model(parent, "Tavern")
-	local base = plotCf * CFrame.new(0, 0, 6) -- set back a little from the street
+	local base = TavernBuilder.Base(plotCf)
 	local function at(x: number, y: number, z: number): CFrame
 		return base * CFrame.new(x, y, z)
 	end
@@ -102,6 +109,8 @@ function TavernBuilder.build(parent: Instance, plotCf: CFrame, ownerName: string
 	station(stations, at(0, 1, 10), "Pass", Vector3.new(30, 4, 4), WOOD, Enum.Material.Wood)
 	station(stations, at(32, 1, -12), "ScryingTable", Vector3.new(8, 4, 8), Color3.fromRGB(70, 80, 140), Enum.Material.Slate)
 	station(stations, at(-32, 1, -20), "Ledger", Vector3.new(4, 4, 3), DARK, Enum.Material.Wood)
+	-- Menu board by the door, facing the street; TavernService writes today's menu on it.
+	station(stations, at(20, 1, -26), "MenuBoard", Vector3.new(10, 8, 1), Color3.fromRGB(45, 40, 35), Enum.Material.Slate, "Props.MenuBoard")
 
 	-- Customer seating: 2 base tables + upgrades.
 	local tables = 2

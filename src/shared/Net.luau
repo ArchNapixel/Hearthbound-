@@ -25,6 +25,8 @@ local Contract: { [string]: Spec } = {
 	OpenPanel = { kind = "Event", dir = "S2C" }, -- (panel: string) server-side prompt opened a UI
 	ExpeditionState = { kind = "Event", dir = "S2C" }, -- (live party summary | false) ~1 Hz while a party is out
 	Field = { kind = "Event", dir = "S2C" }, -- (snapshot) 4 Hz to everyone: pawn + monster positions/HP and hits since the last one
+	Diners = { kind = "Event", dir = "S2C" }, -- (list) 4 Hz to everyone: tavern customers { k, c, n, x, y, z, s }
+	TavernState = { kind = "Event", dir = "S2C" }, -- (state) ~1 Hz to the owner: day, phase, seconds left, orders, today's books
 
 	-- ===== Client -> Server (intents) =====
 	MarketBuy = { kind = "Event", dir = "C2S", rate = 6, args = { "string", "number" } }, -- (ingredientId, units)
@@ -71,6 +73,12 @@ local Contract: { [string]: Spec } = {
 	MapCommand = { kind = "Event", dir = "C2S", rate = 4, args = { "string", "string?", "number?", "number?" } },
 	UseReturnScroll = { kind = "Event", dir = "C2S", rate = 1, args = {} },
 
+	-- ===== Tavern day (P6) =====
+	MenuSet = { kind = "Event", dir = "C2S", rate = 2, args = { "table" } }, -- (dishIds) during prep
+	PriceSet = { kind = "Event", dir = "C2S", rate = 8, args = { "string", "number" } }, -- (dishId, price) during prep
+	ServeDish = { kind = "Event", dir = "C2S", rate = 4, args = { "string", "string" } }, -- (customerKey, dishUid)
+	BuyUpgrade = { kind = "Event", dir = "C2S", rate = 1, args = { "string" } }, -- (upgradeId) at the Ledger
+
 	-- ===== Studio-only debug (DebugService rejects every call outside Studio) =====
 	DebugGold = { kind = "Event", dir = "C2S", rate = 4, args = { "number" } }, -- (amount)
 	DebugGive = { kind = "Event", dir = "C2S", rate = 8, args = { "string", "number", "number", "number" } }, -- (id, qty, quality, freshness 0..1)
@@ -83,6 +91,9 @@ local Contract: { [string]: Spec } = {
 	DebugPartyHp = { kind = "Event", dir = "C2S", rate = 4, args = { "number" } }, -- (+heal / -damage to every standing pawn)
 	DebugInjure = { kind = "Event", dir = "C2S", rate = 2, args = { "number" } }, -- (seconds; 0 heals) every party member
 	DebugConsumable = { kind = "Event", dir = "C2S", rate = 4, args = { "string", "number" } }, -- (consumableId, count)
+	DebugDay = { kind = "Event", dir = "C2S", rate = 2, args = { "string" } }, -- ("open" | "prep": skip to the doors opening / end the day)
+	DebugCustomer = { kind = "Event", dir = "C2S", rate = 2, args = { "string" } }, -- (archetypeId) spawn one now, any phase
+	DebugReputation = { kind = "Event", dir = "C2S", rate = 2, args = { "number" } }, -- (value)
 	ScrapRead = { kind = "Event", dir = "C2S", rate = 2, args = {} },
 }
 

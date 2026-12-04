@@ -65,9 +65,10 @@ function RecipeService.Record(player: Player, result: Cook.Result): Record
 	return out
 end
 
--- Reveals the next hint of an undiscovered dish (optionally limited to a tier). Picks the dish
--- with the fewest hints so clues spread out. Returns the hint text or nil if nothing is left.
-function RecipeService.RevealHint(player: Player, tier: number?): string?
+-- Reveals the next hint of an undiscovered dish (optionally limited to a tier, or one dish id).
+-- Picks the dish with the fewest hints so clues spread out. Returns the hint text or nil if
+-- nothing is left.
+function RecipeService.RevealHint(player: Player, tier: number?, dishId: string?): string?
 	local data = DataService.Get(player)
 	if not data then
 		return nil
@@ -75,7 +76,7 @@ function RecipeService.RevealHint(player: Player, tier: number?): string?
 	local best, bestN = nil, math.huge
 	for _, d in Dishes.list do
 		local n = data.hints[d.id] or 0
-		if not data.journal[d.id] and (tier == nil or d.tier == tier) and n < #d.hints and n < bestN then
+		if not data.journal[d.id] and (tier == nil or d.tier == tier) and (dishId == nil or d.id == dishId) and n < #d.hints and n < bestN then
 			best, bestN = d, n
 		end
 	end

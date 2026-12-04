@@ -17,6 +17,7 @@ local GuildService = require(script.Parent.GuildService)
 local ExpeditionService = require(script.Parent.ExpeditionService)
 local MonsterService = require(script.Parent.MonsterService)
 local Consumables = require(ReplicatedStorage.Shared.Data.Consumables)
+local TavernService = require(script.Parent.TavernService)
 
 local DebugService = {}
 
@@ -172,6 +173,28 @@ function DebugService.Init()
 		data.consumables[id] = math.max(0, (data.consumables[id] or 0) + math.clamp(math.floor(count), -99, 99))
 		DataService.Replicate(player, "consumables")
 		say(player, `{def.name}: {data.consumables[id]}`)
+	end)
+
+	-- P6 tavern day
+	on("DebugDay", function(player, mode: string)
+		if mode == "open" or mode == "prep" then
+			TavernService.DebugDay(player, mode)
+			say(player, if mode == "open" then "Skipped to opening time." else "Day ended; back to prep.")
+		end
+	end)
+
+	on("DebugCustomer", function(player, id: string)
+		if not TavernService.DebugCustomer(player, id) then
+			say(player, "No customer: claim a plot first, check the archetype id, or free a seat.")
+		end
+	end)
+
+	on("DebugReputation", function(player, value: number)
+		local data = DataService.Get(player)
+		if data then
+			TavernService.AddReputation(player, math.clamp(math.floor(value), 0, 100000) - data.reputation)
+			say(player, `Reputation set to {data.reputation}.`)
+		end
 	end)
 end
 

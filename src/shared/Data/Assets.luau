@@ -72,6 +72,8 @@ local Assets = {
 		Dock = 0 :: Entry,
 		Pawn = 0 :: Entry, -- adventurer in the field; a part named "Body" is tinted with the class colour
 		LostPack = 0 :: Entry, -- bag left behind by a party wipe
+		Customer = 0 :: Entry, -- tavern customer; a part named "Body" is tinted with the archetype colour
+		MenuBoard = 0 :: Entry, -- the tavern's menu board (the menu text is drawn on its largest part)
 	},
 
 	-- Trees, rocks and gathering nodes.

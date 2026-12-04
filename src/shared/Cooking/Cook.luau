@@ -700,6 +700,13 @@ function Cook.platingScore(positions: { number }, garnishOk: boolean): number
 	return 0.5 * spread + 0.3 * centred + 0.2 * (if garnishOk then 1 else 0)
 end
 
+-- Serving-temperature score 0..1. Too cold hurts more than too hot (food keeps cooling on
+-- the pass anyway). Also used by customers at the table (Tavern satisfaction).
+function Cook.tempScore(temp: number, ideal: number): number
+	local dT = temp - ideal
+	return 1 - math.min(1, if dT < 0 then -dT / 25 else dT / 60)
+end
+
 function Cook.letter(score: number): string
 	for _, g in Cook.GRADES do
 		if score >= g.min then
@@ -785,9 +792,7 @@ function Cook.evaluate(dishes: { DishDef }, plated: { Plated }, positions: { num
 		-- Uneven cuts cook unevenly: consistency scales doneness accuracy.
 		parts.doneness = m.doneness * (0.7 + 0.3 * consSum / n)
 		parts.flavor = m.flavorSim
-		-- Too cold hurts more than too hot (food keeps cooling on the pass anyway).
-		local dT = plateTemp - m.dish.serveTemp
-		parts.temp = 1 - math.min(1, if dT < 0 then -dT / 25 else dT / 60)
+		parts.temp = Cook.tempScore(plateTemp, m.dish.serveTemp)
 	else
 		local ok = 0
 		for _, p in plated do

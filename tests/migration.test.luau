@@ -16,11 +16,16 @@ local v1 = {
 	},
 	dishes = { { uid = "d1", dish = "root_stew", cookedAt = 5000, value = 26 } },
 }
-assert(Migrations.run(v1, uid) == 1, "one step from v1")
+assert(Migrations.run(v1, uid) == 2, "two steps from v1")
 assert(v1.version == Migrations.CURRENT)
 assert(v1.pantry[1].uid == "u1", "missing uid assigned")
 assert(v1.pantry[2].uid == "keep-me", "existing uid preserved")
 assert(v1.dishes[1].platedAt == 5000 and v1.dishes[1].servedTemp == 22, "dish fields backfilled")
+
+-- v2 -> v3: wage days move to the tavern-day counter.
+local v2 = { version = 2, pantry = {}, dishes = {}, roster = { { id = "a1", lastPaidDay = 2450000 } } }
+assert(Migrations.run(v2, uid) == 1, "one step from v2")
+assert(v2.roster[1].lastPaidDay == 0, "old wall-clock wage day reset")
 
 -- Re-running is a no-op.
 assert(Migrations.run(v1, uid) == 0)

@@ -1,7 +1,8 @@
 --!strict
 -- Guild Hall: recruit board (4 candidates, 20-min refresh, seeded per player), hiring, roster (max 8),
 -- the single active party (max 4), stat points, perks, equipment, the starter-gear Quartermaster,
--- and bench upkeep (wages, stamina/morale/hunger recovery, quitting at 0 morale).
+-- bench upkeep (stamina/morale/hunger recovery, quitting at 0 morale), and wages, which
+-- TavernService charges at the end of each tavern day (PayWages).
 -- Injuries (P5): injuredUntil is a timestamp; benching rescales the remaining time (faster
 -- recovery) and a restorative dish (soups/stews) cuts it by a grade-based share.
 
@@ -24,7 +25,6 @@ local InventoryService = require(script.Parent.InventoryService)
 type Profile = Types.PlayerProfile
 
 local BOARD_SECONDS = 20 * 60
-local DAY_SECONDS = 12 * 60 -- one tavern day (wages are charged once per day you are online)
 local MAX_ROSTER = 8
 local MAX_PARTY = 4
 local MAX_GEAR = 60
@@ -57,10 +57,6 @@ local function randomRng(r: Random): Adv.Rng
 	return function()
 		return r:NextNumber()
 	end
-end
-
-function GuildService.Today(): number
-	return os.time() // DAY_SECONDS
 end
 
 function GuildService.GearOf(data: Profile): (string) -> Types.Gear?
@@ -172,7 +168,6 @@ end
 -- ===== Bench upkeep =====
 
 local function upkeep(player: Player, data: Profile)
-	local today = GuildService.Today()
 	local changed = false
 	for i = #data.roster, 1, -1 do
 		local a = data.roster[i]
@@ -183,15 +178,6 @@ local function upkeep(player: Player, data: Profile)
 			a.morale = math.min(100, a.morale + 1)
 			changed = true
 		end
-		if a.lastPaidDay < today then
-			a.lastPaidDay = today
-			if DataService.AddGold(player, -a.wage) then
-				changed = true
-			else
-				a.morale = math.max(0, a.morale - 20)
-				notify(player, `Couldn't pay {a.name}'s wage ({a.wage}g). Morale drops!`, "bad")
-			end
-		end
 		if a.morale <= 0 and not GuildService.IsBusy(data, a.id) then
 			GuildService.RemoveAdventurer(data, a.id)
 			notify(player, `{a.name} lost heart and quit your guild.`, "bad")
@@ -201,6 +187,25 @@ local function upkeep(player: Player, data: Profile)
 	if changed then
 		GuildService.Push(player)
 	end
+end
+
+-- Day-end wages (called by TavernService when a tavern day ends). Unpaid adventurers lose 20
+-- morale. Returns the gold paid.
+function GuildService.PayWages(player: Player, data: Profile, day: number): number
+	local paid = 0
+	for _, a in data.roster do
+		if a.lastPaidDay < day then
+			a.lastPaidDay = day
+			if DataService.AddGold(player, -a.wage) then
+				paid += a.wage
+			else
+				a.morale = math.max(0, a.morale - 20)
+				notify(player, `Couldn't pay {a.name}'s wage ({a.wage}g). Morale drops!`, "bad")
+			end
+		end
+	end
+	GuildService.Push(player)
+	return paid
 end
 
 -- Removes an adventurer and unequips their gear (gear stays in the bag).
@@ -246,7 +251,7 @@ function GuildService.Init()
 				a.equipment[if slotName == "Accessory" then "Accessory1" else slotName] = g.uid
 			end
 		end
-		a.lastPaidDay = GuildService.Today()
+		a.lastPaidDay = data.tavern.day - 1 -- first wage at the end of today
 		table.insert(data.roster, a)
 		if #data.party < MAX_PARTY and not data.expedition then
 			table.insert(data.party, a.id)
