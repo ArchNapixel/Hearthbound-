@@ -89,8 +89,15 @@ end
 
 -- Greybox node visuals by model name. Returns the model and the "marker" part that dims while
 -- the node regrows.
+-- Nodes without a greybox of their own borrow a look-alike's until their Blender art exists.
+local GREYBOX_LIKE: { [string]: string } = {
+	RootPatch = "Cress", HazelBush = "Bush", PheasantBrush = "Warren", Blackthorn = "Bush",
+	TrufflePatch = "Mushrooms", BoarWallow = "Warren", LakeDock = "Dock", MoonleafGlade = "Cress", IronbarkTree = "OakTree",
+}
+
 local function greyboxNode(parent: Instance, model: string, pos: Vector3): (Model, BasePart)
 	local m = Greybox.model(parent, model)
+	model = GREYBOX_LIKE[model] or model
 	local marker: BasePart
 	if model == "Bush" then
 		marker = Greybox.part(m, "Marker", Vector3.new(5, 4, 5), CFrame.new(pos + Vector3.new(0, 2, 0)), Color3.fromRGB(80, 150, 70), Enum.Material.Grass, Enum.PartType.Ball)
@@ -164,7 +171,7 @@ local function nodeModel(parent: Instance, model: string, pos: Vector3): (Instan
 			return dock, dock
 		end
 	end
-	local box = NODE_BOX[model] or Vector3.new(5, 4, 5)
+	local box = NODE_BOX[GREYBOX_LIKE[model] or model] or Vector3.new(5, 4, 5)
 	local marker: Instance? = nil
 	local root = AssetLoader.Place(parent, if model == "Dock" then "Props.Dock" else "Nature." .. model, CFrame.new(pos + Vector3.new(0, box.Y / 2, 0)), box, function()
 		local m, mk = greyboxNode(parent, model, pos)
@@ -340,6 +347,9 @@ function ValeBuilder.build(): { nodes: { Node }, arrival: Vector3, folder: Folde
 					local pos: Vector3? = nil
 					if spec.placement == "fishing" then
 						pos = Layout.fishingSpots[n]
+					elseif spec.placement == "lake" then -- evenly round the Old Grove lake shore
+						local a = (n / spec.count) * 2 * math.pi
+						pos = Layout.lake.center + Vector3.new(math.cos(a), 0, math.sin(a)) * (Layout.lake.radius + 8)
 					elseif spec.placement == "river" then
 						for _ = 1, 30 do
 							local side = if rng:NextNumber() < 0.5 then -1 else 1

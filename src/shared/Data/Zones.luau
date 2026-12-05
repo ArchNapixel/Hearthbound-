@@ -4,7 +4,7 @@
 -- banks, "fishing" = WorldLayout fishing spots). kind maps to a party focus (Hunt/Forage/Fish/Chop).
 -- lighting is applied on the client by ZoneLightingController when a player is inside the zone.
 -- monsters: kinds (Data/Monsters ids) MonsterService spawns near parties in the zone, up to cap alive.
--- PvP flags are read in P7; Old Grove nodes and monsters arrive with Tier 3 in P9.
+-- PvP flags are read in P7. New nodes go at the END of a zone's list: node ids are <zone>:<index>:<n>.
 
 export type NodeSpec = { kind: string, loot: string, count: number, respawn: number, placement: string?, model: string }
 export type Lighting = { clockTime: number, brightness: number, ambient: Color3, outdoorAmbient: Color3, density: number, haze: number, color: Color3, decay: Color3 }
@@ -33,6 +33,8 @@ local list: { Zone } = {
 			{ kind = "Forage", loot = "meadow_herbs", count = 26, respawn = 75, model = "Bush" },
 			{ kind = "Hunt", loot = "meadow_warren", count = 10, respawn = 120, model = "Warren" },
 			{ kind = "Chop", loot = "apple_tree", count = 14, respawn = 150, model = "AppleTree" },
+			{ kind = "Forage", loot = "field_roots", count = 12, respawn = 90, model = "RootPatch" },
+			{ kind = "Forage", loot = "hazel_thicket", count = 10, respawn = 100, model = "HazelBush" },
 		},
 		monsters = { cap = 4, kinds = { "slime" } },
 	},
@@ -45,6 +47,8 @@ local list: { Zone } = {
 			{ kind = "Forage", loot = "beehive", count = 7, respawn = 180, model = "Beehive" },
 			{ kind = "Hunt", loot = "deer_trail", count = 7, respawn = 200, model = "DeerTrail" },
 			{ kind = "Chop", loot = "oak_tree", count = 18, respawn = 160, model = "OakTree" },
+			{ kind = "Hunt", loot = "pheasant_brush", count = 8, respawn = 160, model = "PheasantBrush" },
+			{ kind = "Forage", loot = "blackthorn", count = 12, respawn = 100, model = "Blackthorn" },
 		},
 		monsters = { cap = 6, kinds = { "wolf", "giant_wasp" } },
 	},
@@ -59,11 +63,17 @@ local list: { Zone } = {
 		monsters = { cap = 4, kinds = { "river_crab" } },
 	},
 	{
-		id = "OldGrove", name = "Old Grove", tier = 3, levels = { 18, 30 }, safe = false, dispatchable = false,
+		id = "OldGrove", name = "Old Grove", tier = 3, levels = { 18, 30 }, safe = false, dispatchable = true,
 		lighting = { clockTime = 17.8, brightness = 0.8, ambient = Color3.fromRGB(40, 35, 55), outdoorAmbient = Color3.fromRGB(60, 55, 80), density = 0.6, haze = 3, color = Color3.fromRGB(120, 110, 150), decay = Color3.fromRGB(60, 50, 80) },
 		trees = 26, treeScale = { 3, 4.5 }, treeColor = Color3.fromRGB(40, 60, 50), treeAsset = "Nature.AncientTree",
-		nodes = {},
-		monsters = { cap = 0, kinds = {} },
+		nodes = {
+			{ kind = "Forage", loot = "truffle_patch", count = 8, respawn = 200, model = "TrufflePatch" },
+			{ kind = "Hunt", loot = "boar_wallow", count = 5, respawn = 240, model = "BoarWallow" },
+			{ kind = "Fish", loot = "black_lake", count = 4, respawn = 120, placement = "lake", model = "LakeDock" },
+			{ kind = "Forage", loot = "moonleaf_glade", count = 10, respawn = 150, model = "MoonleafGlade" },
+			{ kind = "Chop", loot = "ironbark_tree", count = 10, respawn = 200, model = "IronbarkTree" },
+		},
+		monsters = { cap = 5, kinds = { "grove_wisp", "mossback_bear" } },
 	},
 }
 

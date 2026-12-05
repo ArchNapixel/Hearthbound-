@@ -53,6 +53,15 @@ Stations may include a BasePart named `Glow` (heat indicator / food surface). Th
 - [ ] `Nature.Beehive`
 - [ ] `Nature.DeerTrail`
 - [ ] `Nature.Cress`
+- [ ] `Nature.RootPatch`: Meadow wild-parsnip patch, ~6×0.6×6 footprint, a few leafy tops
+- [ ] `Nature.HazelBush`: Meadow hazel thicket, ~5×4×5, nut clusters
+- [ ] `Nature.PheasantBrush`: Whisperwood brush with a nest, ~7×1.6×7
+- [ ] `Nature.Blackthorn`: Whisperwood thorny shrub with blue-black sloes, ~5×4×5
+- [ ] `Nature.TrufflePatch`: Old Grove disturbed earth under roots, ~5×2.5×4
+- [ ] `Nature.BoarWallow`: Old Grove mud wallow, ~7×1.6×7
+- [ ] `Nature.LakeDock`: Old Grove small eel-fishing jetty on the black lake, ~14×4.4×8 (largest part hosts the prompt)
+- [ ] `Nature.MoonleafGlade`: Old Grove pale glowing leaves, ~6×0.6×6
+- [ ] `Nature.IronbarkTree`: Old Grove dark, iron-grey choppable tree, ~18×34.5×18
 
 ## Thornwood Vale (Blender pipeline)
 
@@ -196,6 +205,8 @@ Design in `INTERIOR_DESIGN.md`, placement in `src/shared/Data/TavernLayout.luau`
 - [ ] `Monsters.Wolf`
 - [ ] `Monsters.GiantWasp`
 - [ ] `Monsters.RiverCrab`
+- [ ] `Monsters.GroveWisp`: Old Grove, small floating glowing wisp, ~2.5 studs, AnimationController-ready
+- [ ] `Monsters.MossbackBear`: Old Grove, big bear with moss on its back, ~5×5×8
 - [ ] `Monsters.ThornbackBoar`
 
 ## Food

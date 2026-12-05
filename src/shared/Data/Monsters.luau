@@ -70,6 +70,27 @@ local list: { Def } = {
 		},
 		greybox = { size = Vector3.new(5, 2, 4), color = Color3.fromRGB(200, 80, 60), shape = "Block" },
 	},
+	-- Old Grove (T3). Curve: hp ~ 11*level + 15, attack ~ 1.3*level + 4.
+	{
+		id = "grove_wisp", name = "Grove Wisp", asset = "Monsters.GroveWisp", level = 20,
+		hp = 190, attack = 30, defense = 8, crit = 0.12, dodge = 0.28, speed = 17, aggro = 30, leash = 100, interval = 1.5, xp = 80,
+		drops = {
+			{ kind = "Ingredient", id = "wisp_nectar", chance = 0.7, min = 1, max = 1 },
+			{ kind = "Material", id = "wisp_dust", chance = 0.4, min = 1, max = 1 },
+			{ kind = "Consumable", id = "recipe_scrap", chance = 0.12, min = 1, max = 1 },
+		},
+		greybox = { size = Vector3.new(2.5, 2.5, 2.5), color = Color3.fromRGB(170, 230, 255), shape = "Ball" },
+	},
+	{
+		id = "mossback_bear", name = "Mossback Bear", asset = "Monsters.MossbackBear", level = 26,
+		hp = 360, attack = 38, defense = 24, crit = 0.06, dodge = 0.02, speed = 9, aggro = 24, leash = 90, interval = 2.4, xp = 110,
+		drops = {
+			{ kind = "Ingredient", id = "bear_haunch", chance = 0.85, min = 1, max = 2 },
+			{ kind = "Material", id = "bear_pelt", chance = 0.5, min = 1, max = 1 },
+			{ kind = "Consumable", id = "recipe_scrap", chance = 0.1, min = 1, max = 1 },
+		},
+		greybox = { size = Vector3.new(5, 5, 8), color = Color3.fromRGB(70, 100, 60), shape = "Block" },
+	},
 }
 
 -- Display names for crafting materials (stored in profile.materials; the Blacksmith uses them in P9).
@@ -79,6 +100,8 @@ local materials: { [string]: string } = {
 	wolf_fang = "Wolf Fang",
 	wasp_stinger = "Wasp Stinger",
 	crab_shell = "Crab Shell",
+	wisp_dust = "Wisp Dust",
+	bear_pelt = "Mossback Pelt",
 }
 
 local byId: { [string]: Def } = {}

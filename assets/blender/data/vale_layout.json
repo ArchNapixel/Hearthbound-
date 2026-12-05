@@ -316,6 +316,20 @@
           "loot": "apple_tree",
           "model": "AppleTree",
           "respawn": 150
+        },
+        {
+          "count": 12,
+          "kind": "Forage",
+          "loot": "field_roots",
+          "model": "RootPatch",
+          "respawn": 90
+        },
+        {
+          "count": 10,
+          "kind": "Forage",
+          "loot": "hazel_thicket",
+          "model": "HazelBush",
+          "respawn": 100
         }
       ],
       "safe": true,
@@ -401,6 +415,20 @@
           "loot": "oak_tree",
           "model": "OakTree",
           "respawn": 160
+        },
+        {
+          "count": 8,
+          "kind": "Hunt",
+          "loot": "pheasant_brush",
+          "model": "PheasantBrush",
+          "respawn": 160
+        },
+        {
+          "count": 12,
+          "kind": "Forage",
+          "loot": "blackthorn",
+          "model": "Blackthorn",
+          "respawn": 100
         }
       ],
       "safe": false,
@@ -490,7 +518,7 @@
       "trees": 40
     },
     {
-      "dispatchable": false,
+      "dispatchable": true,
       "id": "OldGrove",
       "levels": [
         18,
@@ -523,11 +551,51 @@
         ]
       },
       "monsters": {
-        "cap": 0,
-        "kinds": {}
+        "cap": 5,
+        "kinds": [
+          "grove_wisp",
+          "mossback_bear"
+        ]
       },
       "name": "Old Grove",
-      "nodes": {},
+      "nodes": [
+        {
+          "count": 8,
+          "kind": "Forage",
+          "loot": "truffle_patch",
+          "model": "TrufflePatch",
+          "respawn": 200
+        },
+        {
+          "count": 5,
+          "kind": "Hunt",
+          "loot": "boar_wallow",
+          "model": "BoarWallow",
+          "respawn": 240
+        },
+        {
+          "count": 4,
+          "kind": "Fish",
+          "loot": "black_lake",
+          "model": "LakeDock",
+          "placement": "lake",
+          "respawn": 120
+        },
+        {
+          "count": 10,
+          "kind": "Forage",
+          "loot": "moonleaf_glade",
+          "model": "MoonleafGlade",
+          "respawn": 150
+        },
+        {
+          "count": 10,
+          "kind": "Chop",
+          "loot": "ironbark_tree",
+          "model": "IronbarkTree",
+          "respawn": 200
+        }
+      ],
       "safe": false,
       "tier": 3,
       "treeAsset": "Nature.AncientTree",

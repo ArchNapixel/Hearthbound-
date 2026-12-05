@@ -195,6 +195,15 @@ local Assets = {
 		Beehive = 0 :: Entry,
 		DeerTrail = 0 :: Entry,
 		Cress = 0 :: Entry,
+		RootPatch = 0 :: Entry, -- Meadow: wild parsnips
+		HazelBush = 0 :: Entry, -- Meadow: hazelnuts
+		PheasantBrush = 0 :: Entry, -- Whisperwood: pheasants + eggs
+		Blackthorn = 0 :: Entry, -- Whisperwood: sloes
+		TrufflePatch = 0 :: Entry, -- Old Grove
+		BoarWallow = 0 :: Entry, -- Old Grove: golden boar
+		LakeDock = 0 :: Entry, -- Old Grove: eel fishing on the black lake
+		MoonleafGlade = 0 :: Entry, -- Old Grove
+		IronbarkTree = 0 :: Entry, -- Old Grove
 	},
 
 	-- Thornwood Vale tiles, landmarks and scatter props (see VALE_ASSETS above). 0 = greybox / not placed yet.
@@ -213,6 +222,8 @@ local Assets = {
 		Wolf = 0 :: Entry,
 		GiantWasp = 0 :: Entry,
 		RiverCrab = 0 :: Entry,
+		GroveWisp = 0 :: Entry,
+		MossbackBear = 0 :: Entry,
 		ThornbackBoar = 0 :: Entry,
 	},
 
