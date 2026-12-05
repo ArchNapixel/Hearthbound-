@@ -185,7 +185,7 @@ An item's method is whichever it spent the most time in (`Cook.dominantMethod`).
 
 ## 7. Discovery and the Journal
 
-There is no recipe list. Each served dish is matched against all 26 archetypes in `Dishes.luau`:
+There is no recipe list. Each served dish is matched against all 66 archetypes in `Dishes.luau`:
 
 - **Matching:**
   - Each component is greedily assigned to a dish requirement (matched by `ingredient` or `category`), weighted by method similarity: Sear≈Sauté 0.6, Boil≈Simmer 0.7, Roast≈Bake 0.9.
@@ -201,10 +201,12 @@ There is no recipe list. Each served dish is matched against all 26 archetypes i
   - Customer requests in the tavern.
   - Recipe scraps: dropped by monsters (8-12%), each reveals a hint for any tier (`ScrapRead`).
 
-**The 26 dishes:**
+**The 26 hand-tuned dishes** (ids are save keys: never rename them):
 - **Tier 1:** seared_rabbit, root_stew, fried_egg, herb_potatoes, rabbit_stew, garlic_rabbit, bramble_compote, apple_crumble, meadow_salad, fried_rabbit
 - **Tier 2:** butter_mushrooms, mushroom_soup, venison_steak, venison_braise, honey_venison, pan_trout, crayfish_boil, smoked_trout, watercress_soup, honey_cake, crab_cakes
 - **Tier 3:** truffle_eggs, roast_boar, smoked_eel, grove_stew, venison_rare_truffle
+
+**The 40 generated Vale dishes** (Recipe Book Part 3) sit between the `GENERATED` markers in `Dishes.luau`. Don't edit them by hand: change the table in `docs/recipe_book/03_Thornwood_Vale.md`, then run `python tools/gen_dishes.py docs/recipe_book/03_Thornwood_Vale.md` (pass every part you want built). It computes flavour, base price, `restorative` and hints 1–2 with the rules in Part 2 §2.
 
 Soups and stews flagged `restorative` shorten an injured adventurer's recovery when fed to them, by a grade-based share (`GuildService`).
 
@@ -234,6 +236,6 @@ Soups and stews flagged `restorative` shorten an injured adventurer's recovery w
 ## 10. Changing cooking: checklist
 
 1. Change the data or `Cook.luau`/`Tavern.luau`, keeping them pure.
-2. Run the tests: `luau tests/cook.test.luau` and `luau tests/tavern.test.luau`.
+2. Run the tests: `luau tests/cook.test.luau`, `luau tests/dishes.test.luau` (every dish reachable, methods possible, near-collisions listed) and `luau tests/tavern.test.luau`.
 3. If it changes what a station looks like or needs a new model, follow `CLAUDE.md` (Blender preset list + `Assets.luau` entry).
 4. **Update this file** in the same change, and keep the numbers in sync.
