@@ -349,3 +349,7 @@ BUILDERS = {
     "Porch": (porch, 2000),
     "YardGate": (yard_gate, WALL_TRIS),
 }
+
+from tavern.interior import BUILDERS as INTERIOR  # noqa: E402  (furniture and decor, INTERIOR_DESIGN.md)
+
+BUILDERS.update(INTERIOR)

@@ -9,7 +9,7 @@ import math
 import os
 
 from geo import M, Geo, box
-from tavern import kit
+from tavern import kit, stations
 from vale import build_vale
 
 PATH = os.path.join(os.path.dirname(__file__), "..", "data", "tavern_layout.json")
@@ -36,6 +36,20 @@ def build(coll, make_asset):
         z = 1 + data["STOREY"] * e["storey"]
         o = build_vale.instance(coll, out["lib"][name], name, e["x"], -e["z"], z, math.radians(e["rot"]) + math.pi, 1.0)
         out["placed"].append(o)
+    for i in range(4):  # dining tables + chairs (TavernBuilder.tableAt; the count follows the seat upgrades)
+        x, z = -24 + i * 14, -4
+        for name, dz in (("DiningTable", 0), ("Chair", -5)):
+            if name not in out["lib"]:
+                out["lib"][name] = make_asset(name, lib)
+            out["placed"].append(build_vale.instance(coll, out["lib"][name], name, x, -(z + dz), 1, math.pi, 1.0))
+    out["stations"] = {}
+    for name, x, z, rot in stations.PLACES:  # stations front -y = the cook side (Roblox -Z), hence the half turn
+        if name not in out["stations"]:
+            out["stations"][name] = make_asset(name, lib)
+        out["placed"].append(build_vale.instance(coll, out["stations"][name], name, x, -z, 1, math.radians(rot) + math.pi, 1.0))
+    for name in stations.BUILDERS:
+        if name not in out["stations"]:
+            out["stations"][name] = make_asset(name, lib)
     for name in kit.BUILDERS:  # every piece gets exported, placed or not
         if name not in out["lib"]:
             out["lib"][name] = make_asset(name, lib)

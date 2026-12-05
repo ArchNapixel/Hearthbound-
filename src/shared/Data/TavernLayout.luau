@@ -86,6 +86,41 @@ add("Stairs", 39, 0, 0, 0) -- z -12..12, up toward the back
 add("StairRope", 39, -13, 0, 0)
 add("Porch", 0, -D2, 0, 0)
 
+-- Interior furniture and decor (INTERIOR_DESIGN.md). Dining tables and chairs are not here: their count
+-- follows the seat upgrades (TavernBuilder.tableAt). Keep clear: the customers' aisle (z -31, x 0..-17),
+-- the gaps beside the table columns, the kitchen doorway (x -39), the Pass and the back door (x 33).
+-- Wall-backed rot: west wall 90, east wall -90, front wall 0, back wall 180; partition: 180 dining side, 0 kitchen side.
+-- Dining room
+add("Rug", -32, -12, 0, 0) -- in front of the hearth
+add("Armchair", -31, -15, -90, 0)
+add("Armchair", -31, -9, -90, 0)
+add("Trophy", -W2, -12, 90, 0)
+add("Dresser", -27, 12, 180, 0)
+add("KegRack", 25, 12, 180, 0)
+add("BarrelStack", 37, -31, 0, 0)
+add("Planter", -39, -33, 0, 0)
+add("Planter", 33, -17, 0, 0)
+add("WallShelf", -27, -D2, 0, 0)
+add("WallShelf", 27, -D2, 0, 0)
+add("Tapestry", W2, -21, -90, 0)
+add("Tapestry", -W2, -3, 90, 0)
+for _, x in { -24, 0, 24 } do
+	add("Chandelier", x, -12, 0, 0)
+end
+-- Kitchen
+add("Lantern", 0, 24, 0, 0)
+add("KitchenShelf", -18, D2, 180, 0)
+add("KitchenShelf", 21, D2, 180, 0)
+add("KitchenShelf", -27, 12, 0, 0)
+add("KitchenShelf", 27, 12, 0, 0)
+add("PotRack", -6, 27, 0, 0) -- over the pans and pot
+add("HerbHang", -30, 22, 0, 0)
+add("HerbHang", 30, 22, 0, 0)
+add("WashTub", -W2, 22, 90, 0)
+add("Crates", 38, 17, 0, 0)
+add("Barrel", 39, 24, 0, 0)
+add("SackPile", 39, 32, 0, 0)
+
 return {
 	SIZE = Vector3.new(W2 * 2, 58, D2 * 2),
 	STOREY = 16,

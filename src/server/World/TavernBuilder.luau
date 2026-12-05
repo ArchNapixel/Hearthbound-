@@ -27,11 +27,15 @@ local STONE = Color3.fromRGB(135, 130, 122)
 local TEAL = Color3.fromRGB(48, 118, 128)
 local PLANK = Color3.fromRGB(150, 108, 70)
 local LIT = Color3.fromRGB(255, 200, 120)
+local RUG = Color3.fromRGB(150, 50, 45)
+local IRON = Color3.fromRGB(55, 55, 60)
+local GREEN = Color3.fromRGB(80, 130, 60)
+local SACK = Color3.fromRGB(200, 180, 140)
 
 type Box = { cf: CFrame, size: Vector3, wedge: boolean?, hidden: boolean?, color: Color3? }
 -- size/offset: the art's box, from the piece's anchor. solids (default: the whole box) and glow are
--- relative to that box's centre.
-type Piece = { size: Vector3, offset: CFrame, color: Color3, material: Enum.Material?, solids: { Box }?, glow: { Box }? }
+-- relative to that box's centre. ghost: walk-through (hanging, wall-hung and floor-flat decor).
+type Piece = { size: Vector3, offset: CFrame, color: Color3, material: Enum.Material?, solids: { Box }?, glow: { Box }?, ghost: boolean? }
 
 local function C(x: number, y: number, z: number): CFrame
 	return CFrame.new(x, y, z)
@@ -100,6 +104,39 @@ local PIECES: { [string]: Piece } = {
 		solids = { { cf = C(-11.5, -0.5, -3.5), size = V(1, 13, 1) }, { cf = C(11.5, -0.5, -3.5), size = V(1, 13, 1) }, { cf = C(0, 6.5, 0), size = V(24, 1, 8), color = TEAL } },
 		glow = { { cf = C(8, 2.5, -3.5), size = V(1, 1.5, 1) } },
 	},
+
+	-- Interior furniture and decor (INTERIOR_DESIGN.md). Free-standing pieces are centred on their anchor;
+	-- wall-backed ones have their back (-Z) on the wall line, so they sit 0.75 + depth/2 into the room.
+	-- Front = +Z. Ceiling is 15 above the anchor.
+	DiningTable = { size = V(6, 3, 6), offset = C(0, 1.5, 0), color = WOOD, material = Enum.Material.Wood, glow = { { cf = C(0, 2, 0), size = V(0.4, 1, 0.4) } } },
+	-- On the Seat part; faces its table (+Z).
+	Chair = { size = V(3, 5, 3), offset = C(0, 2.5, 0), color = DARK, ghost = true, solids = { { cf = C(0, 0.5, -1.25), size = V(3, 4, 0.5) } } },
+	Rug = { size = V(8, 0.2, 10), offset = C(0, 0.1, 0), color = RUG, material = Enum.Material.Fabric, ghost = true },
+	Armchair = {
+		size = V(4, 5, 4),
+		offset = C(0, 2.5, 0),
+		color = RUG,
+		material = Enum.Material.Fabric,
+		solids = { { cf = C(0, -1.5, 0), size = V(4, 2, 4) }, { cf = C(0, 1, -1.5), size = V(4, 3, 1) } },
+	},
+	Dresser = { size = V(10, 9, 3), offset = C(0, 4.5, 2.25), color = WOOD, material = Enum.Material.Wood },
+	KegRack = { size = V(10, 7, 4), offset = C(0, 3.5, 2.75), color = WOOD, material = Enum.Material.Wood },
+	BarrelStack = { size = V(8, 6, 6), offset = C(0, 3, 0), color = WOOD, material = Enum.Material.Wood },
+	Planter = { size = V(3, 5, 3), offset = C(0, 2.5, 0), color = GREEN, material = Enum.Material.Grass },
+	WallShelf = { size = V(6, 3, 1.5), offset = C(0, 8.5, 1.5), color = WOOD, ghost = true },
+	-- Mounted on the hearth's chimney breast, above the mantel.
+	Trophy = { size = V(6, 4, 1), offset = C(0, 12, 6.25), color = SACK, ghost = true },
+	Tapestry = { size = V(5, 8, 0.3), offset = C(0, 8, 0.9), color = TEAL, material = Enum.Material.Fabric, ghost = true },
+	-- Hanging lights: code adds a PointLight to the Solid.
+	Chandelier = { size = V(5, 5, 5), offset = C(0, 12.5, 0), color = IRON, ghost = true, solids = { { cf = C(0, -1.5, 0), size = V(5, 0.5, 5) } }, glow = { { cf = C(0, -1, 0), size = V(1, 1, 1) } } },
+	Lantern = { size = V(2, 3, 2), offset = C(0, 13.5, 0), color = IRON, ghost = true, glow = { { cf = C(0, -0.5, 0), size = V(1, 1, 1) } } },
+	KitchenShelf = { size = V(8, 3, 1.5), offset = C(0, 9.5, 1.5), color = WOOD, ghost = true },
+	PotRack = { size = V(10, 3, 3), offset = C(0, 12.5, 0), color = IRON, ghost = true },
+	HerbHang = { size = V(3, 3, 1), offset = C(0, 13.5, 0), color = GREEN, ghost = true },
+	SackPile = { size = V(4, 3, 5), offset = C(0, 1.5, 0), color = SACK, material = Enum.Material.Fabric },
+	Crates = { size = V(6, 5, 5), offset = C(0, 2.5, 0), color = WOOD, material = Enum.Material.WoodPlanks },
+	Barrel = { size = V(3, 4, 3), offset = C(0, 2, 0), color = WOOD, material = Enum.Material.Wood },
+	WashTub = { size = V(4, 4, 4), offset = C(0, 2, 2.75), color = WOOD, material = Enum.Material.Wood },
 }
 
 local TavernBuilder = {}
@@ -146,6 +183,9 @@ local function placePiece(parent: Instance, base: CFrame, e: TavernLayout.Entry)
 		if art or s.hidden then
 			p.Transparency = 1
 		end
+		if def.ghost then
+			p.CanCollide = false
+		end
 	end
 	if not art then
 		for _, g in def.glow or {} do
@@ -176,9 +216,17 @@ local function station(folder: Instance, cf: CFrame, id: string, size: Vector3, 
 	local name = assetName or ("Stations." .. id)
 	if AssetLoader.Has(name) then
 		p.Transparency = 1
-		AssetLoader.Place(p, name, p.CFrame, size, function()
+		local art = AssetLoader.Place(p, name, p.CFrame, size, function()
 			return p
 		end)
+		ArtPlacer.decorate(art, false) -- the root part stays the collider
+		-- The Blender pipeline names the heat plate "<Name>_Heat" (object names must be unique there).
+		for _, d in art:GetDescendants() do
+			if d:IsA("BasePart") and string.sub(d.Name, -5) == "_Heat" then
+				d.Name = "Glow"
+				d.Material = Enum.Material.Neon
+			end
+		end
 	end
 	return p
 end
@@ -194,7 +242,17 @@ function TavernBuilder.build(parent: Instance, plotCf: CFrame, ownerName: string
 	local shell = Greybox.model(m, "Shell")
 	local pieces: { [string]: Model } = {}
 	for _, e in TavernLayout.list do
-		pieces[e.piece] = placePiece(shell, base, e)
+		local pm = placePiece(shell, base, e)
+		pieces[e.piece] = pm
+		-- Warm interior light from the hanging chandeliers (dining) and lantern (kitchen).
+		if e.piece == "Chandelier" or e.piece == "Lantern" then
+			local l = Instance.new("PointLight")
+			l.Color = Color3.fromRGB(255, 170, 90)
+			l.Range = 34
+			l.Brightness = 1.4
+			l.Shadows = true
+			l.Parent = pm:FindFirstChild("Solid")
+		end
 	end
 	Greybox.sign(m, ownerName .. "'s Tavern", (base * CFrame.new(-W / 2 + 6, 0, -D / 2 - 6)).Position, base.LookVector, Color3.fromRGB(110, 60, 40))
 	local closed = Greybox.part(m, "ClosedSign", Vector3.new(4, 1.5, 0.2), at(39, 5.5, -13.4), DARK, Enum.Material.Wood)
@@ -226,21 +284,6 @@ function TavernBuilder.build(parent: Instance, plotCf: CFrame, ownerName: string
 	smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1) })
 	smoke.Color = ColorSequence.new(Color3.fromRGB(110, 110, 110))
 	smoke.Parent = top
-
-	-- Warm interior light: three over the dining room, one in the kitchen (ceiling at y 17).
-	for _, pos in { Vector3.new(-24, 15, -12), Vector3.new(0, 15, -12), Vector3.new(24, 15, -12), Vector3.new(0, 15, 24) } do
-		local x, z = pos.X, pos.Z
-		local lampInst = Greybox.asset(m, "Props.Lamp", at(x, 15, z), Vector3.new(1.5, 1.5, 1.5), function()
-			return Greybox.part(m, "Lamp", Vector3.new(1.5, 1.5, 1.5), at(x, 15, z), Color3.fromRGB(255, 190, 110), Enum.Material.Neon)
-		end)
-		local lamp = AssetLoader.LargestPart(lampInst)
-		local l = Instance.new("PointLight")
-		l.Color = Color3.fromRGB(255, 170, 90)
-		l.Range = 34
-		l.Brightness = 1.4
-		l.Shadows = true
-		l.Parent = lamp
-	end
 
 	-- Kitchen line along the back wall
 	local stations = Instance.new("Folder")
@@ -299,9 +342,8 @@ function TavernBuilder.build(parent: Instance, plotCf: CFrame, ownerName: string
 	seats.Parent = m
 	for i = 1, tables do
 		local x, z = TavernBuilder.tableAt(i)
-		Greybox.asset(m, "Props.Table", at(x, 2.5, z), Vector3.new(6, 3, 6), function()
-			return Greybox.part(m, "Table", Vector3.new(6, 3, 6), at(x, 2.5, z), WOOD, Enum.Material.Wood)
-		end)
+		placePiece(m, base, { piece = "DiningTable", x = x, z = z, rot = 0, storey = 0 })
+		placePiece(m, base, { piece = "Chair", x = x, z = z - 5, rot = 0, storey = 0 })
 		local seat = Instance.new("Seat")
 		seat.Name = "Seat" .. i
 		seat.Anchored = true

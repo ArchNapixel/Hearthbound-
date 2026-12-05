@@ -1637,6 +1637,202 @@
         "storey": 0,
         "x": 0,
         "z": -36
+      },
+      {
+        "piece": "Rug",
+        "rot": 0,
+        "storey": 0,
+        "x": -32,
+        "z": -12
+      },
+      {
+        "piece": "Armchair",
+        "rot": -90,
+        "storey": 0,
+        "x": -31,
+        "z": -15
+      },
+      {
+        "piece": "Armchair",
+        "rot": -90,
+        "storey": 0,
+        "x": -31,
+        "z": -9
+      },
+      {
+        "piece": "Trophy",
+        "rot": 90,
+        "storey": 0,
+        "x": -42,
+        "z": -12
+      },
+      {
+        "piece": "Dresser",
+        "rot": 180,
+        "storey": 0,
+        "x": -27,
+        "z": 12
+      },
+      {
+        "piece": "KegRack",
+        "rot": 180,
+        "storey": 0,
+        "x": 25,
+        "z": 12
+      },
+      {
+        "piece": "BarrelStack",
+        "rot": 0,
+        "storey": 0,
+        "x": 37,
+        "z": -31
+      },
+      {
+        "piece": "Planter",
+        "rot": 0,
+        "storey": 0,
+        "x": -39,
+        "z": -33
+      },
+      {
+        "piece": "Planter",
+        "rot": 0,
+        "storey": 0,
+        "x": 33,
+        "z": -17
+      },
+      {
+        "piece": "WallShelf",
+        "rot": 0,
+        "storey": 0,
+        "x": -27,
+        "z": -36
+      },
+      {
+        "piece": "WallShelf",
+        "rot": 0,
+        "storey": 0,
+        "x": 27,
+        "z": -36
+      },
+      {
+        "piece": "Tapestry",
+        "rot": -90,
+        "storey": 0,
+        "x": 42,
+        "z": -21
+      },
+      {
+        "piece": "Tapestry",
+        "rot": 90,
+        "storey": 0,
+        "x": -42,
+        "z": -3
+      },
+      {
+        "piece": "Chandelier",
+        "rot": 0,
+        "storey": 0,
+        "x": -24,
+        "z": -12
+      },
+      {
+        "piece": "Chandelier",
+        "rot": 0,
+        "storey": 0,
+        "x": 0,
+        "z": -12
+      },
+      {
+        "piece": "Chandelier",
+        "rot": 0,
+        "storey": 0,
+        "x": 24,
+        "z": -12
+      },
+      {
+        "piece": "Lantern",
+        "rot": 0,
+        "storey": 0,
+        "x": 0,
+        "z": 24
+      },
+      {
+        "piece": "KitchenShelf",
+        "rot": 180,
+        "storey": 0,
+        "x": -18,
+        "z": 36
+      },
+      {
+        "piece": "KitchenShelf",
+        "rot": 180,
+        "storey": 0,
+        "x": 21,
+        "z": 36
+      },
+      {
+        "piece": "KitchenShelf",
+        "rot": 0,
+        "storey": 0,
+        "x": -27,
+        "z": 12
+      },
+      {
+        "piece": "KitchenShelf",
+        "rot": 0,
+        "storey": 0,
+        "x": 27,
+        "z": 12
+      },
+      {
+        "piece": "PotRack",
+        "rot": 0,
+        "storey": 0,
+        "x": -6,
+        "z": 27
+      },
+      {
+        "piece": "HerbHang",
+        "rot": 0,
+        "storey": 0,
+        "x": -30,
+        "z": 22
+      },
+      {
+        "piece": "HerbHang",
+        "rot": 0,
+        "storey": 0,
+        "x": 30,
+        "z": 22
+      },
+      {
+        "piece": "WashTub",
+        "rot": 90,
+        "storey": 0,
+        "x": -42,
+        "z": 22
+      },
+      {
+        "piece": "Crates",
+        "rot": 0,
+        "storey": 0,
+        "x": 38,
+        "z": 17
+      },
+      {
+        "piece": "Barrel",
+        "rot": 0,
+        "storey": 0,
+        "x": 39,
+        "z": 24
+      },
+      {
+        "piece": "SackPile",
+        "rot": 0,
+        "storey": 0,
+        "x": 39,
+        "z": 32
       }
     ]
   }

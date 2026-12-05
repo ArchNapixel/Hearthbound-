@@ -5,7 +5,7 @@ Names match the registry there. Authoring scale doesn't matter: `AssetLoader` fi
 
 ## Stations
 
-Stations may include a BasePart named `Glow` (heat indicator / food surface).
+Stations may include a BasePart named `Glow` (heat indicator / food surface). The Blender pipeline (`assets/blender/tavern/stations.py`) names it `<Name>_Heat`, and `TavernBuilder` renames it to `Glow`. Built 2026-12-05; tick each box once its model is imported into `ServerStorage/Art/Stations` (MenuBoard: `Art/Props`).
 
 - [ ] `Stations.Pan`
 - [ ] `Stations.Pot`
@@ -30,8 +30,6 @@ Stations may include a BasePart named `Glow` (heat indicator / food surface).
 - [ ] `Props.Counter`
 - [ ] `Props.MarketStall`
 - [ ] `Props.SellStall`
-- [ ] `Props.Lamp`
-- [ ] `Props.Table`
 - [ ] `Props.Bridge`
 - [ ] `Props.ArrivalGate`
 - [ ] `Props.Dock`
@@ -166,6 +164,31 @@ Design in `TAVERN_DESIGN.md`, placement in `src/shared/Data/TavernLayout.luau`. 
 - [ ] `Tavern.StairRope`: 6x4x1, rope barrier on two posts (the sign text is code-made)
 - [ ] `Tavern.Porch`: 24x14x8, timber posts, teal awning, sign bracket, lantern `_Glow`
 - [ ] `Tavern.YardGate`: 18x4x1, low fence with a 4-wide walkable gate gap in the middle (plot side yard)
+
+## Tavern interior
+
+Design in `INTERIOR_DESIGN.md`, placement in `src/shared/Data/TavernLayout.luau` (tables and chairs come from `TavernBuilder.tableAt`). Same kit rules as above: front = +Z, wall-backed pieces have their back on -Z, art never collides. Budget < 1.5k tris each. Kitchen stations, Pass, Ledger, Scrying Table and Menu Board are listed under Stations / Props.
+
+- [ ] `Tavern.DiningTable`: 6x3x6, plank table with a lit candle (`_Glow`) and a couple of mugs
+- [ ] `Tavern.Chair`: 3x5x3, wooden chair with a backrest on -Z, facing +Z (its table); non-colliding (the Seat part stays)
+- [ ] `Tavern.Rug`: 8x0.2x10, red woven rug in front of the hearth
+- [ ] `Tavern.Armchair`: 4x5x4, padded red armchair, back on -Z
+- [ ] `Tavern.Dresser`: 10x9x3, Welsh dresser with plates and jugs on open shelves; back on -Z
+- [ ] `Tavern.KegRack`: 10x7x4, cradle with 3 kegs on their sides, taps facing +Z; back on -Z
+- [ ] `Tavern.BarrelStack`: 8x6x6, 3 barrels with one on top, free-standing
+- [ ] `Tavern.Planter`: 3x5x3, pot with a leafy bush
+- [ ] `Tavern.WallShelf`: 6x3x1.5, wall shelf with bottles and mugs, mounted 7 above the floor; back on -Z
+- [ ] `Tavern.Trophy`: 6x4x1, antler mount on a shield board, hung over the hearth's mantel
+- [ ] `Tavern.Tapestry`: 5x8x0.3, teal hanging banner with an emblem
+- [ ] `Tavern.Chandelier`: 5x5x5, iron wheel chandelier with candles (`_Glow`) on a chain to the ceiling
+- [ ] `Tavern.Lantern`: 2x3x2, hanging iron kitchen lantern (`_Glow`)
+- [ ] `Tavern.KitchenShelf`: 8x3x1.5, wall shelf with jars, crocks and spice pots, mounted 8 above the floor
+- [ ] `Tavern.PotRack`: 10x3x3, hanging rack of copper pots and pans
+- [ ] `Tavern.HerbHang`: 3x3x1, bundles of drying herbs and garlic hanging from a beam
+- [ ] `Tavern.SackPile`: 4x3x5, flour and grain sacks
+- [ ] `Tavern.Crates`: 6x5x5, stacked produce crates (vegetables poking out)
+- [ ] `Tavern.Barrel`: 3x4x3, single barrel with a lid
+- [ ] `Tavern.WashTub`: 4x4x4, wooden wash tub on a stand with a bucket; back on -Z
 
 ## Monsters
 

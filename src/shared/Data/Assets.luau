@@ -132,6 +132,10 @@ local TAVERN_ASSETS = {
 	"GroundWall", "GroundWindow", "GroundDoor", "BackDoor", "UpperWall", "UpperWindow", "Corner",
 	"InnerWall", "InnerDoorway", "Hatch", "FloorPlank", "FloorUpper", "RoofSlope", "RoofGable",
 	"RoofRidge", "Dormer", "Hearth", "Chimney", "Stairs", "StairRope", "Porch", "YardGate",
+	-- Interior furniture and decor (INTERIOR_DESIGN.md)
+	"DiningTable", "Chair", "Rug", "Armchair", "Dresser", "KegRack", "BarrelStack", "Planter", "WallShelf",
+	"Trophy", "Tapestry", "Chandelier", "Lantern", "KitchenShelf", "PotRack", "HerbHang", "SackPile",
+	"Crates", "Barrel", "WashTub",
 }
 local Tavern: { [string]: Entry } = {}
 for _, name in TAVERN_ASSETS do
@@ -167,8 +171,6 @@ local Assets = {
 		Counter = 0 :: Entry,
 		MarketStall = 0 :: Entry,
 		SellStall = 0 :: Entry,
-		Lamp = 0 :: Entry,
-		Table = 0 :: Entry,
 		Bridge = 0 :: Entry,
 		ArrivalGate = 0 :: Entry,
 		Dock = 0 :: Entry,

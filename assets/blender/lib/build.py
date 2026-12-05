@@ -31,6 +31,8 @@ from hub import build_hub  # noqa: E402
 from hub import landmarks as hub_landmarks  # noqa: E402
 from tavern import build_tavern  # noqa: E402
 from tavern import kit as tavern_kit  # noqa: E402
+from tavern import interior as tavern_interior  # noqa: E402
+from tavern import stations as tavern_stations  # noqa: E402
 from vale import build_vale, landmarks  # noqa: E402
 from vale.terrain import Vale  # noqa: E402
 
@@ -51,7 +53,7 @@ def targets():
     """Dropdown / CLI targets: whole Vale, each zone, each prop, each landmark. Landmarks go last:
     the add-on's pre-load list stops before them, and Blender stores the choice by position."""
     return (["vale", "hub", "tavern"] + zone_names() + prop_names() + list(landmarks.BUILDERS) + list(hub_landmarks.BUILDERS)
-            + list(tavern_kit.BUILDERS))
+            + list(tavern_kit.BUILDERS) + list(tavern_stations.BUILDERS))
 
 
 def asset_parts(name, V):
@@ -64,6 +66,9 @@ def asset_parts(name, V):
         res = fn(rng)
     elif name in tavern_kit.BUILDERS:
         fn, budget = tavern_kit.BUILDERS[name]
+        res = fn(rng)
+    elif name in tavern_stations.BUILDERS:
+        fn, budget = tavern_stations.BUILDERS[name]
         res = fn(rng)
     else:
         res, budget = importlib.import_module("props." + name).build(rng), PROP_TRIS
@@ -93,7 +98,7 @@ def build(target, coll):
     if target == "vale" or target in data["vale"]["zones"]:
         out = build_vale.build(coll, data, None if target == "vale" else target, make_asset)
         return "%s: %s" % (target, build_vale.summary(out))
-    if target in hub_landmarks.BUILDERS or target in tavern_kit.BUILDERS:
+    if target in hub_landmarks.BUILDERS or target in tavern_kit.BUILDERS or target in tavern_stations.BUILDERS:
         objs = [o for objname, g in asset_parts(target, None) for o in g.objects(coll, objname)]
         return "%s: %d triangles" % (target, sum(export.tris(o) for o in objs))
     if target in landmarks.BUILDERS or target in prop_names():
@@ -188,9 +193,9 @@ def main(target):
         return build_hub_target(coll)
     if target == "tavern":
         return build_tavern_target(coll)
-    if target in tavern_kit.BUILDERS:
+    if target in tavern_kit.BUILDERS or target in tavern_stations.BUILDERS:
         objs = [o for n, g in asset_parts(target, None) for o in g.objects(coll, n)]
-        export.export_fbx(objs, "tavern/" + target)
+        export.export_fbx(objs, (tavern_stations.folder(target) + "/" if target in tavern_stations.BUILDERS else "tavern/") + target)
         r = max(max(abs(c) for c in o.dimensions) for o in objs)
         render.shot("tavern_" + target, (r * 1.3, -r * 1.6, r * 0.9), (0, 0, r * 0.3), lens=35)
         return
@@ -280,6 +285,8 @@ def build_tavern_target(coll):
     out = build_tavern.build(coll, lambda n, lib: make_asset(n, lib, None))
     print("built tavern", build_tavern.summary(out))
     export_lib(out["lib"], "tavern/")
+    for n, c in out["stations"].items():  # fitted by AssetLoader, so no bounds; import into ServerStorage.Art/<folder>
+        export_lib({n: c}, tavern_stations.folder(n) + "/")
     # bounds: each piece's box in Roblox axes (as authored, before the import turn), origin = its anchor.
     bounds = {}
     for n, c in out["lib"].items():
@@ -296,10 +303,13 @@ def build_tavern_target(coll):
     for o in out["placed"]:
         o.hide_render = o.name.startswith(build_tavern.SHELL_ONLY) or o.name.startswith("FloorUpper")
     render.shot("tavern_cutaway", (40, 75, 95), (0, 0, 0), lens=30)  # roof, upper storey and corners off
+    # Eye level inside (Roblox tavern-local (x, y, z) = Blender (x, -z, y)), roof still off for daylight.
+    render.shot("tavern_dining", (30, 32, 9), (-28, 0, 4), lens=24)  # from the front-east corner toward the hearth
+    render.shot("tavern_kitchen", (22, -14, 9), (-30, -30, 4), lens=24)  # from the kitchen door side toward the pantry
     for o in out["placed"]:
         o.hide_render = True
     lib_coll = next(c for c in bpy.data.collections if c.name.startswith(build_vale.LIB))
-    small = [n for n in tavern_kit.BUILDERS if not n.startswith("Roof") and n not in ("Porch", "Chimney")]
+    small = [n for n in tavern_kit.BUILDERS if not n.startswith("Roof") and n not in ("Porch", "Chimney") and n not in tavern_interior.BUILDERS]
     x0, step, cols = 3000, 18, 7
     spots = [(n, x0 + (i % cols) * step, -(i // cols) * 26) for i, n in enumerate(small)]
     spots += [("RoofSlope", x0 - 20, -95), ("RoofGable", x0 + 40, -75), ("RoofRidge", x0 + 100, -85),
@@ -309,6 +319,18 @@ def build_tavern_target(coll):
             out["lib"][n] = make_asset(n, lib_coll, None)
         build_vale.instance(coll, out["lib"][n], "sheet_" + n, x, y, 0, 0.0, 1.0)
     render.shot("tavern_kit", (x0 + 40, -260, 110), (x0 + 40, -40, 6), lens=30)
+    # Furniture sheet: hung pieces dropped to the floor so they line up.
+    drop = {"Chandelier": -10, "Lantern": -12, "PotRack": -11, "HerbHang": -12, "Trophy": -10, "WallShelf": -7, "KitchenShelf": -8, "Tapestry": -4}
+    x1 = 4000
+    for i, n in enumerate(tavern_interior.BUILDERS):
+        build_vale.instance(coll, out["lib"][n], "sheet_" + n, x1 + (i % 5) * 14, -(i // 5) * 14, drop.get(n, 0), 0.0, 1.0)
+    render.shot("tavern_furniture", (x1 + 28, -95, 45), (x1 + 28, -20, 2), lens=35)
+    # Station sheet, fronts (-y) to the camera; the Pass gets its own row.
+    x2 = 5000
+    for i, n in enumerate(n for n in tavern_stations.BUILDERS if n != "Pass"):
+        build_vale.instance(coll, out["stations"][n], "sheet_" + n, x2 + (i % 5) * 12, -(i // 5) * 12, 0, 0.0, 1.0)
+    build_vale.instance(coll, out["stations"]["Pass"], "sheet_Pass", x2 + 24, 14, 0, 0.0, 1.0)
+    render.shot("tavern_stations", (x2 + 24, -70, 32), (x2 + 24, 0, 2), lens=35)
 
 
 def calibrate():
