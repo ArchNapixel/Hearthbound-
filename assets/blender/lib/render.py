@@ -54,12 +54,16 @@ def ground_shot(V, name, eye_xy, look, eye_h=12, look_h=3, lens=26):
     return shot(name, (ex, ey, V.height(ex, ey) + eye_h), (lx, ly, V.height(lx, ly) + lh), lens=lens)
 
 
-def top(V, name, x0, y0, x1, y1):
+def top(V, name, x0, y0, x1, y1, light="STUDIO"):
+    """light="FLAT" shows the true palette colours (no shading)."""
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     bpy.context.scene.render.resolution_x = bpy.context.scene.render.resolution_y = 1400
+    sh = bpy.context.scene.display.shading
+    sh.light = light
     try:
         return shot(name, (cx, cy, 900), (cx, cy, 0), ortho=max(x1 - x0, y1 - y0))
     finally:
+        sh.light = "STUDIO"
         bpy.context.scene.render.resolution_x, bpy.context.scene.render.resolution_y = 1280, 720
 
 

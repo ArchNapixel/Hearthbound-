@@ -6,6 +6,7 @@ import json
 import os
 
 PATH = os.path.join(os.path.dirname(__file__), "..", "data", "vale_layout.json")
+HUB_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "hub_layout.json")
 
 
 def load():
@@ -13,6 +14,11 @@ def load():
         data = json.load(f)
     data["zones_by_id"] = {z["id"]: z for z in data["zones"]}
     return data
+
+
+def load_hub():
+    with open(HUB_PATH, encoding="utf-8") as f:
+        return json.load(f)
 
 
 def to_bl(layout, p):

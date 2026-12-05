@@ -46,7 +46,8 @@ blender --background --python assets/blender/lib/build.py -- all
 | `vale` | whole map | all FBX + the three JSON files | `vale_top.png` | ~1.5 min |
 | `all` | whole map | same as `vale` | `vale_top.png`, every zone, `assets_sheet.png` | ~1.5 min |
 | `MeadowEdge` (any zone id) | that zone plus 250 studs around it | nothing | `<zone>_top.png`, `<zone>_view1..3.png` | ~30 s |
-| `tree_oak` (any prop) or `Vale_Bridge` (any landmark) | that asset at the origin | its FBX | `asset_<name>.png` | seconds |
+| `tree_oak` (any prop), `Vale_Bridge` or `Hub_GuildHall` (any landmark) | that asset at the origin | its FBX | `asset_<name>.png` | seconds |
+| `hub` | Emberhollow (see `HUB_DESIGN.md`): ground tiles + hills, buildings, landmarks, lot edging | `Hub_Ground.fbx`, `Hub_Border.fbx`, every hub asset's FBX, `src/server/Data/HubArt.json` | `hub_top.png` (flat colours), `hub_view1..4.png`, `hub_houses.png`, `hub_props.png` | ~10 s |
 | `calibrate` | the 1×1×1 cube and 4×2×1 axis block | `calib_cube.fbx` | none | seconds |
 
 Every `vale`/`all` build **fails** instead of exporting bad data when:
@@ -118,3 +119,26 @@ Import the FBX files with **Import 3D**, then move the imported Models into a fo
 2. Right-click the imported Model, choose **Save to Roblox**, then copy its asset id.
 3. Put the id in `src/shared/Data/Assets.luau` under `Vale.<name>` and tick the box in `BLENDER_PRESET_LIST.md`.
 4. Play. AssetLoader preloads the art, and anything that fails to load stays greybox with a warning.
+
+## Emberhollow in the game (HubBuilder)
+
+`build.py -- hub` writes **`src/server/Data/HubArt.json`** (same format as ValeArt, origin 0, plus `colliders`) and an FBX for every hub asset. HubBuilder still builds the full greybox. For each piece whose art is loaded it hides that greybox piece, which stays as invisible collision, and places the art (never collidable). Anchors, doorways and prompts don't change. Design and rules are in `HUB_DESIGN.md`.
+
+### Quick way: no upload
+
+Import with **Import 3D** and move the Models into **`ServerStorage/Art/Hub`**, each named after its file:
+
+- ground: `Hub_Ground`, `Hub_Border`
+- buildings and landmarks: `Hub_GuildHall`, `Hub_Library`, `Hub_Blacksmith`, `Hub_Fountain`, `Hub_Waygate`, `Hub_Spectator`, `Hub_TownBoard`, `Hub_MarketStall_A`, `Hub_MarketStall_B`, `Hub_SellStall`, `Hub_PlotLot`
+- houses: `Hub_House_A`, `Hub_House_B`, `Hub_House_C`
+- props: `lamp_post`, `bench`, `barrel`, `crate_stack`, `sack_pile`, `produce_cart`, `planter`, `well`, `notice_board`, `banner_pole`, `bunting`, `woodpile`, `hedge`, `fence_wood`
+
+The hub also uses these Vale models from **`ServerStorage/Art/Vale`**: `tree_oak`, `tree_apple`, `tree_pine`, `bush_round`, `bush_flower`, `flower_patch`, `grass_clump`, `rock_small`, `stump`, `hay_bale` and `Vale_Signpost` (the hub's signs).
+
+| Piece | When its art loads |
+| --- | --- |
+| `Hub_Ground` | The greybox ground, square and roads turn invisible but stay the collision floor. Tiles get solid colours, as in the Vale. |
+| Buildings | The greybox walls and counter turn invisible but stay solid. The art's walls sit exactly on them. |
+| `Hub_TownBoard` | "Emberhollow Menu" is drawn on the chalkboard (the largest part). The `MenuBoard` anchor doesn't move. |
+| `Hub_Library`, `Hub_Spectator` | They add invisible collision for the tower and a ramp over the terrace steps (`colliders` in HubArt). |
+| Any scatter asset | The greybox decorative trees are dropped and the scatter is placed. `marker_smoke` and `marker_embers` become Attachments under `Hub.VfxMarkers`. |

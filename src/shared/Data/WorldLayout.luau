@@ -12,15 +12,15 @@ local Hub = {
 	menuBoard = Vector3.new(0, 0, -42),
 	roads = {
 		-- { from, to, width } straight cobble/dirt strips
-		{ a = Vector3.new(0, 0, -60), b = Vector3.new(0, 0, -280), w = 24 }, -- main road north to Waygate
+		{ a = Vector3.new(0, 0, -60), b = Vector3.new(0, 0, -193), w = 24 }, -- main road north to Waygate
 		{ a = Vector3.new(60, 0, 0), b = Vector3.new(150, 0, 0), w = 20 }, -- east
 		{ a = Vector3.new(-60, 0, 0), b = Vector3.new(-140, 0, 0), w = 20 }, -- west
 		{ a = Vector3.new(70, 0, 60), b = Vector3.new(70, 0, 250), w = 18 }, -- south connector
 		{ a = Vector3.new(-70, 0, 60), b = Vector3.new(-70, 0, 250), w = 18 },
 		{ a = Vector3.new(-210, 0, 250), b = Vector3.new(210, 0, 250), w = 40 }, -- tavern street
 	},
-	waygate = { center = Vector3.new(0, 0, -290), width = 30, height = 34 },
-	spectator = { center = Vector3.new(0, 0, -330), size = Vector3.new(80, 6, 30) },
+	waygate = { center = Vector3.new(0, 0, -203), width = 30, height = 34 },
+	spectator = { center = Vector3.new(0, 0, -243), size = Vector3.new(80, 6, 30) },
 	buildings = {
 		{ id = "GuildHall", name = "Guild Hall", center = Vector3.new(190, 0, -45), size = Vector3.new(70, 30, 56), color = Color3.fromRGB(150, 110, 80), facing = "West" },
 		{ id = "Library", name = "Old Library", center = Vector3.new(190, 0, 55), size = Vector3.new(56, 34, 44), color = Color3.fromRGB(120, 120, 150), facing = "West" },

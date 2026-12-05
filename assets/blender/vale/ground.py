@@ -58,8 +58,9 @@ def color(V, x, y, h, nz, rng):
     return min(_CANDS, key=lambda i: sum((P.RGB[P.NAMES[i]][k] - rgb[k]) ** 2 for k in range(3)))
 
 
-def _grid(V, x0, y0, nx, ny, cell, rng, jitter):
-    """Triangulated height grid (alternating diagonals). Jitter never moves verts off the piece's edges."""
+def _grid(V, x0, y0, nx, ny, cell, rng, jitter, paint=color):
+    """Triangulated height grid (alternating diagonals). Jitter never moves verts off the piece's edges.
+    paint(V, x, y, h, nz, rng) -> palette index (the hub passes its own)."""
     verts = []
     for j in range(ny + 1):
         for i in range(nx + 1):
@@ -80,7 +81,7 @@ def _grid(V, x0, y0, nx, ny, cell, rng, jitter):
         ux, uy, uz, wx, wy, wz = bx - ax, by - ay, bz - az, cx - ax, cy - ay, cz - az
         nx_, ny_, nz_ = uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx
         nz = nz_ / max(math.sqrt(nx_ * nx_ + ny_ * ny_ + nz_ * nz_), 1e-9)
-        return color(V, (ax + bx + cx) / 3, (ay + by + cy) / 3, (az + bz + cz) / 3, nz, rng)
+        return paint(V, (ax + bx + cx) / 3, (ay + by + cy) / 3, (az + bz + cz) / 3, nz, rng)
 
     return Geo().add((verts, faces), col)
 

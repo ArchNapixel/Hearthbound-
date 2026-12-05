@@ -24,6 +24,11 @@ RAMPS = {
     "cliff": [(84, 80, 78), (108, 102, 96), (134, 126, 116)],
     "dirt": [(118, 88, 60), (140, 106, 70), (164, 126, 84)],
     "arena": [(62, 54, 50), (78, 66, 58), (94, 80, 68)],
+    # Emberhollow (hub): vibrant, saturated
+    "hubgrass": [(70, 158, 50), (88, 178, 56), (108, 196, 62), (132, 212, 72), (160, 226, 92)],
+    "lawn": [(104, 196, 66), (132, 218, 84)],
+    "cobble": [(202, 172, 138), (222, 192, 152), (238, 214, 176)],
+    "path": [(198, 138, 78), (220, 164, 98)],
 }
 
 SOLIDS = {
@@ -46,12 +51,21 @@ SOLIDS = {
     "fern": (74, 136, 58), "grass": (112, 164, 62), "grass_dark": (80, 128, 50), "grass_grove": (60, 88, 68),
     "metal": (70, 70, 78), "honey": (230, 172, 52), "vine": (66, 124, 56), "ash": (64, 58, 56),
     "sign_board": (176, 132, 84), "white": (240, 240, 236),
+    # Emberhollow (hub)
+    "grout": (150, 112, 92), "sq_terracotta": (220, 100, 60), "sq_gold": (244, 186, 60), "sq_cream": (248, 232, 200),
+    "plaster": (250, 236, 208), "plaster_peach": (248, 192, 152), "plaster_yellow": (252, 220, 128),
+    "timber": (112, 70, 42), "roof_tile": (218, 88, 52), "roof_teal": (40, 156, 160), "roof_plum": (156, 66, 124),
+    "roof_mustard": (232, 172, 40), "roof_slate": (80, 96, 132),
+    "awning_red": (230, 56, 52), "awning_gold": (252, 196, 44), "banner": (204, 36, 52),
+    "flower_blue": (88, 136, 246), "flower_orange": (252, 146, 40),
+    "field_yellow": (240, 208, 60), "field_lavender": (172, 120, 214), "field_orange": (232, 150, 64), "field_green": (150, 206, 70),
 }
 
 GLOWS = {
     "glow_mushroom_blue": (110, 196, 255), "glow_mushroom_purple": (192, 132, 255),
     "glow_rune": (130, 255, 212), "glow_lantern": (255, 172, 72),
     "glow_portal": (140, 224, 255), "glow_fire": (255, 140, 52),
+    "glow_window": (255, 210, 120), "glow_forge": (255, 108, 36),
 }
 
 NAMES = [f"{r}_{i}" for r, shades in RAMPS.items() for i in range(len(shades))] + list(SOLIDS) + list(GLOWS)

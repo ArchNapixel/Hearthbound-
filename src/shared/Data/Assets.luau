@@ -88,6 +88,45 @@ for _, name in VALE_ASSETS do
 	Vale[name] = 0
 end
 
+-- Emberhollow (hub) art from the same pipeline (HUB_DESIGN.md). Hub_Ground / Hub_Border are one Model each.
+-- Vale props reused in the hub (trees, bushes, rocks, Vale_Signpost) stay under Vale.*.
+local HUB_ASSETS = {
+	"Hub_Ground",
+	"Hub_Border",
+	"Hub_Fountain",
+	"Hub_Waygate",
+	"Hub_Spectator",
+	"Hub_GuildHall",
+	"Hub_Library",
+	"Hub_Blacksmith",
+	"Hub_TownBoard",
+	"Hub_MarketStall_A",
+	"Hub_MarketStall_B",
+	"Hub_SellStall",
+	"Hub_PlotLot",
+	"Hub_House_A",
+	"Hub_House_B",
+	"Hub_House_C",
+	"lamp_post",
+	"bench",
+	"barrel",
+	"crate_stack",
+	"sack_pile",
+	"produce_cart",
+	"planter",
+	"well",
+	"notice_board",
+	"banner_pole",
+	"bunting",
+	"woodpile",
+	"hedge",
+	"fence_wood",
+}
+local Hub: { [string]: Entry } = {}
+for _, name in HUB_ASSETS do
+	Hub[name] = 0
+end
+
 local Assets = {
 	Food = Food,
 
@@ -148,6 +187,9 @@ local Assets = {
 
 	-- Thornwood Vale tiles, landmarks and scatter props (see VALE_ASSETS above). 0 = greybox / not placed yet.
 	Vale = Vale,
+
+	-- Emberhollow tiles, buildings, landmarks and props (see HUB_ASSETS above). 0 = greybox.
+	Hub = Hub,
 
 	-- Monster models (Data/Monsters `asset`). Clients clone them from ReplicatedStorage.FieldModels;
 	-- an AnimationController + Animator is added if the model has none. P9 adds the mini-boss.

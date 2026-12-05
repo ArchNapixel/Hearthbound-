@@ -4,18 +4,18 @@ The hub has been greybox since P1. This plan replaces it with Blender art throug
 
 ## 1. Look and feel
 
-**Emberhollow is a hearth town:** warm timber and plaster, terracotta roofs, cobbles, and lanterns. It should feel like the safe, cosy place you return to after the green and wild Vale.
+**Emberhollow is a vibrant hearth town:** bright, saturated colour everywhere. Cream cobbles, pastel plaster, roofs in terracotta, teal, plum and mustard, striped lawns, and patchwork fields on the hills. It should feel like the cheerful, safe place you return to after the darker, wilder Vale.
 
 - **Motif:** the ember. The fountain is topped by an ember brazier. Banners carry an ember crest, and lanterns and windows glow warm orange.
-- **Palette:**
-  - The Vale is mostly greens. The hub is mostly warm neutrals: plaster cream, timber brown, terracotta, and slate grey for the civic buildings.
-  - The only cool colour is the Waygate's blue portal, so the way out of town stands out.
+- **Palette (vibrant, chosen 2026-12-05):**
+  - The Vale is muted greens. The hub is saturated: vivid grass, cream/peach/yellow plaster, bright roofs, red and gold awnings, flower boxes.
+  - The only cool *glow* is the Waygate's blue portal, so the way out of town stands out (teal roofs are fine).
 - **Districts (all already in the layout):**
 
 | District | Where | Character |
 | --- | --- | --- |
 | Square | centre, 120×120 | Patterned cobbles, Hearth Fountain, town menu board, benches, lamp posts, banners |
-| Waygate road | north, z −60 to −330 | Widening stone road lined with lamp posts. Rune arch, viewing terrace behind it. |
+| Waygate road | north, z −60 to −258 | Widening stone road lined with lamp posts. Rune arch, viewing terrace behind it. |
 | Civic east | Guild Hall, Old Library | Stone and slate, grander. Notice board outside the Guild Hall. |
 | Market west | 4 stalls, sell stall, Blacksmith | Busy: crates, barrels, sacks, the farmer's cart, bunting between the stalls. The forge glow and chimney smoke. |
 | Tavern street | south, z = 250 | The players' street: 6 fenced lots, lamp posts, planters. |
@@ -37,7 +37,7 @@ The hub has been greybox since P1. This plan replaces it with Blender art throug
 
 ## 3. Presets
 
-Registry names will be under `Assets.Hub.*` (entries with id `0` get added to `Assets.luau` in step 1, when work starts). All are also listed in `BLENDER_PRESET_LIST.md`.
+Registry names are under `Assets.Hub.*` (entries with id `0` in `Assets.luau`, added in step 1). All are also listed in `BLENDER_PRESET_LIST.md`.
 
 ### Ground (one Model each)
 
@@ -116,10 +116,11 @@ HubBuilder           ─► reads HubArt.json, places art via AssetLoader, keeps
 ```
 
 - **Coordinates:** hub origin (0, 0, 0), so there is no offset, unlike the Vale's +4000.
-- **Palette additions in `lib/palette.py`:**
-  - `plaster`, `timber`, `roof_tile`, `roof_slate`
-  - `cobble`, `cobble_dark`
-  - `awning_red`, `awning_gold`, `banner`
+- **Palette additions in `lib/palette.py`** (done in step 2):
+  - ramps `hubgrass`, `lawn`, `cobble`, `path`
+  - `grout`, `sq_terracotta`, `sq_gold`, `sq_cream`, `plaster`, `plaster_peach`, `plaster_yellow`, `timber`
+  - roofs `roof_tile`, `roof_teal`, `roof_plum`, `roof_mustard`, `roof_slate`
+  - `awning_red`, `awning_gold`, `banner`, `flower_blue`, `flower_orange`, `field_*` (hill patchwork)
   - glow entries: `glow_window`, `glow_forge`
 - **`check_walkable` for the hub:** checks the roads, square, plot lots and spawn pad. It fails the build if the ground there isn't at y = 0.
 - **The art bounding box comes from `HubArt.json`**, as in the Vale. So a model taller than its greybox (for example the sell stall at 12×9×10, against a greybox of 10×4×10) isn't squashed.
@@ -145,6 +146,40 @@ As for the Vale, stop after each **STOP** step so you can check the result in Bl
    - add `ServerStorage.Art/Hub` quick import
    - README section
    - **STOP:** Studio test, including that every prompt can still be reached
+
+### Step 3 notes (as built, for step 6)
+
+- **Models:** `assets/blender/hub/landmarks.py`. Each model's front faces local −Y, and `placements()` turns it to its layout facing.
+- **Building walls** sit exactly on the greybox walls (2 thick, on the footprint edge), so the invisible greybox collision matches what players see. Doorways are 12 × 16, floors top out at 1, and the desk, lectern and anvil stand where the greybox counter was.
+- **The Blacksmith** isn't fully open-fronted, because the greybox front wall stays as collision. Instead it has two big forge windows beside the door and a teal lean-to canopy.
+- **The Library tower** (back-north corner, 76 tall) pokes partly outside the greybox walls. Step 6 should add an invisible collision cylinder for it.
+- **The terrace front steps** are outside the greybox box (top at 6). Step 6 should add invisible collision steps or a ramp.
+- **The town board** is four meshes: `Hub_TownBoard` (the board, largest by volume, so the menu text lands on it), `Hub_TownBoard_Roof`, `Hub_TownBoard_PostL` and `Hub_TownBoard_PostR`.
+- **The fountain's water** is its own mesh, `Hub_Fountain_Water`.
+
+### Step 4 notes (as built)
+
+- **The 14 hub props** are in `assets/blender/props/`, one file each, like the Vale props. The 3 backdrop houses are in `hub/landmarks.py`.
+- **The houses** are solid, with closed doors and no interior:
+  - A: a peach half-timbered townhouse with a teal roof, 16×18
+  - B: a cream cottage with golden thatch, 24×16
+  - C: a yellow house over a shop with a striped awning and a balcony, 22×16
+- **Bunting:** its origin is at ground level and the string's ends sit at +2, so the scatter (step 5) must set the height it hangs at.
+- **Previews:** the `hub` build also renders `hub_houses.png` and `hub_props.png`.
+
+### Step 5 notes (as built)
+
+- **Code:** `assets/blender/hub/scatter.py` places about 810 pieces.
+  - **Set dressing, placed by hand:**
+    - the square: benches with planters, corner lamp posts, and ember banners flanking each way in
+    - the market: clutter behind the stalls, bunting between the stalls, the farmer's cart, and the well
+    - the buildings: a notice board and bench at the Guild Hall, planters and a bench at the Library, woodpiles and barrels at the Blacksmith
+    - the tavern street: bunting strung across it between facing lot gate pillars
+    - lamp posts along every road
+  - **Then, under the clearance rules:** 22 backdrop houses facing their nearest road, each with a garden; 130 trees (apple-orchard rows in the south, oaks, and pines on the rim); flowers, bushes and grass.
+- **Knobs** in `hub/scatter.py`: `TREES` (130) and `UNDERGROWTH` (1.0). Lower them if phones struggle.
+- **VFX markers:** `marker_smoke` on every chimney (the Blacksmith and the houses), and `marker_embers` on the forge and the fountain brazier.
+- **Output:** `build.py -- hub` writes `src/server/Data/HubArt.json` in the same format as `ValeArt.json` (origin 0, Roblox world studs, degrees), plus an FBX for every asset in `assets/out/fbx/`. The Vale export shares the same code (`art_json`, `export_lib`), and `ValeArt.json` came out byte-identical.
 
 ## 6. Defaults taken (say if you want them different)
 

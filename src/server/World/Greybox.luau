@@ -56,7 +56,8 @@ function Greybox.asset(parent: Instance, name: string, cf: CFrame, size: Vector3
 	return AssetLoader.Place(parent, name, cf, size, fallback)
 end
 
-local function signText(board: BasePart, text: string)
+-- Draws sign text on both faces of a board part.
+function Greybox.signText(board: BasePart, text: string)
 	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
 		local g = Instance.new("SurfaceGui")
 		g.Face = face
@@ -87,7 +88,7 @@ function Greybox.sign(parent: Instance, text: string, pos: Vector3, facing: Vect
 	inst.Name = "Sign_" .. text
 	local surface = board or AssetLoader.LargestPart(inst)
 	assert(surface, "sign asset has no parts")
-	signText(surface, text)
+	Greybox.signText(surface, text)
 	return surface
 end
 

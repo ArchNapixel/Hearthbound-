@@ -2,7 +2,7 @@
 path in the add-on's preferences, then use the "Hearthbound" tab in the 3D view N-sidebar.
 
 While Watch is on, every second it checks the mtimes of assets/blender/**/*.py and
-data/vale_layout.json; on change it reloads the pipeline modules, empties the "Generated"
+data/*_layout.json; on change it reloads the pipeline modules, empties the "Generated"
 collection and rebuilds the chosen target. Nothing outside "Generated" is touched."""
 import json
 import os
@@ -31,7 +31,7 @@ def _blender_dir():
 
 
 def _signature(root):
-    files = [os.path.join(root, "data", "vale_layout.json")]
+    files = [os.path.join(root, "data", n) for n in ("vale_layout.json", "hub_layout.json")]
     for d, _, names in os.walk(root):
         files += [os.path.join(d, n) for n in names if n.endswith(".py")]
     return tuple(sorted((f, os.path.getmtime(f)) for f in files if os.path.exists(f)))
@@ -107,7 +107,7 @@ def _cheap_targets():
     with open(os.path.join(root, "data", "vale_layout.json"), encoding="utf-8") as f:
         zones = [z["id"] for z in json.load(f)["zones"]]
     props = os.path.join(root, "props")
-    return ["vale"] + zones + sorted(n[:-3] for n in os.listdir(props) if n.endswith(".py") and not n.startswith("_"))
+    return ["vale", "hub"] + zones + sorted(n[:-3] for n in os.listdir(props) if n.endswith(".py") and not n.startswith("_"))
 
 
 def _target_items(self, context):

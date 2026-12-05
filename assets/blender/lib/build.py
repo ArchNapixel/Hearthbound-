@@ -1,9 +1,10 @@
 """Build entry point, used by the live-reload add-on and the CLI:
-  blender --background --python assets/blender/lib/build.py -- vale|all|<zone>|<landmark>|<prop>|calibrate
+  blender --background --python assets/blender/lib/build.py -- vale|all|hub|<zone>|<landmark>|<prop>|calibrate
 
   vale        build the whole map, export FBX + vale_scatter.json / vale_landmarks.json / vale_assets.json,
               render a top-down overview
   all         vale + every zone's previews (top-down + three 3/4 views) + an asset contact sheet
+  hub         build Emberhollow from hub_layout.json, export Hub_Ground / Hub_Border FBX, render hub_top.png + views
   <zone>      build one zone and render its previews (no export)
   <landmark>  / <prop>: build it at the origin, export its FBX, render a preview
 Builders only ever create objects inside the collection they are handed ("Generated")."""
@@ -26,6 +27,8 @@ import export  # noqa: E402
 import layout  # noqa: E402
 import palette  # noqa: E402
 import render  # noqa: E402
+from hub import build_hub  # noqa: E402
+from hub import landmarks as hub_landmarks  # noqa: E402
 from vale import build_vale, landmarks  # noqa: E402
 from vale.terrain import Vale  # noqa: E402
 
@@ -45,7 +48,7 @@ def zone_names():
 def targets():
     """Dropdown / CLI targets: whole Vale, each zone, each prop, each landmark. Landmarks go last:
     the add-on's pre-load list stops before them, and Blender stores the choice by position."""
-    return ["vale"] + zone_names() + prop_names() + list(landmarks.BUILDERS)
+    return ["vale", "hub"] + zone_names() + prop_names() + list(landmarks.BUILDERS) + list(hub_landmarks.BUILDERS)
 
 
 def asset_parts(name, V):
@@ -53,6 +56,9 @@ def asset_parts(name, V):
     rng = random.Random(name)
     if name in landmarks.BUILDERS:
         res, budget = landmarks.BUILDERS[name](V, rng), LANDMARK_TRIS
+    elif name in hub_landmarks.BUILDERS:
+        fn, budget = hub_landmarks.BUILDERS[name]
+        res = fn(rng)
     else:
         res, budget = importlib.import_module("props." + name).build(rng), PROP_TRIS
     parts = res if isinstance(res, list) else [(name, res)]
@@ -73,10 +79,15 @@ def make_asset(name, lib, V):
 def build(target, coll):
     """Live-view entry: build target into coll. Returns a status line."""
     palette.material()  # refresh the palette image (it may have changed)
+    if target == "hub":
+        return "hub: " + build_hub.summary(build_hub.build(coll, layout.load_hub(), lambda n, lib: make_asset(n, lib, None)))
     data = layout.load()
     if target == "vale" or target in data["vale"]["zones"]:
         out = build_vale.build(coll, data, None if target == "vale" else target, make_asset)
         return "%s: %s" % (target, build_vale.summary(out))
+    if target in hub_landmarks.BUILDERS:
+        objs = [o for objname, g in asset_parts(target, None) for o in g.objects(coll, objname)]
+        return "%s: %d triangles" % (target, sum(export.tris(o) for o in objs))
     if target in landmarks.BUILDERS or target in prop_names():
         objs = [o for objname, g in asset_parts(target, Vale(data)) for o in g.objects(coll, objname)]
         return "%s: %d triangles" % (target, sum(export.tris(o) for o in objs))
@@ -96,6 +107,43 @@ def write_json(name, data):
     print("wrote", path)
 
 
+def export_lib(lib_assets):
+    """Export each library asset (prop / landmark, all its parts) as its own FBX. Returns manifest rows."""
+    manifest = {}
+    lib = next(c for c in bpy.data.collections if c.name.startswith(build_vale.LIB))
+    build_vale._layer(bpy.context.view_layer.layer_collection, lib).exclude = False  # selectable for export
+    for name, c in lib_assets.items():
+        objs = list(c.objects)
+        export.export_fbx(objs, name)
+        manifest.update({o.name: {**export.info(o), "file": name, "frame": "asset"} for o in objs})
+    build_vale._layer(bpy.context.view_layer.layer_collection, lib).exclude = True
+    return manifest
+
+
+def art_json(origin, groups, out, world):
+    """Compact copy for the game (Rojo turns it into a ModuleScript the builder requires).
+    bounds: one box per registry asset (all its parts), Roblox axes, in its own frame
+    (ground groups: map-origin space; props/landmarks: origin = base centre).
+    Rows are numbers only (asset = 1-based index into `assets`): Luau type-checks this module."""
+    bounds = {}
+    for objs, key in groups + [(list(c.objects), n) for n, c in out["lib"].items()]:  # one box per uploaded Model
+        for o in objs:
+            e = export.info(o)
+            b = bounds.setdefault(key, e["min"] + e["max"])
+            bounds[key] = [min(b[k], e["min"][k]) for k in range(3)] + [max(b[3 + k], e["max"][k]) for k in range(3)]
+    names = sorted({a for a, *_ in out["landmarks"]} | {a for a, *_ in out["scatter"]})
+    idx = {n: i + 1 for i, n in enumerate(names)}
+    used = {o.name.split("__", 1)[1] for objs, _ in groups for o in objs if "__" in o.name}
+    return {
+        "origin": origin,
+        "colors": {n: list(palette.RGB[n]) for n in sorted(used)},  # solid colours of the ground pieces
+        "bounds": bounds,
+        "assets": names,
+        "landmarks": [[idx[a], *world(x, y, z), round(math.degrees(r) % 360, 1)] for a, x, y, z, r in out["landmarks"]],
+        "scatter": [[idx[a], *world(x, y, z), round(math.degrees(r) % 360, 1), round(s, 3)] for a, x, y, z, r, s in out["scatter"]],
+    }
+
+
 def export_vale(out):
     V = out["V"]
     manifest = {}
@@ -103,13 +151,7 @@ def export_vale(out):
     for objs, name in ((out["tiles"], "Vale_Tiles"), (out["borders"], "Vale_Border"), (out["water"], "Vale_Water")):
         export.export_fbx(objs, name)
         manifest.update({o.name: {**export.info(o), "file": name, "frame": "vale_origin"} for o in objs})
-    lib = next(c for c in bpy.data.collections if c.name.startswith(build_vale.LIB))
-    build_vale._layer(bpy.context.view_layer.layer_collection, lib).exclude = False  # selectable for export
-    for name, c in out["lib"].items():
-        objs = list(c.objects)
-        export.export_fbx(objs, name)
-        manifest.update({o.name: {**export.info(o), "file": name, "frame": "asset"} for o in objs})
-    build_vale._layer(bpy.context.view_layer.layer_collection, lib).exclude = True
+    manifest.update(export_lib(out["lib"]))
     write_json("vale_assets.json", manifest)
     write_json("vale_scatter.json", [
         dict(zip(("x", "y", "z"), to_world(V, x, y, z)), asset=a, rotY=round(math.degrees(r) % 360, 1), scale=round(s, 3))
@@ -118,28 +160,8 @@ def export_vale(out):
         dict(zip(("x", "y", "z"), to_world(V, x, y, z)), asset=a, rotY=round(math.degrees(r) % 360, 1))
         for a, x, y, z, r in out["landmarks"]])
 
-    # Compact copy for the game (Rojo turns it into a ModuleScript ValeBuilder requires).
-    # bounds: one box per registry asset (all its parts), Roblox axes, in its own frame
-    # (tiles/borders/water: Vale-origin space; props/landmarks: origin = base centre).
-    bounds = {}
     groups = [(out["tiles"], "Vale_Tiles"), (out["borders"], "Vale_Border"), (out["water"], "Vale_Water")]
-    for objs, key in groups + [(list(c.objects), n) for n, c in out["lib"].items()]:  # one box per uploaded Model
-        for o in objs:
-            e = export.info(o)
-            b = bounds.setdefault(key, e["min"] + e["max"])
-            bounds[key] = [min(b[k], e["min"][k]) for k in range(3)] + [max(b[3 + k], e["max"][k]) for k in range(3)]
-    # Rows are numbers only (asset = 1-based index into `assets`): Luau type-checks this module.
-    names = sorted({a for a, *_ in out["landmarks"]} | {a for a, *_ in out["scatter"]})
-    idx = {n: i + 1 for i, n in enumerate(names)}
-    used = {o.name.split("__", 1)[1] for objs, _ in groups for o in objs if "__" in o.name}
-    art = {
-        "origin": V.data["vale"]["origin"],
-        "colors": {n: list(palette.RGB[n]) for n in sorted(used)},  # solid colours of the ground pieces
-        "bounds": bounds,
-        "assets": names,
-        "landmarks": [[idx[a], *to_world(V, x, y, z), round(math.degrees(r) % 360, 1)] for a, x, y, z, r in out["landmarks"]],
-        "scatter": [[idx[a], *to_world(V, x, y, z), round(math.degrees(r) % 360, 1), round(s, 3)] for a, x, y, z, r, s in out["scatter"]],
-    }
+    art = art_json(V.data["vale"]["origin"], groups, out, lambda x, y, z: to_world(V, x, y, z))
     path = os.path.join(export.ROOT, "src", "server", "Data", "ValeArt.json")
     with open(path, "w", encoding="utf-8") as f:
         json.dump(art, f, separators=(",", ":"))
@@ -153,10 +175,12 @@ def main(target):
     coll = bpy.data.collections.new(GENERATED)
     bpy.context.scene.collection.children.link(coll)
     palette.material()
-    data = layout.load()
     render.setup()
-    if target in landmarks.BUILDERS or target in prop_names():
-        objs = [o for n, g in asset_parts(target, Vale(data)) for o in g.objects(coll, n)]
+    if target == "hub":
+        return build_hub_target(coll)
+    data = layout.load()
+    if target in landmarks.BUILDERS or target in prop_names() or target in hub_landmarks.BUILDERS:
+        objs = [o for n, g in asset_parts(target, None if target in hub_landmarks.BUILDERS else Vale(data)) for o in g.objects(coll, n)]
         export.export_fbx(objs, target)
         r = max(max(abs(c) for c in o.dimensions) for o in objs)
         render.shot("asset_" + target, (r * 1.3, -r * 1.6, r * 0.9), (0, 0, r * 0.3), lens=35)
@@ -186,6 +210,53 @@ def main(target):
             build_vale.instance(coll, lib[n], "sheet_" + n, x, y, V.height(x, y) if abs(x) < 1000 else 0, 0.0, 1.0)
 
         render.sheet(V, names, inst)
+
+
+def build_hub_target(coll):
+    out = build_hub.build(coll, layout.load_hub(), lambda n, lib: make_asset(n, lib, None))
+    H = out["H"]
+    print("built hub", build_hub.summary(out))
+    print("walkable check: %d points flat at y = 0" % H.check_walkable())
+    export.check(out["tiles"] + out["borders"], TILE_TRIS)
+    for objs, name in ((out["tiles"], "Hub_Ground"), (out["borders"], "Hub_Border")):
+        export.export_fbx(objs, name)
+    export_lib(out["lib"])
+    groups = [(out["tiles"], "Hub_Ground"), (out["borders"], "Hub_Border")]
+    art = art_json([0, 0, 0], groups, out, lambda x, y, z: (round(x, 2), round(z, 2), round(-y, 2)))
+    # colliders: [assetIndex, shape (1 upright cylinder, 2 tilted box), x, y, z, sizeX, sizeY, sizeZ, rotY, tilt]
+    idx = {n: i + 1 for i, n in enumerate(art["assets"])}
+    art["colliders"] = []
+    for name, x, y, _, rot in out["landmarks"]:
+        for shape, lx, ly, lz, sx, sy, sz, tilt in hub_landmarks.COLLIDERS.get(name, []):
+            wx, wy = x + lx * math.cos(rot) - ly * math.sin(rot), y + lx * math.sin(rot) + ly * math.cos(rot)
+            art["colliders"].append([idx[name], hub_landmarks.SHAPES[shape], round(wx, 2), lz, round(-wy, 2), sx, sy, sz,
+                                     round(math.degrees(rot) % 360, 1), tilt])
+    path = os.path.join(export.ROOT, "src", "server", "Data", "HubArt.json")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(art, f, separators=(",", ":"))
+    print("wrote", path)
+    render.top(H, "hub_top", *build_hub.bounds(H), light="FLAT")
+    for name, eye, look in (("hub_view1", (6, -50), (0, 203, 14)),  # spawn, looking up the road to the Waygate
+                            ("hub_view2", (45, 45), (0, -250)),  # square corner, down to the tavern street
+                            ("hub_view3", (-215, -250), (60, -245)),  # tavern street from the west end
+                            ("hub_view4", (-150, 240), (40, -60))):  # north-west corner over the town
+        render.ground_shot(H, name, eye, look, eye_h=40 if name == "hub_view4" else 12)
+    lib = {**out["lib"]}
+    lib_coll = next(c for c in bpy.data.collections if c.name.startswith(build_vale.LIB))
+
+    def inst(n, x, y):
+        if n not in lib:
+            lib[n] = make_asset(n, lib_coll, None)
+        build_vale.instance(coll, lib[n], "sheet_" + n, x, y, 0, 0.0, 1.0)
+
+    for name, names, step, cols in (("hub_houses", build_hub.HOUSES, 40, 3), ("hub_props", build_hub.PROPS, 14, 7)):
+        x0, y0 = 6000, 2000 if name == "hub_houses" else 3000  # far from the map, one area per sheet
+        for i, n in enumerate(names):
+            inst(n, x0 + (i % cols) * step, y0 - (i // cols) * step)
+        rows = (len(names) + cols - 1) // cols
+        cx, cy = x0 + step * (cols - 1) / 2, y0 - step * (rows - 1) / 2
+        span = step * cols
+        render.shot(name, (cx + span * 0.3, cy - span * 0.95, span * 0.7), (cx, cy, step * 0.12), lens=35)
 
 
 def calibrate():

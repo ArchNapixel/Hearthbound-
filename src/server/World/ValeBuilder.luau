@@ -11,6 +11,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Greybox = require(script.Parent.Greybox)
 local AssetLoader = require(script.Parent.AssetLoader)
+local ArtPlacer = require(script.Parent.ArtPlacer)
 local Layout = require(ReplicatedStorage.Shared.Data.WorldLayout).Vale
 local Zones = require(ReplicatedStorage.Shared.Data.Zones)
 -- { origin, colors = { [paletteName] = {r, g, b} }, bounds = { [asset] = {minX, minY, minZ, maxX, maxY, maxZ} }, assets = { name },
@@ -129,78 +130,16 @@ end
 -- --- Blender art -------------------------------------------------------------------------------
 
 local NODE_CLEAR = 8 -- scatter keeps this far from gathering nodes (trees: NODE_CLEAR_TREE)
--- Studio's 3D importer turns the pipeline's FBX files half a turn about Y (measured: ground tile
--- Vale_Tile_4_7 imported at z -825 instead of +825). Every import is turned the same way, so it is
--- undone here. Set to 0 if the exporter's axis_forward is ever changed and the art re-imported.
-local IMPORT_TURN = 180
 local NODE_CLEAR_TREE = 14
 
 local function hasArt(asset: string): boolean
 	return AssetLoader.Has("Vale." .. asset)
 end
 
-local function decorate(inst: Instance, solid: boolean)
-	local list = inst:GetDescendants()
-	table.insert(list, inst)
-	for _, d in list do
-		if d:IsA("BasePart") then
-			if string.sub(d.Name, -5) == "_Glow" then
-				d.Material = Enum.Material.Neon -- lanterns, runes, portal frame, mushroom caps, embers
-				d.CastShadow = false
-			end
-			if not solid then
-				d.CanCollide = false
-				d.CanTouch = false
-				d.CanQuery = false
-			end
-		end
-	end
-end
-
 -- Clones Vale art and stands its authored origin (base centre for props/landmarks, the Vale origin
 -- for tiles) on `pos`, turned rotY degrees and scaled. nil when the art isn't loaded.
 local function placeArt(parent: Instance, asset: string, pos: Vector3, rotY: number, scale: number, solid: boolean): Instance?
-	local inst = AssetLoader.Get("Vale." .. asset)
-	local b = ValeArt.bounds[asset]
-	if not inst or not b then
-		return nil
-	end
-	if scale ~= 1 then
-		if inst:IsA("Model") then
-			inst:ScaleTo(inst:GetScale() * scale)
-		elseif inst:IsA("BasePart") then
-			inst.Size *= scale
-		end
-	end
-	-- Keep the geometry's imported world axes (Studio's import already maps Blender to Roblox axes);
-	-- the model's pivot orientation is arbitrary, so never align to it. Move the bounding-box centre
-	-- to the origin, turn it rotY about world Y, then put it where the authored centre belongs.
-	local rot = CFrame.Angles(0, math.rad(rotY), 0)
-	local turn = CFrame.Angles(0, math.rad(rotY + IMPORT_TURN), 0) -- applied to the imported geometry
-	local target = pos + rot:VectorToWorldSpace(Vector3.new(b[1] + b[4], b[2] + b[5], b[3] + b[6]) * (scale / 2))
-	if inst:IsA("Model") then
-		local current = inst:GetBoundingBox().Position
-		inst:PivotTo(CFrame.new(target) * turn * CFrame.new(-current) * inst:GetPivot())
-	elseif inst:IsA("BasePart") then
-		inst.CFrame = CFrame.new(target) * turn * CFrame.new(-inst.Position) * inst.CFrame
-	end
-	inst.Name = asset
-	decorate(inst, solid)
-	inst.Parent = parent
-	return inst
-end
-
--- Ground pieces are named "<tile>__<paletteName>": drop the palette texture and use that solid colour.
--- (Roblox shows huge parts with a low-res texture, which blurs the small palette cells to grey.)
-local function solidColors(inst: Instance)
-	for _, d in inst:GetDescendants() do
-		local key = string.match(d.Name, "__(.+)$")
-		local rgb = key and ValeArt.colors[key]
-		if rgb and d:IsA("MeshPart") then
-			d.TextureID = ""
-			d.Color = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
-		end
-	end
+	return ArtPlacer.place(parent, "Vale." .. asset, ValeArt.bounds[asset], asset, pos, rotY, scale, solid)
 end
 
 -- Footprint (box size; it stands on the ground) each node's art is fitted into.
@@ -253,7 +192,7 @@ function ValeBuilder.build(): { nodes: { Node }, arrival: Vector3, folder: Folde
 		for _, name in { "Vale_Tiles", "Vale_Border", "Vale_Water" } do
 			local inst = placeArt(vale, name, o, 0, 1, false)
 			if inst then
-				solidColors(inst)
+				ArtPlacer.solidColors(inst, ValeArt.colors)
 				if name == "Vale_Water" then
 					AssetLoader.Fade(inst, 0.25)
 				end
@@ -325,8 +264,13 @@ function ValeBuilder.build(): { nodes: { Node }, arrival: Vector3, folder: Folde
 			end)
 		end
 	end
-	local signAsset = if hasArt("Vale_Signpost") then "Vale.Vale_Signpost" else nil
-	Greybox.sign(vale, "Thornback Clearing", ba.center + Vector3.new(0, 0, ba.radius + 12), Vector3.new(0, 0, 1), nil, signAsset)
+	-- Signposts: the Blender signpost when loaded (true size, text on its board), else the greybox sign.
+	local function sign(text: string, pos: Vector3, facing: Vector3)
+		if not ArtPlacer.sign(vale, text, pos, facing, ValeArt.bounds.Vale_Signpost) then
+			Greybox.sign(vale, text, pos, facing)
+		end
+	end
+	sign("Thornback Clearing", ba.center + Vector3.new(0, 0, ba.radius + 12), Vector3.new(0, 0, 1))
 
 	-- Arrival point: return arch + anchor for the "Return to Emberhollow" prompt.
 	local arrival = Layout.arrival
@@ -351,7 +295,7 @@ function ValeBuilder.build(): { nodes: { Node }, arrival: Vector3, folder: Folde
 	for _, s in Layout.signposts do
 		local zd = if s.zone then Zones.byId[s.zone] else nil
 		local text = if zd then `{zd.name} · Lv {zd.levels[1]}-{zd.levels[2]}` else s.text or ""
-		Greybox.sign(vale, text, s.pos, Vector3.new(0, 0, 1), nil, signAsset)
+		sign(text, s.pos, Vector3.new(0, 0, 1))
 	end
 
 	-- Blender scatter replaces the greybox decorative trees once any of its art is loaded. The greybox
@@ -464,18 +408,11 @@ function ValeBuilder.build(): { nodes: { Node }, arrival: Vector3, folder: Folde
 	local scatter = Instance.new("Folder")
 	scatter.Name = "Scatter"
 	scatter.Parent = vale
-	local markers = Greybox.part(vale, "VfxMarkers", Vector3.one, CFrame.new(o), Color3.new(1, 1, 1))
-	markers.Transparency = 1
-	markers.CanCollide = false
-	markers.CanQuery = false
-	markers.CanTouch = false
+	local markers = ArtPlacer.markerHost(vale, o)
 	for i, e in ValeArt.scatter do
 		local asset, pos = ValeArt.assets[e[1]], Vector3.new(e[2], e[3], e[4])
 		if string.sub(asset, 1, 7) == "marker_" then
-			local a = Instance.new("Attachment") -- anchors for future VFX: butterflies, mist
-			a.Name = string.sub(asset, 8)
-			a.Position = pos - o
-			a.Parent = markers
+			ArtPlacer.marker(markers, asset, pos) -- anchors for future VFX: butterflies, mist
 		elseif useScatter and not nearNode(pos.X, pos.Z, if string.sub(asset, 1, 5) == "tree_" then NODE_CLEAR_TREE else NODE_CLEAR) then
 			placeArt(scatter, asset, pos, e[5], e[6], false)
 		end

@@ -1,5 +1,6 @@
 --!nocheck
--- Writes assets/blender/data/vale_layout.json from WorldLayout.Vale + Zones (the Blender pipeline's only input).
+-- Writes assets/blender/data/vale_layout.json (WorldLayout.Vale + Zones) and hub_layout.json (WorldLayout.Hub):
+-- the Blender pipeline's only inputs.
 -- Run from the repo root:  lune run tools/export_layout
 -- Vector3 -> [x, y, z] (Roblox world studs), Vector2 -> [x, y], Color3 -> [r, g, b] 0..255.
 
@@ -38,3 +39,5 @@ local zones = load("src/shared/Data/Zones.luau")
 fs.writeDir("assets/blender/data")
 fs.writeFile("assets/blender/data/vale_layout.json", serde.encode("json", { vale = plain(layout.Vale), zones = plain(zones.list) }, true))
 print("wrote assets/blender/data/vale_layout.json")
+fs.writeFile("assets/blender/data/hub_layout.json", serde.encode("json", { hub = plain(layout.Hub) }, true))
+print("wrote assets/blender/data/hub_layout.json")
