@@ -37,7 +37,7 @@ Numbers below are as of 2026-12-05. A full dump of ingredients, dishes, spawning
 - `DishItem`: `uid`, `dish` (archetype id or `"experiment"`), `rustic`, `name`, `grade`, `score` (0..100), `value`, `cookedAt`, `platedAt`, `servedTemp`
 
 **Ingredient fields** (`Ingredients.luau`):
-- `category`: Seasoning, Sweetener, Acid, Fat, Dairy, Liquid, Grain, Egg, Allium, Root, Fruit, Herb, Carcass, Meat, Wood, Fungi, Fish, Shellfish
+- `category`: Seasoning, Sweetener, Acid, Fat, Dairy, Liquid, Grain, Egg, Allium, Root, Fruit, Herb, Carcass, Meat, Wood, Fungi, Fish, Shellfish, Nut
 - `tier`: 0..3
 - `flavor`: 0..10 per flavour
 - `moisture`, `toughness` (> 0.4 needs long moist heat), `thickness` (whole-piece size)
@@ -50,14 +50,14 @@ Numbers below are as of 2026-12-05. A full dump of ingredients, dishes, spawning
 - `marketPrice` (sold at the Market), `cart` (sold from the farmer's cart)
 
 **List by tier:**
-There are **39** ingredients in all, counting the 6 butchered cuts.
+There are **54** ingredients in all, counting the 8 butchered cuts. Planned ingredients for the other biomes are in `docs/recipe_book/01_Biomes_and_Ingredients.md`.
 
 - **Tier 0 staples:** salt, sugar, vinegar, pepper, oil (smokes at 205 °C), butter (150 °C), milk, water, flour, egg
 - **Tier 1:**
   - Cart: onion, carrot, potato, apple, rabbit (→ 2 loin + 2 leg)
-  - Other: thyme, wild garlic (burnRate 3.5), bramble berry, apple wood, slime gel
-- **Tier 2:** chanterelle, honey, oak wood, deer (→ 2 venison loin + 2 shank), trout (gut), crayfish, watercress, river crab
-- **Tier 3:** truffle, golden boar (→ 2 chop + 2 belly), lake eel (gut), moonleaf, ironbark wood
+  - Other: thyme, wild garlic (burnRate 3.5), bramble berry, apple wood, slime gel, sorrel, elderflower, wild parsnip, hazelnut (Nut), wood pigeon
+- **Tier 2:** chanterelle, honey, oak wood, deer (→ 2 venison loin + 2 shank), trout (gut), crayfish, watercress, river crab, pheasant (→ 2 breast + 2 leg), pheasant egg, cep, sloe, river perch (gut), water mint
+- **Tier 3:** truffle, golden boar (→ 2 chop + 2 belly), lake eel (gut), moonleaf, ironbark wood, wisp nectar (Grove Wisp drop), mossback haunch (Mossback Bear drop, tough 0.7)
 
 **Sources:**
 - **Market staples:** quality 3
