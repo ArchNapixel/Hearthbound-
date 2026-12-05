@@ -447,10 +447,12 @@ function KitchenController.Start()
 				Net.Send("KitchenFill", v.id, "empty")
 			end)
 		elseif v.kind == "Smoker" then
-			for _, w in { { "apple_wood", "Apple" }, { "oak_wood", "Oak" }, { "ironbark", "Ironbark" } } do
-				utilBtn(w[2] .. " wood", function()
-					Net.Send("KitchenWood", v.id, w[1])
-				end)
+			for _, w in Ingredients.list do
+				if w.smokeFlavor then
+					utilBtn(w.name, function()
+						Net.Send("KitchenWood", v.id, w.id)
+					end)
+				end
 			end
 		end
 

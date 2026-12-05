@@ -83,6 +83,7 @@ local request = {
 		Fungi = "from the deep woods", Root = "from the fields", Herb = "with wild herbs",
 		Egg = "with eggs", Fruit = "with fruit from the hedgerows", Grain = "fresh from the oven",
 		Sweetener = "with honey", Allium = "with plenty of onion",
+		Nut = "with toasted nuts", Dairy = "made with cream",
 	},
 	templates = {
 		"I'm craving something {flavor} {place}.",
