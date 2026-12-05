@@ -60,10 +60,10 @@ The phases were gated on the user confirming each one in Studio, as the original
 | `Net.luau` | Remote contract table and guarded wrappers. The server creates `ReplicatedStorage.Remotes`. Client-to-server calls go through a per-player, per-remote token bucket and typeof arity checks; NaN, infinity, strings over 64 characters and nested or oversized tables are rejected; handlers run inside `pcall`. API: `Net.On/Handle/Fire/FireAll` (server) and `Net.Listen/Send/Invoke` (client). |
 | `Config.luau` | Kitchen tick 0.25 s, 4 Hz snapshots, counter cap 12, UI reference 1920×1080 with minimum scale 0.42. Sound ids are **empty**: the user must supply owned audio, and the code skips empty ids. |
 | `Cooking/Cook.luau` | The core. Pure functions with no Roblox APIs (details in section 5). |
-| `Data/Ingredients.luau` | 39 ingredients:<br>• pinch staples: salt, sugar, vinegar, pepper, oil, butter, milk<br>• free water<br>• pantry staples: flour, egg<br>• farmer's cart: onion, carrot, potato, apple, whole rabbit<br>• Meadow (T1): thyme, wild garlic, bramble berry, rabbit loin/leg, apple wood, slime gel<br>• Whisperwood (T2): chanterelle, honey, oak wood, deer, venison loin/shank<br>• Riverbend (T2): trout, crayfish, watercress, river crab<br>• Old Grove (T3): truffle, golden boar, boar chop/belly, lake eel, moonleaf, ironbark wood<br>Fields include flavor vector, moisture, toughness, protein, wash/gut needs, half-life, thickness, cook model (Temp or Dose), doneness thresholds, burn rate, smoke point, butchering yields and market price. |
-| `Data/Dishes.luau` | **26** hidden archetypes: T1 ×10, T2 ×11, T3 ×5. Each has components (category or ingredient, method, doneness, crust, tender), a flavor target, serving temperature, garnish, base price, a rustic name and 3 hints each. |
+| `Data/Ingredients.luau` | 39 ingredients:<br>• pinch staples: salt, sugar, vinegar, pepper, oil, butter, milk<br>• free water<br>• pantry staples: flour, egg<br>• farmer's cart: onion, carrot, potato, apple, whole rabbit<br>• Meadow (T1): thyme, wild garlic, bramble berry, rabbit loin/leg, apple wood, slime gel<br>• Whisperwood (T2): chanterelle, honey, oak wood, deer, venison loin/shank<br>• Riverbend (T2): trout, crayfish, watercress, river crab<br>• Old Grove (T3): truffle, golden boar, boar chop/belly, lake eel, moonleaf, ironbark wood<br>Fields include flavor vector, moisture, toughness, protein, wash/gut needs, thickness, cook model (Temp or Dose), doneness thresholds, burn rate, smoke point, butchering yields and market price. |
+| `Data/Dishes.luau` | **26** hidden archetypes: T1 ×10, T2 ×11, T3 ×5. Each has components (category or ingredient, method, doneness, crust, tender), a flavor target, serving temperature, base price, a rustic name and 3 hints each. |
 | `Data/Stations.luau` | Pan1 and Pot1 (starter), plus Pan2, Oven, Fryer and Smoker (unlocked by upgrades), with heat constants and tavern slot positions. |
-| `Data/Upgrades.luau` | 8 upgrades: oven, second stove, fryer, icebox, cellar, smoker, and two seating upgrades. They have costs and reputation gates, but there is **no way to buy them yet**. |
+| `Data/Upgrades.luau` | 6 upgrades: oven, second stove, fryer, smoker, and two seating upgrades (Icebox and Cellar were removed with ingredient decay, see section 12). They have costs and reputation gates, but there is **no way to buy them yet**. |
 | `Data/Library.luau` | 3 hint books, one per tier. |
 | `Data/WorldLayout.luau` | Hub layout (used). The Thornwood Vale layout is **defined but not built**: zones, roads, river, 4 fishing spots, bridge, lake and boss arena, at X = 4000. |
 
@@ -78,8 +78,8 @@ The phases were gated on the user confirming each one in Studio, as the original
 | `Services/DataService.luau` | ProfileStore with session locking: store `Hearthbound_v1`, key `Player_<UserId>`. Template, `Reconcile`, a versioned migrations table (v1), and kick on lost session. Replicates whitelisted slices to the client with the `State` remote: gold, reputation, pantry, pinches, dishes, journal, hints, tavern, consumables, materials. Other services hook in with `OnLoaded`, `OnReleasing` (runs before save) and `AddGold` (never goes negative). |
 | `Services/WorldService.luau` | Builds the hub and sets warm daylight lighting and atmosphere. |
 | `Services/PlotService.luau` | 6 plots with a "Claim Tavern" ProximityPrompt and one plot per player. Released (tavern destroyed) on leave. API: `Get`, `InOwnPlot` (server-side position check), `Rebuild`, `OnClaimed`, `OnReleased`. |
-| `Services/InventoryService.luau` | Pantry stacks (stacks harvested within 10 minutes merge, keeping the older timestamp; cap 120), pinches, dishes (cap 60), and freshness calculated from timestamps. Handles `PantryStore` (Pantry/Icebox/Cellar, with a rebased timestamp) and `PantryPreserve` (Salted/Pickled/Dried/Smoked, with costs). |
-| `Services/MarketService.luau` | Prompts on the 4 stalls and the sell stall. Buys staples at ★★★ and cart items at ★★, sells dishes at their value, and sells raw ingredients back at 40% × quality × freshness. Checks the player is within 90 studs. |
+| `Services/InventoryService.luau` | Pantry stacks (merged by id, quality and preservation; cap 120), pinches and dishes (cap 60). Handles `PantryPreserve` (Salted/Pickled/Dried/Smoked, with costs), which only changes flavour. |
+| `Services/MarketService.luau` | Prompts on the 4 stalls and the sell stall. Buys staples at ★★★ and cart items at ★★, sells dishes at their value, and sells raw ingredients back at 40% × quality. Checks the player is within 90 studs. |
 | `Services/KitchenService.luau` | The authoritative kitchen (section 5). Also drives station visuals at 2 Hz: glow colour by temperature, food parts that darken as they brown, smoke and steam emitters, and a sizzle loop pitched by temperature when an id is configured. |
 | `Services/RecipeService.luau` | `Record()` (discovery, mastery, personal best, journal notes, near-miss hint unlocks), `RevealHint()`, the Library prompt plus `LibraryRead`, and `ScrapRead`. |
 
@@ -91,8 +91,8 @@ The phases were gated on the user confirming each one in Studio, as the original
 | `UI/Make.luau` | Theme and helpers: frame, text, button (Selectable, so gamepads can use it), list, grid, bar, stars, clear. |
 | `Controllers/StateController.luau` | Mirror of the replicated slices, with `On(key, fn)`. |
 | `Controllers/UIController.luau` | ScreenGui with UIScale (1920×1080 reference, minimum 0.42 for phones); HUD with gold, reputation and menu buttons; toasts; a one-panel-at-a-time manager; Escape or gamepad B closes. `Window()` is the standard window helper. |
-| `Controllers/InventoryController.luau` | Market panel (Buy/Sell tabs) and Pantry panel (storage and preservation, freshness bars computed with the server clock). |
-| `Controllers/KitchenController.luau` | Kitchen UI with three columns:<br>• Pantry: tap to take an item.<br>• Counter: cards updated in place, plus an action panel.<br>• Stations: temperature, a heat slider with drag and −/+ buttons, fat/fill/wood buttons, and content chips.<br>Also the plate tray, a 3×3 plating overlay, and a cutting rhythm overlay (a shrinking ring; CHOP button, Space, gamepad A or R2). |
+| `Controllers/InventoryController.luau` | Market panel (Buy/Sell tabs) and Pantry panel (preservation, described by its flavour change). |
+| `Controllers/KitchenController.luau` | Kitchen UI with three columns:<br>• Pantry: tap to take an item.<br>• Counter: cards updated in place, plus an action panel.<br>• Stations: temperature, a heat slider with drag and −/+ buttons, fat/fill/wood buttons, and content chips.<br>Also the serving tray with a **Serve!** button, and a cutting rhythm overlay (a shrinking ring; CHOP button, Space, gamepad A or R2). |
 | `Controllers/GradeController.luau` | Grade reveal: animated stamp, discovery or personal-best banner, 6-part score bars, value, hint or new clue, mastery line. |
 | `Controllers/JournalController.luau` | Journal (J key or HUD button): discovered dishes with best grade, mastery and notes; undiscovered dishes show as `???` with collected clues. Also the Old Library panel. |
 
@@ -100,7 +100,7 @@ The phases were gated on the user confirming each one in Studio, as the original
 
 | File | What it is |
 |---|---|
-| `tests/cook.test.luau` | Cooking math checks:<br>• Seared rabbit is discovered after about 62 s, grade B (~80).<br>• Root stew at a simmer is discovered after about 186 s, grade B.<br>• A cold pan makes meat stick; garlic burns in about 40 s.<br>• Taste text is correct.<br>• Cut consistency is unaffected by latency.<br>• Freshness rebasing doesn't refresh food retroactively. |
+| `tests/cook.test.luau` | Cooking math checks:<br>• Seared rabbit is discovered after about 62 s, grade B (~80).<br>• Root stew at a simmer is discovered after about 186 s, grade B.<br>• A cold pan makes meat stick; garlic burns in about 40 s.<br>• Taste text is correct.<br>• Cut consistency is unaffected by latency.<br>• A raw herb on the plate counts as an extra (−0.12 structure).<br>• Grading weights sum to 1; quality is q/5 with the wash/gut penalties. |
 | `ARCHITECTURE.md`, `README.md` | Design docs and the test checklist. |
 
 ## 4. What each completed phase does
@@ -125,7 +125,7 @@ The phases were gated on the user confirming each one in Studio, as the original
 1. Pantry → counter.
 2. Prep: wash, gut, butcher (carcass → cuts), grind (herbs and alliums), and cut with the rhythm minigame (Slice, Dice, Mince, Chunk, Fillet for fish).
 3. Cook in the Stove Pan (knob, oil or butter) or the Stock Pot (water or milk, empty).
-4. Season by the pinch, taste, add to the plate tray, place on the 3×3 grid, serve.
+4. Season by the pinch, taste, add items to the serving tray, and press Serve.
 5. The dish is graded F–S and stored as a `DishItem`, which can be sold at the Market.
 
 **Physical faults** are modelled:
@@ -141,7 +141,7 @@ The phases were gated on the user confirming each one in Studio, as the original
 
 ### P3: discovery
 
-There is no recipe list. A plate is matched against all 26 archetypes:
+There is no recipe list. A served dish is matched against all 26 archetypes:
 - **Strong match:** the dish is discovered (journal entry and banner).
 - **Partial match:** a rustic variant at 0.55× value, a hint sentence about the biggest gap ("needed longer", "wanted a different method", "missing something – allium?", or a taste phrase), and the dish's next clue is unlocked into the Journal.
 - **No match:** "Kitchen Experiment", valued from its raw ingredients.
@@ -169,9 +169,9 @@ Also included:
   - Burnt: browning ≥ 1.35.
 - **Browning:** `(Ts − 140)/60 × 0.02 × burnRate` per second, ×0.7 for non-protein.
 - **Infusion:** in liquid, a component's flavor relaxes toward the liquid's concentration, and the liquid leaches the component's flavor. The smoker adds the wood's flavor.
-- **Grading weights:** quality and freshness 20, doneness 25 (× cut consistency), flavor 25 (RMS similarity), texture 10, serving temperature 10 (asymmetric: too cold is penalised more), plating 10 (spread, centring, garnish last).
+- **Grading weights:** ingredient quality 20 (q/5, ×0.75 unwashed, ×0.5 ungutted), doneness 30 (× cut consistency), flavor 30 (RMS similarity), texture 10, serving temperature 10 (asymmetric: too cold is penalised more).
 - **Letters:** S ≥ 92, A ≥ 82, B ≥ 68, C ≥ 52, D ≥ 36. **Value:** base price × grade multiplier (S 1.6 … F 0.35).
-- **Matching:** greedy identity × method similarity (Sear≈Saute 0.6, Boil≈Simmer 0.7, Roast≈Bake 0.9), with −0.12 per unwanted extra component. Score = 0.6 structure + 0.25 flavor + 0.15 doneness.
+- **Matching:** greedy identity × method similarity (Sear≈Saute 0.6, Boil≈Simmer 0.7, Roast≈Bake 0.9), with −0.12 per unwanted extra component (every unassigned component, raw herbs included). Score = 0.6 structure + 0.25 flavor + 0.15 doneness.
   - **Discovered:** score ≥ 0.72 and structure ≥ 0.85.
   - **Rustic:** score ≥ 0.4.
 - **Cut rhythm:** scored from the intervals between taps as the server received them, with 40 ms of jitter forgiven. Taps faster than 80 ms are ignored. The session times out after taps × beat + 4 s.
@@ -182,8 +182,7 @@ Also included:
 2. **Only 4 dishes can be cooked today** with Market goods and the starter Pan and Pot: Seared Rabbit Loin, Hearty Root Stew, Sunny Fried Egg, and Rabbit & Root Stew.
    - Herb Potatoes, Garlic Rabbit, Bramble Compote and Meadow Salad need Meadow forage (P4).
    - Oven, fryer and smoker dishes need upgrades that can't be bought until P6.
-   - A Herb garnish isn't available yet either. It's needed only for the full plating score, not for discovery.
-3. **Tavern upgrades can't be bought.** No Ledger/TavernService exists, so the Oven, Fryer, Smoker, Second Stove, Icebox and Cellar can't be reached in play. Wood has no source either, so smoking and "Smoked" preservation can't be tested.
+3. **Tavern upgrades can't be bought.** No Ledger/TavernService exists, so the Oven, Fryer, Smoker and Second Stove can't be reached in play. Wood has no source either, so smoking and "Smoked" preservation can't be tested.
 4. **Parts with no behaviour yet:**
    - Waygate, Guild Hall and Blacksmith anchors have no prompts.
    - The Scrying Table and Ledger parts have no prompts.
@@ -194,7 +193,6 @@ Also included:
 7. **Simplifications against the spec:**
    - Wash, gut and grind are instant buttons; there is no mortar minigame.
    - Uneven cuts scale the doneness and texture scores instead of simulating each piece.
-   - Plating is a 3×3 placement with a garnish-last rule.
    - The serving temperature is graded at plating time. Dishes don't cool on the pass afterwards: `DishItem` has no temperature or plated time, so P6 must add this.
    - Kitchen state isn't persisted. When a player leaves, untouched raw counter items go back to the pantry and everything else is lost.
 8. **Known risk:** the pantry remotes take an *index*. If the pantry changes between the client rendering it and sending an action, the wrong stack could be targeted. Consider stack ids.
@@ -606,3 +604,24 @@ Checks: type check **0 errors**; `rojo build` passes; all 6 test files pass. Roj
 **Watch in Studio:** whether `AlwaysOnTop` bubbles feel noisy for players walking past another player's tavern (lower `MaxDistance` in `FieldController` if so); the Pass card height with many request matches (it scrolls sideways).
 
 **Next:** the user runs the P6 checklist and reports Output errors; then P7 (PvP).
+
+## 12. Update: plating and ingredient decay removed (2026-12-05)
+
+Two mechanics are gone. Matching thresholds, method similarity, dish components and flavours, customers, cooling on the pass, rations and healing are unchanged.
+
+**Plating → Serve.**
+- The player adds up to 6 counter items or whole vessels (8 parts at most) to the serving tray and presses **Serve!**. There's no 3×3 grid, no positions and no garnish slot.
+- `KitchenPlate(entries)` takes only the entry list. `Cook.platingScore` is deleted and `Cook.evaluate(dishes, plated)` lost its positions and garnish arguments.
+- Grading weights: quality 0.20, doneness 0.30, flavour 0.30, texture 0.10, temp 0.10 (plating's 10% went to doneness and flavour).
+- `garnish` is gone from the dish type and all 6 dishes that had it. `Cook.match` counts every unassigned component as an extra, so a raw herb on seared_rabbit, herb_potatoes (beyond its required herb), butter_mushrooms, venison_steak, pan_trout or roast_boar costs 0.12 structure. Hints that suggested a garnish were reworded.
+- Player-facing "Plate" text is now "Serve" (kitchen tray, Pass prompt, Pass panel notice). The internal field `DishItem.platedAt` keeps its name.
+
+**Ingredient decay.**
+- Deleted: `Cook.decayMult`, `Cook.freshness`, `Cook.rebase`, `Cook.STORAGE_MULT`, `Cook.PRESERVE_MULT`, `halfLifeHours` on every ingredient, `Comp.fresh`, `Plated.fresh`, every freshness bar (Market, Pantry, Kitchen, Map bag), the `PantryStore` remote, and the Icebox and Cellar upgrades.
+- Flavour scales by quality only; the quality grade part is `q/5` (×0.75 unwashed, ×0.5 ungutted), shown as "Ingredient quality". Sell-back is 40% × quality.
+- `IngredientStack` has no `t` or `s`; stacks merge by id, quality and preservation. The 10-minute merge window is gone from `InventoryService` and the expedition bag.
+- Preservation stays as a flavour technique only (`Cook.PRESERVE_FLAVOR`, same costs). The Smoker description and the Pantry panel text describe the flavour change.
+- `DebugGive(id, qty, quality)`: no freshness argument.
+- **Migration v4** (`Migrations.CURRENT = 4`) strips `t` and `s` from pantry and expedition-bag stacks and refunds 500 g (Icebox) / 450 g (Cellar) once to saves that bought them.
+
+**Checks:** all 6 test files pass; the touched files type-check with no new errors. **Not tested in Studio.** Worth checking: the Serve button, the Pantry panel's shorter rows, and loading an old save (gold refund; old stacks that differed only by storage or harvest time stay separate, and new items merge into the first matching one).

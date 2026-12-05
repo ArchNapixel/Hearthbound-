@@ -10,11 +10,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
-local Cook = require(ReplicatedStorage.Shared.Cooking.Cook)
 local Layout = require(ReplicatedStorage.Shared.Data.WorldLayout)
 local Zones = require(ReplicatedStorage.Shared.Data.Zones)
 local Classes = require(ReplicatedStorage.Shared.Data.Classes)
-local Ingredients = require(ReplicatedStorage.Shared.Data.Ingredients)
 local Monsters = require(ReplicatedStorage.Shared.Data.Monsters)
 local Make = require(script.Parent.Parent.UI.Make)
 local UI = require(script.Parent.UIController)
@@ -265,15 +263,10 @@ function MapController.Start()
 			Make.text(mem, `{m.hp}/{m.maxHp}`, UDim2.new(0.36, -12, 0, 16), UDim2.new(0.62, 0, 0, y + 20), 14, T.dim)
 		end
 
-		local now = workspace:GetServerTimeNow()
 		local loot = section("Carried", 44 + math.max(1, #s.bag) * 40)
 		for i, it in s.bag do
-			local def = Ingredients.byId[it.id]
 			local y = 2 + i * 40
 			Make.text(loot, `{it.n}x {it.name} <font color="#ffcd5a">{Make.stars(it.q)}</font>`, UDim2.new(0.62, 0, 0, 26), UDim2.fromOffset(12, y), 19)
-			local fresh = if def then Cook.freshness(def.halfLifeHours, it.t, now, 1) else 1
-			local setF = Make.bar(loot, UDim2.new(0.3, -12, 0, 10), UDim2.new(0.66, 0, 0, y + 8), T.good)
-			setF(fresh, if fresh > 0.6 then T.good elseif fresh > 0.3 then T.gold else T.bad)
 		end
 		if #s.bag == 0 then
 			Make.text(loot, "Nothing yet.", UDim2.new(1, -24, 0, 26), UDim2.fromOffset(12, 40), 19, T.dim)

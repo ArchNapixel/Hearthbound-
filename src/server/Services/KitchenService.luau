@@ -149,7 +149,6 @@ local function toPlated(c: Comp): Plated
 		consistency = c.consistency,
 		cut = c.cut,
 		q = c.q,
-		fresh = c.fresh,
 		washed = c.washed,
 		gutted = c.gutted,
 		stuck = c.stuck,
@@ -162,7 +161,7 @@ local function toPlated(c: Comp): Plated
 	}
 end
 
--- The pot liquid becomes a plated component ("broth") when a pot is plated.
+-- The pot liquid becomes a served component ("broth") when a pot is served.
 local function brothPlated(k: Kitchen, v: Vessel): Plated?
 	local liq = v.liquid
 	if not liq or v.kind ~= "Pot" then
@@ -193,7 +192,6 @@ local function brothPlated(k: Kitchen, v: Vessel): Plated?
 		consistency = 1,
 		cut = "Whole",
 		q = 3,
-		fresh = 1,
 		washed = true,
 		gutted = true,
 		stuck = false,
@@ -233,7 +231,6 @@ local function snapshot(k: Kitchen)
 				stuck = c.stuck,
 				method = Cook.dominantMethod(c),
 				q = c.q,
-				fresh = math.floor(c.fresh * 100),
 				needsWash = def.needsWash,
 				needsGut = def.needsGut == true,
 				butcher = def.butcherInto ~= nil,
@@ -470,7 +467,7 @@ local function attachPrompts(player: Player, plot: PlotService.Plot)
 		local id = part:GetAttribute("Station")
 		if part:IsA("BasePart") and type(id) == "string" and kitchenParts[id] then
 			local prompt = Instance.new("ProximityPrompt")
-			prompt.ActionText = if id == "Pass" then "Plate" else "Cook"
+			prompt.ActionText = if id == "Pass" then "Serve" else "Cook"
 			prompt.ObjectText = id
 			prompt.MaxActivationDistance = 10
 			prompt.RequiresLineOfSight = false
@@ -537,12 +534,11 @@ function KitchenService.Init()
 		if not s or not def or def.category == "Wood" then
 			return
 		end
-		local fresh = InventoryService.freshness(s)
 		local unit = InventoryService.takeOne(data, uid)
 		if not unit then
 			return
 		end
-		local c = Cook.newComp(newId(k), def, unit.q, fresh, unit.p)
+		local c = Cook.newComp(newId(k), def, unit.q, unit.p)
 		addComp(k, c)
 		k.origin[c.id] = unit
 		DataService.Replicate(player, "pantry")
@@ -593,7 +589,7 @@ function KitchenService.Init()
 		for _, part in into do
 			local pd = Ingredients.byId[part.id]
 			for _ = 1, part.count do
-				local nc = Cook.newComp(newId(k), pd, c.q, c.fresh, c.preserved)
+				local nc = Cook.newComp(newId(k), pd, c.q, c.preserved)
 				nc.touched = true
 				addComp(k, nc)
 			end
@@ -890,23 +886,21 @@ function KitchenService.Init()
 		end
 	end)
 
-	Net.On("KitchenPlate", function(player, entries: { any }, positions: { any }, garnishId: string?)
+	-- Serve: up to 6 counter items or whole vessels (at most 8 parts) are graded as one dish.
+	Net.On("KitchenPlate", function(player, entries: { any })
 		local k = ownKitchen(player)
 		if not k then
 			return
 		end
-		if #entries < 1 or #entries > 6 or #positions ~= #entries then
+		if #entries < 1 or #entries > 6 then
 			return
 		end
 		local plated: { Plated } = {}
-		local pos: { number } = {}
 		local usedComps: { string } = {}
 		local usedVessels: { string } = {}
-		local garnishIdx: number? = nil
 		local seen: { [string]: boolean } = {}
-		for i, e in entries do
-			local p = positions[i]
-			if type(e) ~= "string" or seen[e] or type(p) ~= "number" or p ~= math.floor(p) or p < 1 or p > 9 then
+		for _, e in entries do
+			if type(e) ~= "string" or seen[e] then
 				return
 			end
 			seen[e] = true
@@ -917,11 +911,7 @@ function KitchenService.Init()
 					return
 				end
 				table.insert(plated, toPlated(c))
-				table.insert(pos, p)
 				table.insert(usedComps, e)
-				if garnishId == e then
-					garnishIdx = #plated
-				end
 			elseif v then
 				local items = contents(k, e)
 				local b = brothPlated(k, v)
@@ -930,12 +920,10 @@ function KitchenService.Init()
 				end
 				for _, it in items do
 					table.insert(plated, toPlated(it))
-					table.insert(pos, p)
 					table.insert(usedComps, it.id)
 				end
 				if b then
 					table.insert(plated, b)
-					table.insert(pos, p)
 				end
 				table.insert(usedVessels, e)
 			else
@@ -946,7 +934,7 @@ function KitchenService.Init()
 			return
 		end
 
-		local result = Cook.evaluate(Dishes.list, plated, pos, garnishIdx)
+		local result = Cook.evaluate(Dishes.list, plated)
 		for _, id in usedComps do
 			removeComp(k, id)
 		end

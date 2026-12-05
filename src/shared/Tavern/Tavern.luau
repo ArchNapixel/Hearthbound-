@@ -30,7 +30,7 @@ function Tavern.phase(clock: number): (string, number)
 	return "Open", math.max(0, Tavern.DAY - clock)
 end
 
--- Plate temperature now: Newton cooling from the plating temperature toward the room.
+-- Plate temperature now: Newton cooling from the serving temperature toward the room.
 -- Computed from timestamps, never ticked (a dish plated yesterday is simply at room temperature).
 function Tavern.dishTemp(servedTemp: number, platedAt: number, now: number): number
 	local t = math.max(0, now - platedAt)

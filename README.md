@@ -30,8 +30,8 @@ Logic tests (no Studio needed): `luau tests/cook.test.luau`, `luau tests/adv.tes
 7. Tap the Whole Rabbit in the Pantry to move it to the Counter, select it, then **Butcher** it into 2 loins and 2 legs.
 8. On the Stove Pan, press **Add Oil** and set Heat to about 75%. Wait until the temperature is above 180 °C, then select a loin and press **→ Stove Pan**. The pan glows, the food darkens, and smoke appears if it burns.
 9. Watch the core temperature. Move the loin **Back to counter** once its stage reaches Medium (carryover continues). Season it with Salt and Butter, and use **Taste** to get feedback.
-10. Take some Meadow Thyme if you have it. Otherwise skip the garnish. Add the loin to the plate, press **Plate It!**, place it in the centre, and **Serve!**. The grade stamp reveals the result with a score breakdown and value.
-11. Pot test: **Fill Water**, add Salt to the pot, set Heat to about 50% (simmer, below 100 °C). Dice a potato, carrot and onion with the rhythm minigame (tap CHOP, Space or gamepad A as the ring lands). Move them into the pot and simmer until Done. Then select the pot and choose **Plate everything in it**.
+10. Select the loin, press **Add to serving**, then **Serve!**. The grade stamp reveals the result with a score breakdown and value.
+11. Pot test: **Fill Water**, add Salt to the pot, set Heat to about 50% (simmer, below 100 °C). Dice a potato, carrot and onion with the rhythm minigame (tap CHOP, Space or gamepad A as the ring lands). Move them into the pot and simmer until Done. Then select the pot and choose **Serve everything in it**, then **Serve!**.
 12. Check the faults: a cold or dry pan says "stuck", oil above about 205 °C shows "fat smoking!", and boiling hard instead of simmering gives a rustic result with a hint.
 
 **P3: discovery and journal**
@@ -44,8 +44,8 @@ Logic tests (no Studio needed): `luau tests/cook.test.luau`, `luau tests/adv.tes
 
 **Step 0: prep**
 1. Press Play. Output shows `[Hearthbound] 10 services started` (11 from P5 on) with no errors. A **Debug** button (or F8) appears in the HUD; it only exists in Studio.
-2. If you saved in P1–P3, check your old pantry is still there and selling, taking and storing items works. This confirms the v1 → v2 migration gave every stack an id.
-3. In Debug, set Quantity 3, Quality 5, Freshness 40, then tap **Thyme**. The Pantry shows 3 thyme at ★★★★★, about 40% fresh. Tap **Apple Wood** to get wood.
+2. If you saved in P1–P3, check your old pantry is still there and selling and taking items works. This confirms the v1 → v2 migration gave every stack an id.
+3. In Debug, set Quantity 3 and Quality 5, then tap **Thyme**. The Pantry shows 3 thyme at ★★★★★. Tap **Apple Wood** to get wood.
 4. **Unlock all stations** rebuilds your tavern with the Oven, Fryer, Smoker and Second Stove. **Reveal journal** fills the Journal, and **Reset journal** empties it. **+5000 gold** works.
 5. Cook and serve any dish, then sell it. Nothing should error; the new dish fields `platedAt` and `servedTemp` are stored.
 
@@ -94,7 +94,7 @@ Output should show `[Hearthbound] 11 services started` (MonsterService is new) w
 7. Tap open ground in Meadow Edge: a white waypoint appears and the party walks there, then gathers near it. Tap Whisperwood: they walk there and the header switches zone. Tap Old Grove or the river: refused with a toast.
 8. Tap a scouted gathering dot: the nearest free adventurer goes to that spot (log: "heads to the marked spot").
 9. Focus buttons change what they gather; Stance buttons highlight the current stance.
-10. The right panel shows each adventurer's state and HP, the bag with ★ quality and a freshness bar per item, weight against capacity, materials, and the log.
+10. The right panel shows each adventurer's state and HP, the bag with ★ quality per item, weight against capacity, materials, and the log.
 
 **P5: monsters and combat**
 11. In Meadow Edge, slimes spawn near the party (at most 4) and nothing spawns near the arch. Within an adventurer's Perception, red monster dots appear on the map. Walk away from the party in the Vale and its slimes still follow the pawns; with no party near, monsters vanish after ~15 s.

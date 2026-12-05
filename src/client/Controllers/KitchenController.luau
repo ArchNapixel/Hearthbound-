@@ -1,6 +1,6 @@
 --!strict
 -- Kitchen UI. Renders the server's kitchen snapshots and sends intents only.
--- Columns: Pantry | Counter + actions | Stations + plating tray. Overlays: cutting rhythm, plating grid.
+-- Columns: Pantry | Counter + actions | Stations + serving tray. Overlay: cutting rhythm.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -12,7 +12,6 @@ local Ingredients = require(ReplicatedStorage.Shared.Data.Ingredients)
 local Make = require(script.Parent.Parent.UI.Make)
 local UI = require(script.Parent.UIController)
 local State = require(script.Parent.StateController)
-local Inventory = require(script.Parent.InventoryController)
 
 local T = Make.Theme
 
@@ -80,11 +79,10 @@ function KitchenController.Start()
 	local actionGrid = Make.grid(actions, UDim2.new(1, -16, 1, -52), UDim2.fromOffset(8, 48), Vector2.new(170, 64))
 
 	local trayBar = Make.frame(right, UDim2.new(1, -16, 0, 84), UDim2.fromOffset(8, 8), T.bg, 10)
-	local trayText = Make.text(trayBar, "Plate tray: empty", UDim2.new(1, -380, 1, 0), UDim2.fromOffset(12, 0), 22, T.dim)
+	local trayText = Make.text(trayBar, "Serving: empty", UDim2.new(1, -380, 1, 0), UDim2.fromOffset(12, 0), 22, T.dim)
 	local stationList = Make.list(right, UDim2.new(1, -16, 1, -108), UDim2.fromOffset(8, 100), false, 8)
 
 	local renderActions: () -> ()
-	local openPlating: () -> ()
 
 	local function select(kind: string, id: string)
 		local cur = selected
@@ -107,13 +105,13 @@ function KitchenController.Start()
 		end
 		tray = keep
 		if #tray == 0 then
-			trayText.Text = "Plate tray: empty - add items with 'Add to plate'."
+			trayText.Text = "Serving: empty - add items with 'Add to serving'."
 		else
 			local names = {}
 			for _, id in tray do
 				table.insert(names, trayLabels[id] or id)
 			end
-			trayText.Text = "Plate: " .. table.concat(names, ", ")
+			trayText.Text = "Serving: " .. table.concat(names, ", ")
 		end
 	end
 
@@ -122,9 +120,12 @@ function KitchenController.Start()
 		updateTray()
 		renderActions()
 	end, T.buttonAlt)
-	Make.button(trayBar, "Plate It!", UDim2.fromOffset(200, 64), UDim2.new(1, -212, 0, 10), function()
+	Make.button(trayBar, "Serve!", UDim2.fromOffset(200, 64), UDim2.new(1, -212, 0, 10), function()
 		if #tray > 0 then
-			openPlating()
+			Net.Send("KitchenPlate", table.clone(tray))
+			tray = {}
+			updateTray()
+			renderActions()
 		end
 	end, Color3.fromRGB(70, 140, 70))
 
@@ -222,7 +223,7 @@ function KitchenController.Start()
 							Net.Send("KitchenMove", c.id, v.id)
 						end, Color3.fromRGB(110, 80, 60))
 					end
-					act(if table.find(tray, c.id) then "Remove from plate" else "Add to plate", function()
+					act(if table.find(tray, c.id) then "Remove from serving" else "Add to serving", function()
 						toggleTray(c.id, c.name)
 					end, Color3.fromRGB(70, 140, 70))
 				end
@@ -256,7 +257,7 @@ function KitchenController.Start()
 			act("Taste", function()
 				taste(v.id)
 			end)
-			act(if table.find(tray, v.id) then "Remove from plate" else "Plate everything in it", function()
+			act(if table.find(tray, v.id) then "Remove from serving" else "Serve everything in it", function()
 				toggleTray(v.id, v.name .. " (all)")
 			end, Color3.fromRGB(70, 140, 70))
 		end
@@ -284,9 +285,6 @@ function KitchenController.Start()
 				card.LayoutOrder = i
 				Make.text(card, `<b>{def.name}</b> x{s.n}`, UDim2.new(1, -16, 0, 30), UDim2.fromOffset(10, 4), 22)
 				Make.text(card, Make.stars(s.q), UDim2.new(1, -16, 0, 24), UDim2.fromOffset(10, 32), 18, T.gold)
-				local f = Inventory.Freshness(s)
-				local set = Make.bar(card, UDim2.new(1, -20, 0, 8), UDim2.fromOffset(10, 62))
-				set(f, T.bad:Lerp(T.good, f))
 			end
 		end
 	end
@@ -342,7 +340,7 @@ function KitchenController.Start()
 				if c.tender < 100 then
 					table.insert(warn, `tender {c.tender}%`)
 				end
-				cc.info.Text = `Core {c.Tc}°C · Surface {c.Ts}°C · {c.method} · {Make.stars(c.q)} {c.fresh}%` .. (if #warn > 0 then `\n<font color="#e6806e">{table.concat(warn, ", ")}</font>` else "")
+				cc.info.Text = `Core {c.Tc}°C · Surface {c.Ts}°C · {c.method} · {Make.stars(c.q)}` .. (if #warn > 0 then `\n<font color="#e6806e">{table.concat(warn, ", ")}</font>` else "")
 				cc.brown(c.brown / 1.35)
 			end
 		end
@@ -516,68 +514,6 @@ function KitchenController.Start()
 		end
 	end
 
-	-- ===== Plating overlay =====
-	local plating = Make.frame(window, UDim2.fromScale(1, 1), nil, Color3.fromRGB(15, 12, 10), 16)
-	plating.ZIndex = 20
-	plating.Visible = false
-	plating.BackgroundTransparency = 0.05
-	local platingTitle = Make.text(plating, "", UDim2.new(1, -40, 0, 60), UDim2.fromOffset(30, 20), 34, T.gold, T.title)
-	local gridFrame = Make.frame(plating, UDim2.fromOffset(500, 500), UDim2.new(0.5, -250, 0, 100), Color3.fromRGB(235, 230, 220), 250)
-	local positions: { number } = {}
-	local cellButtons: { TextButton } = {}
-	local renderPlating: () -> ()
-	for cell = 1, 9 do
-		local col = (cell - 1) % 3
-		local row = math.floor((cell - 1) / 3)
-		local b = Make.button(gridFrame, "", UDim2.fromOffset(140, 140), UDim2.fromOffset(30 + col * 150, 30 + row * 150), function()
-			if #positions < #tray then
-				table.insert(positions, cell)
-				renderPlating()
-			end
-		end, Color3.fromRGB(210, 200, 185))
-		b.TextColor3 = Color3.fromRGB(60, 40, 30)
-		b.TextSize = 18
-		cellButtons[cell] = b
-	end
-	local serveBtn
-	renderPlating = function()
-		local nextItem = tray[#positions + 1]
-		platingTitle.Text = if nextItem then `Place: {trayLabels[nextItem] or nextItem}  (garnish goes last)` else "Looks good? Serve it!"
-		for cell, b in cellButtons do
-			local names = {}
-			for i, p in positions do
-				if p == cell then
-					table.insert(names, trayLabels[tray[i]] or "?")
-				end
-			end
-			b.Text = table.concat(names, "\n")
-		end
-		serveBtn.Visible = #positions == #tray
-	end
-	Make.button(plating, "Reset", UDim2.fromOffset(200, 70), UDim2.new(0.5, -320, 0, 630), function()
-		positions = {}
-		renderPlating()
-	end, T.buttonAlt)
-	Make.button(plating, "Cancel", UDim2.fromOffset(200, 70), UDim2.new(0.5, -100, 0, 630), function()
-		plating.Visible = false
-	end, T.buttonAlt)
-	serveBtn = Make.button(plating, "Serve!", UDim2.fromOffset(200, 70), UDim2.new(0.5, 120, 0, 630), function()
-		local last = tray[#tray]
-		local lastComp = last and compById(last)
-		local garnish = if lastComp and lastComp.category == "Herb" then last else nil
-		Net.Send("KitchenPlate", table.clone(tray), table.clone(positions), garnish)
-		tray = {}
-		positions = {}
-		plating.Visible = false
-		updateTray()
-		renderActions()
-	end, Color3.fromRGB(70, 140, 70))
-	openPlating = function()
-		positions = {}
-		plating.Visible = true
-		renderPlating()
-	end
-
 	-- ===== Cutting rhythm overlay =====
 	local cutting = Make.frame(UI.Layer, UDim2.fromScale(1, 1), nil, Color3.new(0, 0, 0), 0)
 	cutting.BackgroundTransparency = 0.35
@@ -694,7 +630,6 @@ function KitchenController.Start()
 			updateTray()
 		end,
 		onClose = function()
-			plating.Visible = false
 			Net.Send("KitchenClose")
 		end,
 	})

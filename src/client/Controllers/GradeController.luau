@@ -20,12 +20,11 @@ local GRADE_COLOR: { [string]: Color3 } = {
 	F = Color3.fromRGB(220, 90, 80),
 }
 local PART_NAMES = {
-	{ "quality", "Ingredients" },
+	{ "quality", "Ingredient quality" },
 	{ "doneness", "Doneness" },
 	{ "flavor", "Flavor" },
 	{ "texture", "Texture" },
 	{ "temp", "Temperature" },
-	{ "plating", "Plating" },
 }
 
 local GradeController = {}

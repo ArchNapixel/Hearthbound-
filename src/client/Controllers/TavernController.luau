@@ -215,7 +215,7 @@ function TavernController.Start()
 			end)
 			local row = Make.list(card, UDim2.new(1, -28, 0, 120), UDim2.fromOffset(14, 66), true, 10)
 			if #matches == 0 then
-				Make.text(row, if want then `No {want.name} on hand: cook and plate one at the Pass.` else "No dishes on hand: cook and plate something.", UDim2.fromOffset(900, 60), nil, 20, T.bad)
+				Make.text(row, if want then `No {want.name} on hand: cook and serve one at the Pass.` else "No dishes on hand: cook and serve something.", UDim2.fromOffset(900, 60), nil, 20, T.bad)
 			end
 			for j, item in matches do
 				local def = Dishes.byId[item.dish]

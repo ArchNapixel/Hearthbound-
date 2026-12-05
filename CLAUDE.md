@@ -7,3 +7,6 @@ All game art is made in Blender, not pulled from prebuilt/Toolbox assets.
 - Also add the registry entry (id `0`) in `Assets.luau` so the greybox stand-in is used until the model is uploaded.
 - When a model is made and its id is filled in `Assets.luau`, tick its box (`- [x]`).
 - Mention the new list items in your reply when you finish the feature.
+
+## Cooking
+`COOKING.md` is the reference for everything about cooking (ingredients, stations, the heat physics, grading, discovery, serving). Read it before touching cooking, ingredient, dish, station, pantry or tavern-serving code, and update it in the same change. The code wins if they disagree; fix the doc.

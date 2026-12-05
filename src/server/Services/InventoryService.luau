@@ -1,6 +1,5 @@
 --!strict
--- Pantry stacks, pinches, dishes. Freshness is never ticked: it is derived from the harvest
--- timestamp and the decay multiplier of the stack's storage + preservation.
+-- Pantry stacks, pinches, dishes. Ingredients don't decay; stacks merge by id, quality and preservation.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local HttpService = game:GetService("HttpService")
@@ -16,24 +15,11 @@ type Profile = Types.PlayerProfile
 
 local MAX_STACKS = 120
 local MAX_DISHES = 60
-local MERGE_WINDOW = 600 -- stacks harvested within 10 min of each other merge
 
 local InventoryService = {}
 
 function InventoryService.uid(): string
 	return string.sub(HttpService:GenerateGUID(false), 1, 12)
-end
-
-function InventoryService.mult(s: Stack): number
-	return Cook.decayMult(s.s, s.p)
-end
-
-function InventoryService.freshness(s: Stack, now: number?): number
-	local def = Ingredients.byId[s.id]
-	if not def then
-		return 0
-	end
-	return Cook.freshness(def.halfLifeHours, s.t, now or os.time(), InventoryService.mult(s))
 end
 
 local function sameP(a: { string }?, b: { string }?): boolean
@@ -59,13 +45,12 @@ function InventoryService.find(data: Profile, uid: string): (number?, Stack?)
 	return nil, nil
 end
 
--- Adds a stack, merging into a compatible one (keeps the OLDER timestamp: conservative).
+-- Adds a stack, merging into one with the same id, quality and preservation.
 -- A stack that doesn't merge keeps its uid if it has one, otherwise gets a new one.
 function InventoryService.addStack(data: Profile, stack: Stack): boolean
 	for _, s in data.pantry do
-		if s.id == stack.id and s.q == stack.q and s.s == stack.s and sameP(s.p, stack.p) and math.abs(s.t - stack.t) <= MERGE_WINDOW then
+		if s.id == stack.id and s.q == stack.q and sameP(s.p, stack.p) then
 			s.n += stack.n
-			s.t = math.min(s.t, stack.t)
 			return true
 		end
 	end
@@ -79,7 +64,7 @@ function InventoryService.addStack(data: Profile, stack: Stack): boolean
 	return true
 end
 
-function InventoryService.give(player: Player, id: string, q: number, n: number, harvestedAt: number?): boolean
+function InventoryService.give(player: Player, id: string, q: number, n: number): boolean
 	local data = DataService.Get(player)
 	local def = Ingredients.byId[id]
 	if not data or not def then
@@ -90,7 +75,7 @@ function InventoryService.give(player: Player, id: string, q: number, n: number,
 		DataService.Replicate(player, "pinches")
 		return true
 	end
-	local ok = InventoryService.addStack(data, { uid = "", id = id, q = math.clamp(math.floor(q), 1, 5), t = harvestedAt or os.time(), n = n, s = "Pantry" })
+	local ok = InventoryService.addStack(data, { uid = "", id = id, q = math.clamp(math.floor(q), 1, 5), n = n })
 	DataService.Replicate(player, "pantry")
 	return ok
 end
@@ -102,7 +87,7 @@ function InventoryService.takeOne(data: Profile, uid: string): Stack?
 		return nil
 	end
 	s.n -= 1
-	local unit: Stack = { uid = "", id = s.id, q = s.q, t = s.t, n = 1, s = s.s, p = s.p }
+	local unit: Stack = { uid = "", id = s.id, q = s.q, n = 1, p = s.p }
 	if s.n <= 0 then
 		table.remove(data.pantry, index)
 	end
@@ -144,42 +129,15 @@ function InventoryService.removeDish(player: Player, uid: string): Types.DishIte
 	return nil
 end
 
-local STORAGE_UPGRADE: { [string]: string? } = { Pantry = nil, Icebox = "icebox", Cellar = "cellar" }
-
 function InventoryService.Init()
-	-- Move a stack between storages. Rebasing the timestamp keeps current freshness, so
-	-- cold storage only slows FUTURE decay (no retroactive refreshing).
-	Net.On("PantryStore", function(player, uid: string, storage: string)
-		local data = DataService.Get(player)
-		if not data then
-			return
-		end
-		local _, s = InventoryService.find(data, uid)
-		if not data or not s or (storage ~= "Pantry" and storage ~= "Icebox" and storage ~= "Cellar") then
-			return
-		end
-		local need = STORAGE_UPGRADE[storage]
-		if need and not data.tavern.upgrades[need] then
-			Net.Fire("Notify", player, `You need a {storage} first (tavern upgrade).`, "bad")
-			return
-		end
-		local now = os.time()
-		local oldMult = InventoryService.mult(s)
-		local newMult = Cook.decayMult(storage, s.p)
-		s.t = Cook.rebase(s.t, now, oldMult, newMult)
-		s.s = storage
-		DataService.Replicate(player, "pantry")
-	end)
-
-	-- Preserve a whole stack. Cost scales with unit count; changes flavor (Cook.PRESERVE_FLAVOR)
-	-- and slows decay (Cook.PRESERVE_MULT). Timestamp is rebased like a storage move.
+	-- Preserve a whole stack: a flavour technique (Cook.PRESERVE_FLAVOR). Cost scales with unit count.
 	Net.On("PantryPreserve", function(player, uid: string, kind: string)
 		local data = DataService.Get(player)
 		if not data then
 			return
 		end
 		local _, s = InventoryService.find(data, uid)
-		if not data or not s or not Cook.PRESERVE_MULT[kind] then
+		if not data or not s or not Cook.PRESERVE_FLAVOR[kind] then
 			return
 		end
 		local def = Ingredients.byId[s.id]
@@ -217,12 +175,9 @@ function InventoryService.Init()
 			end
 			InventoryService.takeOne(data, woodUid)
 		end
-		local now = os.time()
-		local oldMult = InventoryService.mult(s)
 		local p = table.clone(s.p or {})
 		table.insert(p, kind)
 		table.sort(p)
-		s.t = Cook.rebase(s.t, now, oldMult, Cook.decayMult(s.s, p))
 		s.p = p
 		DataService.Replicate(player, "pantry")
 		Net.Fire("Notify", player, `{def.name} x{s.n} {string.lower(kind)}.`, "good")

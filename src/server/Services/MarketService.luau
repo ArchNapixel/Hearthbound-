@@ -85,7 +85,7 @@ function MarketService.Start()
 		if not def then
 			return
 		end
-		local each = def.value * (0.6 + 0.1 * s.q) * InventoryService.freshness(s) * SELLBACK
+		local each = def.value * (0.6 + 0.1 * s.q) * SELLBACK
 		local total = math.max(1, math.floor(each * count + 0.5))
 		s.n -= count
 		if s.n <= 0 then

@@ -4,7 +4,7 @@
 
 local Migrations = {}
 
-Migrations.CURRENT = 3
+Migrations.CURRENT = 4
 
 local Steps: { [number]: (any, () -> string) -> () } = {
 	-- v0 -> v1: initial schema; DataService's Reconcile fills every field.
@@ -30,6 +30,27 @@ local Steps: { [number]: (any, () -> string) -> () } = {
 	[3] = function(data, _uid)
 		for _, a in data.roster or {} do
 			a.lastPaidDay = 0
+		end
+	end,
+	-- v3 -> v4: ingredient decay removed. Stacks lose their harvest time (t) and storage (s);
+	-- the Icebox and Cellar upgrades are gone and their price is refunded once.
+	[4] = function(data, _uid)
+		local function strip(stacks: { any }?)
+			for _, s in (stacks or {}) :: { any } do
+				s.t = nil
+				s.s = nil
+			end
+		end
+		strip(data.pantry)
+		strip(data.expedition and data.expedition.bag)
+		local upgrades = data.tavern and data.tavern.upgrades
+		if upgrades then
+			for id, cost in { icebox = 500, cellar = 450 } do
+				if upgrades[id] then
+					upgrades[id] = nil
+					data.gold = (data.gold or 0) + cost
+				end
+			end
 		end
 	end,
 }

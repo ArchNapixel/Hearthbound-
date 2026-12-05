@@ -18,8 +18,7 @@ Cook.CUT_RHYTHM = {
 	Dice = { taps = 10, beat = 0.4 },
 	Mince = { taps = 14, beat = 0.3 },
 }
-Cook.STORAGE_MULT = { Pantry = 1, Cellar = 0.5, Icebox = 0.25 }
-Cook.PRESERVE_MULT = { Salted = 0.2, Smoked = 0.3, Dried = 0.1, Pickled = 0.1 }
+-- Preservation is a flavour technique: each one adds these points to the component.
 Cook.PRESERVE_FLAVOR = {
 	Salted = { salty = 2 },
 	Smoked = { aroma = 2, salty = 1 },
@@ -35,7 +34,7 @@ local GRADES: { { g: string, min: number } } = {
 	{ g = "F", min = 0 },
 }
 local GRADE_MULT: { [string]: number } = { S = 1.6, A = 1.3, B = 1.0, C = 0.8, D = 0.6, F = 0.35 }
-local WEIGHTS: { [string]: number } = { quality = 0.20, doneness = 0.25, flavor = 0.25, texture = 0.10, temp = 0.10, plating = 0.10 }
+local WEIGHTS: { [string]: number } = { quality = 0.20, doneness = 0.30, flavor = 0.30, texture = 0.10, temp = 0.10 }
 Cook.GRADES = GRADES
 Cook.GRADE_MULT = GRADE_MULT
 Cook.WEIGHTS = WEIGHTS
@@ -70,7 +69,6 @@ export type Comp = {
 	id: string,
 	ing: string,
 	q: number,
-	fresh: number,
 	preserved: { string },
 	washed: boolean,
 	gutted: boolean,
@@ -107,7 +105,6 @@ export type IngDef = {
 	protein: boolean,
 	needsWash: boolean,
 	needsGut: boolean?,
-	halfLifeHours: number,
 	thickness: number,
 	cookModel: string,
 	doneness: { rare: number, medium: number, done: number, over: number },
@@ -126,39 +123,13 @@ local function approach(cur: number, target: number, rate: number, dt: number): 
 	return cur + (target - cur) * (1 - math.exp(-rate * dt))
 end
 
--- ===================== Freshness =====================
-
-function Cook.decayMult(storage: string, preserved: { string }?): number
-	local m = Cook.STORAGE_MULT[storage] or 1
-	if preserved then
-		for _, p in preserved do
-			m *= Cook.PRESERVE_MULT[p] or 1
-		end
-	end
-	return m
-end
-
--- Exponential decay from the harvest timestamp: freshness = 0.5 ^ (effectiveHours / halfLife).
--- Nothing is ticked; storage changes rebase the timestamp (see rebase) so they are not retroactive.
-function Cook.freshness(halfLifeHours: number, harvestedAt: number, now: number, mult: number): number
-	local hours = math.max(0, now - harvestedAt) / 3600 * mult
-	return 0.5 ^ (hours / halfLifeHours)
-end
-
--- Returns a new timestamp that yields the same freshness under the new decay multiplier.
-function Cook.rebase(harvestedAt: number, now: number, oldMult: number, newMult: number): number
-	local effective = math.max(0, now - harvestedAt) * oldMult
-	return now - effective / math.max(newMult, 1e-6)
-end
-
 -- ===================== Components & vessels =====================
 
-function Cook.newComp(id: string, def: IngDef, q: number, fresh: number, preserved: { string }?): Comp
+function Cook.newComp(id: string, def: IngDef, q: number, preserved: { string }?): Comp
 	return {
 		id = id,
 		ing = def.id,
 		q = q,
-		fresh = fresh,
 		preserved = preserved or {},
 		washed = not def.needsWash,
 		gutted = not def.needsGut,
@@ -410,9 +381,8 @@ end
 function Cook.compFlavor(c: Comp, def: IngDef): Flavor
 	local out: Flavor = {}
 	local qf = 0.7 + 0.075 * c.q -- higher quality ingredients taste more of themselves
-	local ff = 0.6 + 0.4 * c.fresh
 	for _, f in Cook.FLAVORS do
-		local x = (def.flavor[f] or 0) * qf * ff
+		local x = (def.flavor[f] or 0) * qf
 		if f == "aroma" then
 			if def.volatile then
 				x *= c.keep
@@ -446,7 +416,7 @@ function Cook.compFlavor(c: Comp, def: IngDef): Flavor
 	return out
 end
 
--- Taste is the mass-weighted mean of the components (small garnish items count half).
+-- Taste is the mass-weighted mean of the components (small herb/seasoning items count half).
 function Cook.mixFlavor(flavors: { Flavor }, weights: { number }): Flavor
 	local out: Flavor = {}
 	local wsum = 0
@@ -530,7 +500,7 @@ function Cook.methodSim(want: string, got: string): number
 	return if row and row[got] then row[got] else 0
 end
 
--- What the grader needs to know about one plated component.
+-- What the grader needs to know about one served component.
 export type Plated = {
 	ing: string,
 	name: string,
@@ -543,7 +513,6 @@ export type Plated = {
 	consistency: number,
 	cut: string,
 	q: number,
-	fresh: number,
 	washed: boolean,
 	gutted: boolean,
 	stuck: boolean,
@@ -556,7 +525,7 @@ export type Plated = {
 }
 
 export type Req = { category: string?, ingredient: string?, method: string, doneness: string?, crust: number?, tender: boolean?, optional: boolean? }
-export type DishDef = { id: string, name: string, tier: number, rusticName: string, components: { Req }, flavor: Flavor, serveTemp: number, garnish: string?, basePrice: number, hints: { string }, restorative: boolean? }
+export type DishDef = { id: string, name: string, tier: number, rusticName: string, components: { Req }, flavor: Flavor, serveTemp: number, basePrice: number, hints: { string }, restorative: boolean? }
 
 local function identity(req: Req, p: Plated): number
 	if req.ingredient then
@@ -643,10 +612,10 @@ function Cook.match(dish: DishDef, plated: { Plated }, dishFlavor: Flavor): Matc
 			end
 		end
 	end
-	-- Extra components the dish doesn't call for (garnish excepted) muddy the identity.
+	-- Extra components the dish doesn't call for muddy the identity.
 	local extra = 0
-	for pi, p in plated do
-		if not used[pi] and not (dish.garnish and p.category == dish.garnish and p.method == "Raw") then
+	for pi in plated do
+		if not used[pi] then
 			extra += 1
 		end
 	end
@@ -678,28 +647,6 @@ function Cook.bestMatch(dishes: { DishDef }, plated: { Plated }, dishFlavor: Fla
 	return best
 end
 
--- Plating: positions on a 3x3 grid (1..9). Rewards using distinct spots, a centred
--- arrangement, and (if the dish wants one) a raw garnish placed last.
-function Cook.platingScore(positions: { number }, garnishOk: boolean): number
-	local n = #positions
-	if n == 0 then
-		return 0
-	end
-	local seen, unique, cx, cy = {}, 0, 0, 0
-	for _, p in positions do
-		if not seen[p] then
-			seen[p] = true
-			unique += 1
-		end
-		cx += (p - 1) % 3
-		cy += math.floor((p - 1) / 3)
-	end
-	cx, cy = cx / n - 1, cy / n - 1
-	local centred = 1 - math.min(1, math.sqrt(cx * cx + cy * cy) / 1.414)
-	local spread = if n == 1 then 1 else unique / n
-	return 0.5 * spread + 0.3 * centred + 0.2 * (if garnishOk then 1 else 0)
-end
-
 -- Serving-temperature score 0..1. Too cold hurts more than too hot (food keeps cooling on
 -- the pass anyway). Also used by customers at the table (Tavern satisfaction).
 function Cook.tempScore(temp: number, ideal: number): number
@@ -729,8 +676,8 @@ export type Result = {
 	plateTemp: number,
 }
 
--- Full evaluation of a plate. ctx.garnishLast tells whether the last placed item was raw garnish.
-function Cook.evaluate(dishes: { DishDef }, plated: { Plated }, positions: { number }, garnishIdx: number?): Result
+-- Full evaluation of a served plate.
+function Cook.evaluate(dishes: { DishDef }, plated: { Plated }): Result
 	local flavors, weights = {}, {}
 	local rawValue = 0
 	for _, p in plated do
@@ -748,10 +695,10 @@ function Cook.evaluate(dishes: { DishDef }, plated: { Plated }, positions: { num
 		kind = "Rustic"
 	end
 
-	-- Quality & freshness (unwashed produce and ungutted fish are penalised).
+	-- Ingredient quality (unwashed produce and ungutted fish are penalised).
 	local qSum, texSum, tempSum, wSum = 0, 0, 0, 0
 	for _, p in plated do
-		local q = (p.q / 5) * (0.4 + 0.6 * p.fresh)
+		local q = p.q / 5
 		if not p.washed then
 			q *= 0.75
 		end
@@ -805,14 +752,6 @@ function Cook.evaluate(dishes: { DishDef }, plated: { Plated }, positions: { num
 		parts.temp = 1 - math.min(1, math.abs(plateTemp - 60) / 40)
 	end
 	parts.texture = (texSum / n) * (if crustN > 0 then 0.5 + 0.5 * crustSum / crustN else 1)
-
-	local wantsGarnish = m ~= nil and kind ~= "Experiment" and m.dish.garnish ~= nil
-	local garnishOk = not wantsGarnish
-	if wantsGarnish and garnishIdx and m then
-		local g = plated[garnishIdx]
-		garnishOk = g ~= nil and g.category == m.dish.garnish and g.method == "Raw"
-	end
-	parts.plating = Cook.platingScore(positions, garnishOk)
 
 	local score = 0
 	for k, w in Cook.WEIGHTS do

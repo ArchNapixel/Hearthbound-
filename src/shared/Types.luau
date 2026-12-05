@@ -9,7 +9,6 @@ export type Flavor = { [string]: number }
 export type Doneness = "Raw" | "Rare" | "Medium" | "Done" | "Overcooked" | "Burnt"
 export type CutStyle = "Whole" | "Slice" | "Dice" | "Mince" | "Fillet" | "Chunk"
 export type Method = "Raw" | "Sear" | "Saute" | "Boil" | "Simmer" | "Fry" | "Roast" | "Bake" | "Smoke"
-export type Storage = "Pantry" | "Icebox" | "Cellar"
 export type Preservation = "Salted" | "Smoked" | "Dried" | "Pickled"
 
 -- ===== Content definitions (data modules) =====
@@ -19,7 +18,7 @@ export type IngredientDef = {
 	name: string,
 	category: string, -- matched by dish archetypes: "Meat","Fish","Shellfish","Veg","Root","Herb","Allium","Fungi","Fruit","Grain","Dairy","Egg","Fat","Liquid","Seasoning","Sweetener","Acid"
 	tags: { string }?,
-	value: number, -- raw gold value at quality 3, full freshness
+	value: number, -- raw gold value at quality 3
 	weight: number, -- kg, for carry capacity
 	flavor: Flavor,
 	moisture: number, -- 0..1; wet foods plateau near 100C at the surface until dried
@@ -27,7 +26,6 @@ export type IngredientDef = {
 	protein: boolean, -- sticks to a cold pan, undergoes Maillard browning strongly
 	needsWash: boolean,
 	needsGut: boolean?, -- whole fish
-	halfLifeHours: number, -- freshness half-life in the pantry (fish fast, roots slow)
 	-- Core temperatures (C) at which doneness steps are reached.
 	doneness: { rare: number, medium: number, done: number, over: number },
 	idealDoneness: Doneness, -- what a cook generally aims for (used for components with no dish target)
@@ -56,7 +54,6 @@ export type DishArchetype = {
 	flavor: Flavor, -- target flavor vector
 	serveTemp: number, -- ideal serving temperature (C)
 	cutStyle: CutStyle?, -- preferred cut for the main components
-	garnish: string?, -- category that counts as a garnish
 	basePrice: number,
 	hints: { string }, -- shown progressively from Library/scraps/near-misses
 }
@@ -79,9 +76,7 @@ export type IngredientStack = {
 	uid: string, -- stable id (clients target stacks by uid, never by index)
 	id: string,
 	q: number, -- quality 1..5
-	t: number, -- harvest timestamp (os.time)
 	n: number, -- count
-	s: string, -- Storage: "Pantry" | "Icebox" | "Cellar"
 	p: { string }?, -- Preservation list, sorted
 }
 
@@ -94,8 +89,8 @@ export type DishItem = {
 	score: number, -- 0..100
 	value: number,
 	cookedAt: number,
-	platedAt: number, -- os.time() when plated
-	servedTemp: number, -- plate temperature (C) at plating; it cools from here (Tavern.dishTemp)
+	platedAt: number, -- os.time() when served
+	servedTemp: number, -- plate temperature (C) when served; it cools from here (Tavern.dishTemp)
 }
 
 export type JournalEntry = {

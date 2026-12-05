@@ -310,21 +310,20 @@ local function bagWeight(exp: Types.PartyExpedition): number
 end
 
 -- Adds up to n items (limited by the free carry weight); returns how many fit.
-local function addToBag(party: Party, id: string, q: number, n: number, t: number?): number
+local function addToBag(party: Party, id: string, q: number, n: number): number
 	local def = Ingredients.byId[id]
 	local unit = math.max(if def then def.weight else 0.1, 0.01)
 	local count = math.min(n, math.floor((party.capacity - bagWeight(party.exp)) / unit + 1e-6))
 	if count <= 0 then
 		return 0
 	end
-	local at = t or os.time()
 	for _, s in party.exp.bag do
-		if s.id == id and s.q == q and math.abs(at - s.t) <= 600 then
+		if s.id == id and s.q == q then
 			s.n += count
 			return count
 		end
 	end
-	table.insert(party.exp.bag, { uid = "", id = id, q = q, t = at, n = count, s = "Pantry" })
+	table.insert(party.exp.bag, { uid = "", id = id, q = q, n = count })
 	return count
 end
 
@@ -356,7 +355,7 @@ local function summary(party: Party): any
 	local bag = {}
 	for _, s in party.exp.bag do
 		local d = Ingredients.byId[s.id]
-		table.insert(bag, { id = s.id, name = if d then d.name else s.id, q = s.q, n = s.n, t = s.t })
+		table.insert(bag, { id = s.id, name = if d then d.name else s.id, q = s.q, n = s.n })
 	end
 	-- Monsters and Lost Packs within any standing adventurer's Perception.
 	local seen, packs = {}, {}
@@ -416,7 +415,7 @@ local function deposit(player: Player, data: Profile, exp: Types.PartyExpedition
 		local def = Ingredients.byId[s.id]
 		if def and def.pinchesPerUnit then
 			data.pinches[s.id] = (data.pinches[s.id] or 0) + def.pinchesPerUnit * s.n
-		elseif not InventoryService.addStack(data, { uid = "", id = s.id, q = s.q, t = s.t, n = s.n, s = "Pantry" }) then
+		elseif not InventoryService.addStack(data, { uid = "", id = s.id, q = s.q, n = s.n }) then
 			lost += s.n
 		end
 	end
@@ -813,7 +812,7 @@ local function lootPack(party: Party, p: Pawn, pack: MonsterService.Pack)
 	end
 	local took, left = 0, {}
 	for _, s in pack.bag do
-		local fit = addToBag(party, s.id, s.q, s.n, s.t)
+		local fit = addToBag(party, s.id, s.q, s.n)
 		took += fit
 		if fit < s.n then
 			local rest = table.clone(s)

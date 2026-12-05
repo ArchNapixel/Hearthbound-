@@ -6,13 +6,13 @@ local Dishes = require("../src/shared/Data/Dishes").list
 local PAN = { id = "Pan1", kind = "Pan", maxTemp = 290, tau = 28, contactK = 0.09, foodDrop = 18, capacity = 4 }
 local POT = { id = "Pot1", kind = "Pot", maxTemp = 160, tau = 45, contactK = 0.06, foodDrop = 6, capacity = 6 }
 
-local function plated(c, garnish)
+local function plated(c, small)
 	local d = Ing[c.ing]
 	return {
 		ing = c.ing, name = d.name, category = d.category, method = Cook.dominantMethod(c), stage = Cook.stage(c, d),
 		browning = c.browning, tender = c.tender, toughness = d.toughness, consistency = c.consistency, cut = c.cut,
-		q = c.q, fresh = c.fresh, washed = c.washed, gutted = c.gutted, stuck = c.stuck, oilAbs = c.oilAbs, dry = c.dry,
-		temp = 0.3 * c.Ts + 0.7 * c.Tc, flavor = Cook.compFlavor(c, d), weight = if garnish then 0.5 else 1, value = d.value,
+		q = c.q, washed = c.washed, gutted = c.gutted, stuck = c.stuck, oilAbs = c.oilAbs, dry = c.dry,
+		temp = 0.3 * c.Ts + 0.7 * c.Tc, flavor = Cook.compFlavor(c, d), weight = if small then 0.5 else 1, value = d.value,
 	}
 end
 
@@ -32,14 +32,14 @@ local function rest(comps, secs)
 	end
 end
 
--- 1) Seared rabbit loin: preheat pan, oil, sear ~60s, rest, season, garnish thyme.
+-- 1) Seared rabbit loin: preheat pan, oil, sear ~60s, rest, season. A raw herb on the side is an extra.
 do
 	local pan = Cook.newVessel(PAN)
 	pan.knob = 0.75
 	pan.fat = "oil"; pan.fatSmokePoint = 205
 	run(pan, {}, 60)
 	assert(pan.temp > 180, "pan preheats in a minute: " .. pan.temp)
-	local loin = Cook.newComp("a", Ing.rabbit_loin, 4, 1)
+	local loin = Cook.newComp("a", Ing.rabbit_loin, 4)
 	Cook.onAdd(pan, loin, Ing.rabbit_loin)
 	assert(not loin.stuck, "hot oiled pan does not stick")
 	local t = 0
@@ -49,11 +49,16 @@ do
 	end
 	rest({ loin }, 30)
 	loin.season.salty = 3; loin.season.fat = 2.5; loin.season.heat = 1
-	local thyme = Cook.newComp("b", Ing.thyme, 4, 1); thyme.washed = true
+	local thyme = Cook.newComp("b", Ing.thyme, 4); thyme.washed = true
 	print(("seared loin: %ds to medium, browning %.2f, stage %s, core %.0f"):format(t, loin.browning, Cook.stage(loin, Ing.rabbit_loin), loin.Tc))
-	local r = Cook.evaluate(Dishes, { plated(loin), plated(thyme, true) }, { 5, 2 }, 2)
+	local r = Cook.evaluate(Dishes, { plated(loin) })
 	print("  ->", r.kind, r.name, r.grade, r.score, r.value, r.hint); local s="" for k,v in r.parts do s ..= k.."="..string.format("%.2f ",v) end print("    ",s)
-	assert(r.dishId == "seared_rabbit", "should discover seared rabbit")
+	assert(r.dishId == "seared_rabbit" and r.kind == "Dish", "should discover seared rabbit")
+	assert(r.parts.plating == nil, "no plating score")
+	local mixed = Cook.mixFlavor({ Cook.compFlavor(loin, Ing.rabbit_loin) }, { 1 })
+	local alone = Cook.match(Dishes[1], { plated(loin) }, mixed)
+	local withHerb = Cook.match(Dishes[1], { plated(loin), plated(thyme, true) }, mixed)
+	assert(math.abs(alone.structure - withHerb.structure - 0.12) < 1e-9, "a raw herb counts as an extra")
 	assert(t > 20 and t < 180, "sear time plausible")
 end
 
@@ -65,7 +70,7 @@ do
 	run(pot, {}, 90)
 	local comps = {}
 	for i, id in { "potato", "carrot", "onion" } do
-		local c = Cook.newComp(tostring(i), Ing[id], 3, 1); c.washed = true; c.cut = "Dice"; c.consistency = 0.85
+		local c = Cook.newComp(tostring(i), Ing[id], 3); c.washed = true; c.cut = "Dice"; c.consistency = 0.85
 		Cook.onAdd(pot, c, Ing[id]); table.insert(comps, c)
 	end
 	local t = 0
@@ -76,10 +81,10 @@ do
 	print(("root stew: %ds to done, pot %.0fC boiling=%s"):format(t, pot.temp, tostring(pot.boiling)))
 	local plates = {}
 	for _, c in comps do table.insert(plates, plated(c)) end
-	local broth = { ing = "water", name = "Broth", category = "Liquid", method = "Simmer", stage = "Done", browning = 0, tender = 1, toughness = 0, consistency = 1, cut = "Whole", q = 3, fresh = 1, washed = true, gutted = true, stuck = false, oilAbs = 0, dry = 0, temp = pot.temp, value = 0, weight = 1, flavor = {} }
+	local broth = { ing = "water", name = "Broth", category = "Liquid", method = "Simmer", stage = "Done", browning = 0, tender = 1, toughness = 0, consistency = 1, cut = "Whole", q = 3, washed = true, gutted = true, stuck = false, oilAbs = 0, dry = 0, temp = pot.temp, value = 0, weight = 1, flavor = {} }
 	for _, f in Cook.FLAVORS do broth.flavor[f] = (pot.liquid.amount[f] or 0) / pot.liquid.vol end
 	table.insert(plates, broth)
-	local r = Cook.evaluate(Dishes, plates, { 4, 5, 6, 2 }, nil)
+	local r = Cook.evaluate(Dishes, plates)
 	print("  ->", r.kind, r.name, r.grade, r.score, r.value, r.hint); local s="" for k,v in r.parts do s ..= k.."="..string.format("%.2f ",v) end print("    ",s)
 	assert(r.dishId == "root_stew", "should be root stew")
 end
@@ -87,11 +92,11 @@ end
 -- 3) Cold pan sticks; garlic burns fast; taste feedback.
 do
 	local pan = Cook.newVessel(PAN)
-	local loin = Cook.newComp("x", Ing.rabbit_loin, 3, 1)
+	local loin = Cook.newComp("x", Ing.rabbit_loin, 3)
 	Cook.onAdd(pan, loin, Ing.rabbit_loin)
 	assert(loin.stuck, "cold dry pan sticks")
 	pan.knob = 1; pan.temp = 240; pan.fat = "oil"
-	local g = Cook.newComp("g", Ing.wild_garlic, 3, 1); g.cut = "Mince"
+	local g = Cook.newComp("g", Ing.wild_garlic, 3); g.cut = "Mince"
 	local t = 0
 	while Cook.stage(g, Ing.wild_garlic) ~= "Burnt" do run(pan, { g }, 1); t += 1; assert(t < 200) end
 	print("garlic burns in", t, "s")
@@ -100,15 +105,25 @@ do
 	assert(Cook.tasteText({ salty = 5 }, { salty = 5 }) == "Balanced. It tastes right.")
 end
 
--- 4) Rhythm consistency is latency-invariant and freshness rebase is not retroactive.
+-- 4) Rhythm consistency is latency-invariant.
 do
 	local perfect = Cook.cutConsistency({ 10, 10.5, 11, 11.5, 12, 12.5 }, 0.5, 6)
 	local lagged = Cook.cutConsistency({ 10.3, 10.8, 11.3, 11.8, 12.3, 12.8 }, 0.5, 6)
 	assert(perfect == 1 and lagged == 1)
 	assert(Cook.cutConsistency({ 1, 1.1, 1.9, 2.2 }, 0.5, 6) < 0.5)
-	local now = 100000
-	local f1 = Cook.freshness(14, now - 7 * 3600, now, 1)
-	local t2 = Cook.rebase(now - 7 * 3600, now, 1, 0.25)
-	assert(math.abs(Cook.freshness(14, t2, now, 0.25) - f1) < 1e-9, "rebase preserves freshness")
+end
+
+-- 5) Grading weights sum to 1; quality is q/5 with the wash/gut penalties.
+do
+	local sum = 0
+	for _, w in Cook.WEIGHTS do sum += w end
+	assert(math.abs(sum - 1) < 1e-9 and Cook.WEIGHTS.doneness == 0.30 and Cook.WEIGHTS.flavor == 0.30, "weights")
+	local function q(c) return Cook.evaluate(Dishes, { plated(c) }).parts.quality end
+	local a = Cook.newComp("q", Ing.potato, 4); a.washed = true
+	assert(math.abs(q(a) - 0.8) < 1e-9, "quality = q/5")
+	a.washed = false
+	assert(math.abs(q(a) - 0.6) < 1e-9, "unwashed x0.75")
+	local fish = Cook.newComp("f", Ing.trout, 5); fish.washed = true
+	assert(fish.gutted == false and math.abs(q(fish) - 0.5) < 1e-9, "ungutted x0.5")
 end
 print("cook tests passed")

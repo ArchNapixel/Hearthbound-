@@ -40,14 +40,13 @@ function DebugController.Start()
 	local inputs = Make.new("Frame", { Parent = body, Size = UDim2.new(1, 0, 0, 90), BackgroundTransparency = 1 })
 	local qty = box(inputs, "Quantity", "5", 0)
 	local q = box(inputs, "Quality 1-5", "3", 170)
-	local fresh = box(inputs, "Freshness %", "100", 340)
-	Make.text(inputs, "Tap an ingredient below to give it.", UDim2.fromOffset(600, 40), UDim2.fromOffset(520, 30), 22, T.dim)
+	Make.text(inputs, "Tap an ingredient below to give it.", UDim2.fromOffset(600, 40), UDim2.fromOffset(350, 30), 22, T.dim)
 
 	local grid = Make.grid(body, UDim2.new(1, 0, 0.55, -100), UDim2.fromOffset(0, 100), Vector2.new(220, 54))
 	for _, def in Ingredients.list do
 		if def.id ~= "water" then
 			local b = Make.button(grid, def.name, UDim2.new(), nil, function()
-				Net.Send("DebugGive", def.id, tonumber(qty.Text) or 1, tonumber(q.Text) or 3, (tonumber(fresh.Text) or 100) / 100)
+				Net.Send("DebugGive", def.id, tonumber(qty.Text) or 1, tonumber(q.Text) or 3)
 			end, if def.category == "Wood" then Color3.fromRGB(110, 80, 50) else T.buttonAlt)
 			b.TextSize = 18
 		end

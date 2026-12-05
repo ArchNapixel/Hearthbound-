@@ -22,7 +22,6 @@ export type Dish = {
 	components: { Req },
 	flavor: { [string]: number },
 	serveTemp: number,
-	garnish: string?,
 	basePrice: number,
 	hints: { string },
 	restorative: boolean?, -- soups and stews: feeding one to an injured adventurer shortens recovery (grade-based)
@@ -33,8 +32,8 @@ local list: { Dish } = {
 	{
 		id = "seared_rabbit", name = "Seared Rabbit Loin", tier = 1, rusticName = "Pan-Burnt Rabbit",
 		components = { { ingredient = "rabbit_loin", method = "Sear", doneness = "Medium", crust = 0.8 } },
-		flavor = { salty = 4, umami = 5, fat = 3, aroma = 3 }, serveTemp = 60, garnish = "Herb", basePrice = 30,
-		hints = { "Rabbit loin loves a screaming hot pan.", "Pull it while the middle is still blushing pink.", "A sprig of something green on top, and butter to finish." },
+		flavor = { salty = 4, umami = 5, fat = 3, aroma = 3 }, serveTemp = 60, basePrice = 30,
+		hints = { "Rabbit loin loves a screaming hot pan.", "Pull it while the middle is still blushing pink.", "Butter in the pan to finish." },
 	},
 	{
 		id = "root_stew", name = "Hearty Root Stew", tier = 1, rusticName = "Watery Root Soup",
@@ -60,7 +59,7 @@ local list: { Dish } = {
 			{ ingredient = "potato", method = "Boil", doneness = "Done" },
 			{ category = "Herb", method = "Raw" },
 		},
-		flavor = { salty = 4, fat = 4, aroma = 4, umami = 1, sweet = 1 }, serveTemp = 65, garnish = "Herb", basePrice = 20,
+		flavor = { salty = 4, fat = 4, aroma = 4, umami = 1, sweet = 1 }, serveTemp = 65, basePrice = 20,
 		hints = { "Potatoes in a rolling, salted boil.", "Diced small they cook evenly.", "Butter and fresh herbs, added after cooking." },
 	},
 	{
@@ -125,8 +124,8 @@ local list: { Dish } = {
 	{
 		id = "butter_mushrooms", name = "Butter-Fried Chanterelles", tier = 2, rusticName = "Soggy Mushrooms",
 		components = { { ingredient = "chanterelle", method = "Saute", doneness = "Done", crust = 0.6 } },
-		flavor = { salty = 4, umami = 7, fat = 5, aroma = 4 }, serveTemp = 60, garnish = "Herb", basePrice = 34,
-		hints = { "Mushrooms want room in the pan to brown.", "Butter, not oil.", "Finish with a fresh herb." },
+		flavor = { salty = 4, umami = 7, fat = 5, aroma = 4 }, serveTemp = 60, basePrice = 34,
+		hints = { "Mushrooms want room in the pan to brown.", "Butter, not oil.", "Salt them once they have browned." },
 	},
 	{
 		id = "mushroom_soup", name = "Creamy Mushroom Soup", tier = 2, rusticName = "Thin Mushroom Broth",
@@ -142,7 +141,7 @@ local list: { Dish } = {
 	{
 		id = "venison_steak", name = "Venison Steak", tier = 2, rusticName = "Grey Venison",
 		components = { { ingredient = "venison_loin", method = "Sear", doneness = "Rare", crust = 0.9 } },
-		flavor = { salty = 4, umami = 7, fat = 3, aroma = 3, heat = 1 }, serveTemp = 58, garnish = "Herb", basePrice = 60,
+		flavor = { salty = 4, umami = 7, fat = 3, aroma = 3, heat = 1 }, serveTemp = 58, basePrice = 60,
 		hints = { "Venison is lean - cook it rare.", "Deep crust, cool center. Rest it.", "Pepper and a little butter." },
 	},
 	{
@@ -169,7 +168,7 @@ local list: { Dish } = {
 	{
 		id = "pan_trout", name = "Pan-Fried Trout", tier = 2, rusticName = "Flaky Trout Mess",
 		components = { { ingredient = "trout", method = "Saute", doneness = "Done", crust = 0.6 } },
-		flavor = { salty = 4, umami = 5, fat = 5, sour = 2.5, aroma = 3 }, serveTemp = 60, garnish = "Herb", basePrice = 46,
+		flavor = { salty = 4, umami = 5, fat = 5, sour = 2.5, aroma = 3 }, serveTemp = 60, basePrice = 46,
 		hints = { "Gut and fillet the trout first.", "Butter in the pan; skin side gets golden.", "Something sharp at the end brightens fish." },
 	},
 	{
@@ -236,8 +235,8 @@ local list: { Dish } = {
 			{ ingredient = "boar_chop", method = "Roast", doneness = "Done", crust = 0.9 },
 			{ ingredient = "apple", method = "Roast", doneness = "Done" },
 		},
-		flavor = { salty = 4, umami = 7, fat = 5, sweet = 2.5, aroma = 3 }, serveTemp = 62, garnish = "Herb", basePrice = 140,
-		hints = { "Boar and apples share the oven.", "Done through, but juicy - not dry.", "A green garnish to cut the richness." },
+		flavor = { salty = 4, umami = 7, fat = 5, sweet = 2.5, aroma = 3 }, serveTemp = 62, basePrice = 140,
+		hints = { "Boar and apples share the oven.", "Done through, but juicy - not dry.", "Season the chop well before it goes in." },
 	},
 	{
 		id = "smoked_eel", name = "Smoked Lake Eel", tier = 3, rusticName = "Bitter Smoked Eel",

@@ -46,20 +46,16 @@ function DebugService.Init()
 		end
 	end)
 
-	-- Give any ingredient at a chosen quality and freshness (freshness -> back-dated harvest time).
-	on("DebugGive", function(player, id: string, qty: number, quality: number, freshness: number)
+	-- Give any ingredient at a chosen quality.
+	on("DebugGive", function(player, id: string, qty: number, quality: number)
 		local def = Ingredients.byId[id]
 		if not def then
 			say(player, "Unknown ingredient " .. id)
 			return
 		end
 		qty = math.clamp(math.floor(qty), 1, 99)
-		local f = math.clamp(freshness, 0.01, 1)
-		-- freshness = 0.5^(hours/halfLife)  =>  hours = halfLife * log(f) / log(0.5)
-		local hours = def.halfLifeHours * math.log(f) / math.log(0.5)
-		local t = os.time() - math.floor(hours * 3600)
-		InventoryService.give(player, id, quality, qty, t)
-		say(player, `Gave {qty}x {def.name} q{math.clamp(math.floor(quality), 1, 5)} at {math.floor(f * 100)}% fresh.`)
+		InventoryService.give(player, id, quality, qty)
+		say(player, `Gave {qty}x {def.name} q{math.clamp(math.floor(quality), 1, 5)}.`)
 	end)
 
 	on("DebugUnlockAll", function(player)

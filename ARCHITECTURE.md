@@ -36,7 +36,7 @@ src/
       Customers.luau (P6: archetypes, reputation tiers, request wording, reaction lines)
   server/                    -> ServerScriptService.Server
     init.server.luau         bootstrap: require Services/*, Init() all, then Start() all
-    Data/Migrations.luau     PURE profile migrations (v2: stack uids, dish platedAt/servedTemp; v3: reset lastPaidDay for tavern-day wages)
+    Data/Migrations.luau     PURE profile migrations (v2: stack uids, dish platedAt/servedTemp; v3: reset lastPaidDay for tavern-day wages; v4: strip stack t/s, refund Icebox/Cellar)
     World/                   Part-based greybox generators (read WorldLayout/Zones only)
       AssetLoader.luau  preloads registry art; Get/Place/Fit/Move/Tint/Fade; greybox fallback when an id is 0
       Greybox.luau  HubBuilder.luau  TavernBuilder.luau  ValeBuilder.luau
@@ -44,7 +44,7 @@ src/
       DataService            ProfileStore sessions, migrations, State replication, gold
       WorldService           builds the map, base lighting
       PlotService            6 plots, claim/release, tavern (re)build, InOwnPlot check
-      InventoryService       pantry stacks, freshness, storage moves, preservation, pinches, dishes
+      InventoryService       pantry stacks, preservation (flavour), pinches, dishes
       MarketService          staples + farmer's cart, sell-back
       KitchenService         authoritative cooking sim, station visuals, kitchen intents
       RecipeService          discovery, journal, hints, mastery, Library, recipe scraps
@@ -61,7 +61,7 @@ src/
       StateController        mirror of replicated profile slices
       UIController           root gui + UIScale, HUD, toasts, panel manager, windows
       InventoryController    Market + Pantry panels
-      KitchenController      kitchen UI, cutting rhythm overlay, plating overlay
+      KitchenController      kitchen UI, cutting rhythm overlay, serving tray
       GradeController        grade reveal stamp + breakdown
       JournalController      Recipe Journal (J) + Old Library panel
       GuildController        Guild panel (recruits, Quartermaster) + Party panel (P)
@@ -79,14 +79,14 @@ Planned services/controllers (later phases): PvPService (P7), OfflineService (P8
 
 - **Server-authoritative.** Clients send intents only (`Net.Send`). Every C2S remote is declared in `Net.Contract` with a rate (token bucket, burst 2×) and argument types; NaN/inf, long strings and nested tables are rejected before a handler runs. Handlers re-validate ownership, location (`PlotService.InOwnPlot`, market/library range) and resources.
 - **Content is data.** Adding an ingredient, dish, station, upgrade or book = editing `src/shared/Data/*`. No code changes.
-- **Timestamps, not ticks.** Freshness = `0.5^(effectiveHours / halfLife)` from the harvest time. Storage and preservation changes *rebase* the timestamp, so they only slow future decay.
+- **Timestamps, not ticks.** Time-based state (plate cooling, injury recovery) is computed from stored timestamps, never ticked. Ingredients don't decay.
 - **No god-scripts.** Services own their data; others call their public functions.
 
 ## Schemas
 
 See `src/shared/Types.luau` for the authoritative definitions:
 `IngredientDef`, `DishArchetype` (+ `DishComponentReq`), `StationDef`, `IngredientStack`, `DishItem`, `JournalEntry`, `Adventurer`, `Gear`, `PartyExpedition`, `CustomerDef`, `TavernData`, `DaySummary`, `PlayerProfile`.
-Profile migrations live in `src/server/Data/Migrations.luau` (`Steps[n]` upgrades v(n-1) to vn; current version 3). `DataService` runs `Reconcile()` then the migrations.
+Profile migrations live in `src/server/Data/Migrations.luau` (`Steps[n]` upgrades v(n-1) to vn; current version 4). `DataService` runs `Reconcile()` then the migrations.
 
 ## Remote contract (implemented)
 
@@ -101,7 +101,6 @@ Profile migrations live in `src/server/Data/Migrations.luau` (`Steps[n]` upgrade
 | MarketBuy | C→S | ingredientId, units | 6 |
 | MarketSellDish | C→S | dishUid | 6 |
 | MarketSellIngredient | C→S | stackUid, count | 6 |
-| PantryStore | C→S | stackUid, storage | 4 |
 | PantryPreserve | C→S | stackUid, kind | 4 |
 | KitchenClose | C→S | – | 4 |
 | KitchenTake | C→S | stackUid | 6 |
@@ -113,7 +112,7 @@ Profile migrations live in `src/server/Data/Migrations.luau` (`Steps[n]` upgrade
 | KitchenFat / KitchenFill / KitchenWood | C→S | stationId, itemId | 4 |
 | KitchenSeason | C→S | stationId \| compId, seasoningId | 8 |
 | KitchenTaste | C→S fn | stationId \| compId → text | 2 |
-| KitchenPlate | C→S | entries[], positions[], garnishId? | 2 |
+| KitchenPlate | C→S | entries[] (serve: up to 6 counter items or vessels) | 2 |
 | LibraryRead | C→S | bookId | 2 |
 | ScrapRead | C→S | – | 2 |
 | ExpeditionState | S→C | live party summary or false (~1 Hz): members (HP, state), bag, materials, log, stance, scrolls, monsters/packs within Perception, waypoint | – |
@@ -150,8 +149,8 @@ Planned (added with their phase): `LootPack` (P7); `ExpeditionReport` S→C (P8)
 - **Browning:** the rate is proportional to (surface − 140 °C) × the ingredient's burn rate. It is golden around 0.5, deep at 1.0, and burnt at 1.35. Garlic and honey burn fast.
 - **Faults:** cold or dry pan sticking, fat past its smoke point (acrid), frying below 160 °C (oil soak), and over-temperature proteins drying out. Volatile aromatics and acids fade above 80 °C, so acid goes in at the end.
 - **Taste:** the mass-weighted mean flavor vector is compared to the closest archetype. The largest sensitivity-weighted gap maps to vague phrases.
-- **Matching:** greedy assignment of plated components to required components, scoring identity × method similarity. Overall match = 0.6 structure + 0.25 flavor + 0.15 doneness. A match of ≥ 0.72 with structure ≥ 0.85 discovers the dish; ≥ 0.4 gives a rustic variant plus a hint.
-- **Grade:** quality and freshness 20%, doneness 25% (× cut consistency), flavor 25%, texture 10%, serving temperature 10%, plating 10%. Letter thresholds are S ≥ 92, A ≥ 82, B ≥ 68, C ≥ 52, D ≥ 36.
+- **Matching:** greedy assignment of served components to required components, scoring identity × method similarity. Overall match = 0.6 structure + 0.25 flavor + 0.15 doneness. A match of ≥ 0.72 with structure ≥ 0.85 discovers the dish; ≥ 0.4 gives a rustic variant plus a hint.
+- **Grade:** ingredient quality 20%, doneness 30% (× cut consistency), flavor 30%, texture 10%, serving temperature 10%. Every component the dish doesn't call for is an extra (−0.12 structure), raw herbs included. Letter thresholds are S ≥ 92, A ≥ 82, B ≥ 68, C ≥ 52, D ≥ 36.
 - **Cut rhythm:** the score is based on the intervals between taps received by the server (40 ms of jitter is forgiven). Constant latency cancels out, and client timestamps are never trusted.
 
 ## Combat (P5, src/shared/Expedition/Combat.luau)
@@ -192,7 +191,7 @@ Pawns and monsters are plain server tables simulated at 4 Hz (`ExpeditionService
 1. **Art and sounds:** every id in `Data/Assets.luau` ships as 0, so the game runs as pure greybox and plays no audio. Adding an id swaps in the art (or sound) with no code changes; see "Asset pipeline" below.
 2. **Farmer's cart:** the Market also sells onion, carrot, potato, apple and whole rabbit at ★★ quality. This makes cooking testable before expeditions exist (P4); foraged goods will be better.
 3. **Fats, salt, sugar, vinegar, pepper and milk** are pinch resources (bought by the unit, used by the pinch) rather than pantry items. Butter's role in recipes is expressed through the flavor target ("a little lean"), not as a required component.
-4. **The pot's liquid counts as a plated component** (category `Liquid` or `Dairy`), which is how stews and soups are matched.
+4. **The pot's liquid counts as a served component** (category `Liquid` or `Dairy`), which is how stews and soups are matched.
 5. **Leaving the server:** untouched raw items on the counter return to the pantry. Anything cut, seasoned or heated is lost.
 6. **Max players:** set it to 6 in Game Settings → Places (it can't be set from Rojo).
 

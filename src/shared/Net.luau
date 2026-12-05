@@ -32,7 +32,6 @@ local Contract: { [string]: Spec } = {
 	MarketBuy = { kind = "Event", dir = "C2S", rate = 6, args = { "string", "number" } }, -- (ingredientId, units)
 	MarketSellDish = { kind = "Event", dir = "C2S", rate = 6, args = { "string" } }, -- (dishUid)
 	MarketSellIngredient = { kind = "Event", dir = "C2S", rate = 6, args = { "string", "number" } }, -- (stackUid, count)
-	PantryStore = { kind = "Event", dir = "C2S", rate = 4, args = { "string", "string" } }, -- (stackUid, storage)
 	PantryPreserve = { kind = "Event", dir = "C2S", rate = 4, args = { "string", "string" } }, -- (stackUid, "Salted"|"Pickled"|"Dried"|"Smoked")
 
 	KitchenClose = { kind = "Event", dir = "C2S", rate = 4, args = {} },
@@ -49,7 +48,7 @@ local Contract: { [string]: Spec } = {
 	KitchenFill = { kind = "Event", dir = "C2S", rate = 4, args = { "string", "string" } }, -- (stationId, liquidId)
 	KitchenSeason = { kind = "Event", dir = "C2S", rate = 8, args = { "string", "string" } }, -- (stationId|compId, seasoningId)
 	KitchenTaste = { kind = "Function", dir = "C2S", rate = 2, args = { "string" } }, -- (stationId|compId) -> string
-	KitchenPlate = { kind = "Event", dir = "C2S", rate = 2, args = { "table", "table", "string?" } }, -- (compIds, positions, garnishCompId)
+	KitchenPlate = { kind = "Event", dir = "C2S", rate = 2, args = { "table" } }, -- (compIds and/or vessel ids to serve)
 	KitchenDiscard = { kind = "Event", dir = "C2S", rate = 4, args = { "string" } },
 	KitchenWood = { kind = "Event", dir = "C2S", rate = 4, args = { "string", "string" } }, -- (stationId, woodId)
 
@@ -81,7 +80,7 @@ local Contract: { [string]: Spec } = {
 
 	-- ===== Studio-only debug (DebugService rejects every call outside Studio) =====
 	DebugGold = { kind = "Event", dir = "C2S", rate = 4, args = { "number" } }, -- (amount)
-	DebugGive = { kind = "Event", dir = "C2S", rate = 8, args = { "string", "number", "number", "number" } }, -- (id, qty, quality, freshness 0..1)
+	DebugGive = { kind = "Event", dir = "C2S", rate = 8, args = { "string", "number", "number" } }, -- (id, qty, quality)
 	DebugUnlockAll = { kind = "Event", dir = "C2S", rate = 1, args = {} },
 	DebugJournal = { kind = "Event", dir = "C2S", rate = 1, args = { "string" } }, -- ("reveal"|"reset")
 	DebugReset = { kind = "Event", dir = "C2S", rate = 1, args = {} },
