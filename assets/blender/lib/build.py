@@ -29,6 +29,8 @@ import palette  # noqa: E402
 import render  # noqa: E402
 from hub import build_hub  # noqa: E402
 from hub import landmarks as hub_landmarks  # noqa: E402
+from tavern import build_tavern  # noqa: E402
+from tavern import kit as tavern_kit  # noqa: E402
 from vale import build_vale, landmarks  # noqa: E402
 from vale.terrain import Vale  # noqa: E402
 
@@ -48,7 +50,8 @@ def zone_names():
 def targets():
     """Dropdown / CLI targets: whole Vale, each zone, each prop, each landmark. Landmarks go last:
     the add-on's pre-load list stops before them, and Blender stores the choice by position."""
-    return ["vale", "hub"] + zone_names() + prop_names() + list(landmarks.BUILDERS) + list(hub_landmarks.BUILDERS)
+    return (["vale", "hub", "tavern"] + zone_names() + prop_names() + list(landmarks.BUILDERS) + list(hub_landmarks.BUILDERS)
+            + list(tavern_kit.BUILDERS))
 
 
 def asset_parts(name, V):
@@ -58,6 +61,9 @@ def asset_parts(name, V):
         res, budget = landmarks.BUILDERS[name](V, rng), LANDMARK_TRIS
     elif name in hub_landmarks.BUILDERS:
         fn, budget = hub_landmarks.BUILDERS[name]
+        res = fn(rng)
+    elif name in tavern_kit.BUILDERS:
+        fn, budget = tavern_kit.BUILDERS[name]
         res = fn(rng)
     else:
         res, budget = importlib.import_module("props." + name).build(rng), PROP_TRIS
@@ -81,11 +87,13 @@ def build(target, coll):
     palette.material()  # refresh the palette image (it may have changed)
     if target == "hub":
         return "hub: " + build_hub.summary(build_hub.build(coll, layout.load_hub(), lambda n, lib: make_asset(n, lib, None)))
+    if target == "tavern":
+        return "tavern: " + build_tavern.summary(build_tavern.build(coll, lambda n, lib: make_asset(n, lib, None)))
     data = layout.load()
     if target == "vale" or target in data["vale"]["zones"]:
         out = build_vale.build(coll, data, None if target == "vale" else target, make_asset)
         return "%s: %s" % (target, build_vale.summary(out))
-    if target in hub_landmarks.BUILDERS:
+    if target in hub_landmarks.BUILDERS or target in tavern_kit.BUILDERS:
         objs = [o for objname, g in asset_parts(target, None) for o in g.objects(coll, objname)]
         return "%s: %d triangles" % (target, sum(export.tris(o) for o in objs))
     if target in landmarks.BUILDERS or target in prop_names():
@@ -107,14 +115,14 @@ def write_json(name, data):
     print("wrote", path)
 
 
-def export_lib(lib_assets):
+def export_lib(lib_assets, prefix=""):
     """Export each library asset (prop / landmark, all its parts) as its own FBX. Returns manifest rows."""
     manifest = {}
     lib = next(c for c in bpy.data.collections if c.name.startswith(build_vale.LIB))
     build_vale._layer(bpy.context.view_layer.layer_collection, lib).exclude = False  # selectable for export
     for name, c in lib_assets.items():
         objs = list(c.objects)
-        export.export_fbx(objs, name)
+        export.export_fbx(objs, prefix + name)
         manifest.update({o.name: {**export.info(o), "file": name, "frame": "asset"} for o in objs})
     build_vale._layer(bpy.context.view_layer.layer_collection, lib).exclude = True
     return manifest
@@ -178,6 +186,14 @@ def main(target):
     render.setup()
     if target == "hub":
         return build_hub_target(coll)
+    if target == "tavern":
+        return build_tavern_target(coll)
+    if target in tavern_kit.BUILDERS:
+        objs = [o for n, g in asset_parts(target, None) for o in g.objects(coll, n)]
+        export.export_fbx(objs, "tavern/" + target)
+        r = max(max(abs(c) for c in o.dimensions) for o in objs)
+        render.shot("tavern_" + target, (r * 1.3, -r * 1.6, r * 0.9), (0, 0, r * 0.3), lens=35)
+        return
     data = layout.load()
     if target in landmarks.BUILDERS or target in prop_names() or target in hub_landmarks.BUILDERS:
         objs = [o for n, g in asset_parts(target, None if target in hub_landmarks.BUILDERS else Vale(data)) for o in g.objects(coll, n)]
@@ -257,6 +273,42 @@ def build_hub_target(coll):
         cx, cy = x0 + step * (cols - 1) / 2, y0 - step * (rows - 1) / 2
         span = step * cols
         render.shot(name, (cx + span * 0.3, cy - span * 0.95, span * 0.7), (cx, cy, step * 0.12), lens=35)
+
+
+def build_tavern_target(coll):
+    """Kit FBX files (assets/out/fbx/tavern/<piece>.fbx), the assembled default tavern, renders."""
+    out = build_tavern.build(coll, lambda n, lib: make_asset(n, lib, None))
+    print("built tavern", build_tavern.summary(out))
+    export_lib(out["lib"], "tavern/")
+    # bounds: each piece's box in Roblox axes (as authored, before the import turn), origin = its anchor.
+    bounds = {}
+    for n, c in out["lib"].items():
+        infos = [export.info(o) for o in c.objects]
+        bounds[n] = [min(i["min"][k] for i in infos) for k in range(3)] + [max(i["max"][k] for i in infos) for k in range(3)]
+    path = os.path.join(export.ROOT, "src", "server", "Data", "TavernArt.json")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"bounds": bounds}, f, separators=(",", ":"))
+    print("wrote", path)
+    # The street (Roblox -Z) is Blender +Y here.
+    render.shot("tavern_front", (78, 120, 46), (0, 0, 20), lens=30)
+    render.shot("tavern_back", (-85, -110, 52), (0, 0, 18), lens=30)
+    render.shot("tavern_street", (-18, 64, 8), (0, 20, 14), lens=26)  # a player walking up the front path
+    for o in out["placed"]:
+        o.hide_render = o.name.startswith(build_tavern.SHELL_ONLY) or o.name.startswith("FloorUpper")
+    render.shot("tavern_cutaway", (40, 75, 95), (0, 0, 0), lens=30)  # roof, upper storey and corners off
+    for o in out["placed"]:
+        o.hide_render = True
+    lib_coll = next(c for c in bpy.data.collections if c.name.startswith(build_vale.LIB))
+    small = [n for n in tavern_kit.BUILDERS if not n.startswith("Roof") and n not in ("Porch", "Chimney")]
+    x0, step, cols = 3000, 18, 7
+    spots = [(n, x0 + (i % cols) * step, -(i // cols) * 26) for i, n in enumerate(small)]
+    spots += [("RoofSlope", x0 - 20, -95), ("RoofGable", x0 + 40, -75), ("RoofRidge", x0 + 100, -85),
+              ("Porch", x0 + 130, -40), ("Chimney", x0 + 150, -10)]  # big ones in a row in front
+    for n, x, y in spots:
+        if n not in out["lib"]:
+            out["lib"][n] = make_asset(n, lib_coll, None)
+        build_vale.instance(coll, out["lib"][n], "sheet_" + n, x, y, 0, 0.0, 1.0)
+    render.shot("tavern_kit", (x0 + 40, -260, 110), (x0 + 40, -40, 6), lens=30)
 
 
 def calibrate():

@@ -30,7 +30,6 @@ Stations may include a BasePart named `Glow` (heat indicator / food surface).
 - [ ] `Props.Counter`
 - [ ] `Props.MarketStall`
 - [ ] `Props.SellStall`
-- [ ] `Props.TavernShell`
 - [ ] `Props.Lamp`
 - [ ] `Props.Table`
 - [ ] `Props.Bridge`
@@ -140,6 +139,33 @@ Design and rules in `HUB_DESIGN.md`. The `Assets.Hub` registry entries (id `0`) 
 - [ ] `Hub.woodpile`: 6x3x3
 - [ ] `Hub.hedge`: 8x3x2
 - [ ] `Hub.fence_wood`: 8x3x1, intact fence
+
+## Player tavern kit
+
+Design in `TAVERN_DESIGN.md`, placement in `src/shared/Data/TavernLayout.luau`. Art never collides (code adds box colliders); `*_Glow` parts become Neon. Budgets: walls/floors/roof < 500 tris, hearth/porch/stairs/chimney < 2k.
+
+- [ ] `Tavern.GroundWall`: 6x16x1.5, stone plinth (~3 high), cream plaster with dark timber framing; outward face on -Z
+- [ ] `Tavern.GroundWindow`: 6x16x1.5, as GroundWall with a mullioned window (`_Glow` panes) and a flower box
+- [ ] `Tavern.GroundDoor`: 12x16x1.5, front entrance: arched timber frame, open doorway 12 wide x 13 high
+- [ ] `Tavern.BackDoor`: 6x16x1.5, plank door (closed visual); keep the 4x9 doorway walkable
+- [ ] `Tavern.UpperWall`: 6x16x1.5, jettied (overhangs 1 stud), dense half-timber with cross braces
+- [ ] `Tavern.UpperWindow`: 6x16x1.5, shuttered window with a lit `_Glow` pane
+- [ ] `Tavern.Corner`: 2x32x2, full-height corner post, timber over a stone base
+- [ ] `Tavern.InnerWall`: 6x16x1, plaster both sides, timber base rail
+- [ ] `Tavern.InnerDoorway`: 6x16x1, open doorway 5x10
+- [ ] `Tavern.Hatch`: 6x16x1, wall with a hatch opening from 4 to 10 high (6 in a row behind the Pass)
+- [ ] `Tavern.FloorPlank`: 12x1x12, warm plank floor
+- [ ] `Tavern.FloorUpper`: 12x1x12, upper slab with a beamed underside (the ground floor's ceiling)
+- [ ] `Tavern.RoofSlope`: 12x~2x44, one teal slate strip eave to ridge (~35 deg); 7 per side
+- [ ] `Tavern.RoofGable`: 72x25x1.5, half-timbered gable triangle
+- [ ] `Tavern.RoofRidge`: 12x2x3, ridge cap
+- [ ] `Tavern.Dormer`: 8x8x8, street-side roof dormer with a lit `_Glow` window
+- [ ] `Tavern.Hearth`: 14x16x5, stone fireplace and mantel, fire `_Glow`; back on -Z
+- [ ] `Tavern.Chimney`: 6x44x6, stone stack from above the hearth through the roof (code adds smoke)
+- [ ] `Tavern.Stairs`: 6x16x24, straight timber stair with a rail, rising toward +Z
+- [ ] `Tavern.StairRope`: 6x4x1, rope barrier on two posts (the sign text is code-made)
+- [ ] `Tavern.Porch`: 24x14x8, timber posts, teal awning, sign bracket, lantern `_Glow`
+- [ ] `Tavern.YardGate`: 18x4x1, low fence with a 4-wide walkable gate gap in the middle (plot side yard)
 
 ## Monsters
 

@@ -6,19 +6,156 @@
 -- ("Stations.<kind>"), the root turns invisible and the art is fitted inside its box. Art may
 -- carry its own BasePart named "Glow" (heat indicator + food surface); otherwise one is added.
 
+-- The shell is a modular kit (TAVERN_DESIGN.md) placed from Data/TavernLayout. Each piece has
+-- invisible box colliders; its art ("Tavern.<piece>") never collides. Without art the colliders
+-- are shown as the greybox.
+
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Greybox = require(script.Parent.Greybox)
 local AssetLoader = require(script.Parent.AssetLoader)
+local ArtPlacer = require(script.Parent.ArtPlacer)
 local Stations = require(ReplicatedStorage.Shared.Data.Stations)
 local Upgrades = require(ReplicatedStorage.Shared.Data.Upgrades)
+local TavernLayout = require(ReplicatedStorage.Shared.Data.TavernLayout)
+local TavernArt: any = require(script.Parent.Parent.Data.TavernArt)
 
 local WOOD = Color3.fromRGB(120, 85, 55)
 local DARK = Color3.fromRGB(70, 55, 45)
-local W, D, H = 84, 66, 22 -- building width/depth/height
+local PLASTER = Color3.fromRGB(232, 220, 195)
+local TIMBER = Color3.fromRGB(80, 58, 42)
+local STONE = Color3.fromRGB(135, 130, 122)
+local TEAL = Color3.fromRGB(48, 118, 128)
+local PLANK = Color3.fromRGB(150, 108, 70)
+local LIT = Color3.fromRGB(255, 200, 120)
+
+type Box = { cf: CFrame, size: Vector3, wedge: boolean?, hidden: boolean?, color: Color3? }
+-- size/offset: the art's box, from the piece's anchor. solids (default: the whole box) and glow are
+-- relative to that box's centre.
+type Piece = { size: Vector3, offset: CFrame, color: Color3, material: Enum.Material?, solids: { Box }?, glow: { Box }? }
+
+local function C(x: number, y: number, z: number): CFrame
+	return CFrame.new(x, y, z)
+end
+local V = Vector3.new
+local ROOF_A = math.atan2(25, 36) -- rise 25 over the 36 half-depth
+local WINDOW_GLOW = { { cf = C(0, 1, -0.8), size = V(3.5, 6, 0.2) } }
+
+local PIECES: { [string]: Piece } = {
+	GroundWall = { size = V(6, 16, 1.5), offset = C(0, 8, 0), color = PLASTER },
+	GroundWindow = { size = V(6, 16, 1.5), offset = C(0, 8, 0), color = PLASTER, glow = WINDOW_GLOW },
+	GroundDoor = { size = V(12, 16, 1.5), offset = C(0, 8, 0), color = TIMBER, solids = { { cf = C(0, 6.5, 0), size = V(12, 3, 1.5) } } },
+	BackDoor = {
+		size = V(6, 16, 1.5),
+		offset = C(0, 8, 0),
+		color = PLASTER,
+		solids = { { cf = C(-2.5, 0, 0), size = V(1, 16, 1.5) }, { cf = C(2.5, 0, 0), size = V(1, 16, 1.5) }, { cf = C(0, 4.5, 0), size = V(4, 7, 1.5) } },
+	},
+	UpperWall = { size = V(6, 16, 1.5), offset = C(0, 8, -1), color = PLASTER },
+	UpperWindow = { size = V(6, 16, 1.5), offset = C(0, 8, -1), color = PLASTER, glow = WINDOW_GLOW },
+	Corner = { size = V(2, 32, 2), offset = C(0, 16, 0), color = TIMBER },
+	InnerWall = { size = V(6, 16, 1), offset = C(0, 8, 0), color = PLASTER },
+	InnerDoorway = {
+		size = V(6, 16, 1),
+		offset = C(0, 8, 0),
+		color = PLASTER,
+		solids = { { cf = C(-2.75, 0, 0), size = V(0.5, 16, 1) }, { cf = C(2.75, 0, 0), size = V(0.5, 16, 1) }, { cf = C(0, 5, 0), size = V(5, 6, 1) } },
+	},
+	-- Opening 4..10 above the floor; the Pass counter stands in it.
+	Hatch = { size = V(6, 16, 1), offset = C(0, 8, 0), color = PLASTER, solids = { { cf = C(0, -6, 0), size = V(6, 4, 1) }, { cf = C(0, 5, 0), size = V(6, 6, 1) } } },
+	FloorPlank = { size = V(12, 1, 12), offset = C(0, -0.5, 0), color = PLANK, material = Enum.Material.WoodPlanks },
+	FloorUpper = { size = V(12, 1, 12), offset = C(0, -0.5, 0), color = TIMBER, material = Enum.Material.WoodPlanks },
+	-- Eave on the anchor, rising toward +Z to the ridge at z 0.
+	RoofSlope = { size = V(12, 1, 44), offset = C(0, 12.5, 18) * CFrame.Angles(-ROOF_A, 0, 0) * C(0, 0.5, 0), color = TEAL, material = Enum.Material.Slate },
+	RoofGable = {
+		size = V(72, 25, 1.5),
+		offset = C(0, 12.5, 0),
+		color = PLASTER,
+		solids = {
+			{ cf = C(-18, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), size = V(1.5, 25, 36), wedge = true },
+			{ cf = C(18, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0), size = V(1.5, 25, 36), wedge = true },
+		},
+	},
+	RoofRidge = { size = V(12, 2, 3), offset = C(0, 25, 0), color = TIMBER },
+	Dormer = { size = V(8, 8, 8), offset = C(0, 10.5, 0), color = PLASTER, glow = { { cf = C(0, 0, -4.1), size = V(4, 4, 0.2) } } },
+	-- Back against the wall (-Z), fire facing the room.
+	Hearth = { size = V(14, 16, 5), offset = C(0, 8, 3.25), color = STONE, material = Enum.Material.Cobblestone, glow = { { cf = C(0, -5, 2.6), size = V(6, 4, 0.2) } } },
+	Chimney = { size = V(6, 44, 6), offset = C(0, 38, 3), color = STONE, material = Enum.Material.Cobblestone },
+	Stairs = { size = V(6, 16, 24), offset = C(0, 8, 0), color = PLANK, solids = { { cf = C(0, 0, 0), size = V(6, 16, 24), wedge = true } } },
+	-- The hidden blocker covers the whole stair run (the upper floor is locked).
+	StairRope = {
+		size = V(6, 4, 1),
+		offset = C(0, 2, 0),
+		color = TIMBER,
+		solids = {
+			{ cf = C(-2.7, 0, 0), size = V(0.6, 4, 0.6) },
+			{ cf = C(2.7, 0, 0), size = V(0.6, 4, 0.6) },
+			{ cf = C(0, 1, 0), size = V(5, 0.4, 0.3), color = Color3.fromRGB(190, 160, 110) },
+			{ cf = C(0, 6, 12.5), size = V(6, 16, 25), hidden = true },
+		},
+	},
+	Porch = {
+		size = V(24, 14, 8),
+		offset = C(0, 6.5, -4),
+		color = TIMBER,
+		solids = { { cf = C(-11.5, -0.5, -3.5), size = V(1, 13, 1) }, { cf = C(11.5, -0.5, -3.5), size = V(1, 13, 1) }, { cf = C(0, 6.5, 0), size = V(24, 1, 8), color = TEAL } },
+		glow = { { cf = C(8, 2.5, -3.5), size = V(1, 1.5, 1) } },
+	},
+}
 
 local TavernBuilder = {}
 
-TavernBuilder.SIZE = Vector3.new(W, H, D)
+TavernBuilder.SIZE = TavernLayout.SIZE
+local W, D = TavernLayout.SIZE.X, TavernLayout.SIZE.Z
+
+-- Kit art at its authored size (no fitting: trim stands a little proud of the colliders), standing on
+-- the piece's anchor. bounds = the art's box in Roblox axes as authored (Data/TavernArt, written by
+-- `build.py -- tavern`). The kit is authored with its outside on Blender -Y, which is half a turn from
+-- the piece frame, on top of the importer's own turn (ArtPlacer.IMPORT_TURN).
+local function placeArt(parent: Instance, piece: string, anchor: CFrame): boolean
+	local b = TavernArt.bounds[piece]
+	local inst = b and AssetLoader.Get("Tavern." .. piece)
+	if not inst then
+		return false
+	end
+	local centre = Vector3.new(b[1] + b[4], b[2] + b[5], b[3] + b[6]) / 2
+	local target = (anchor * CFrame.Angles(0, math.pi, 0)):PointToWorldSpace(centre)
+	local turn = anchor.Rotation * CFrame.Angles(0, math.rad(ArtPlacer.IMPORT_TURN + 180), 0)
+	if inst:IsA("Model") then
+		local current = inst:GetBoundingBox().Position
+		inst:PivotTo(CFrame.new(target) * turn * CFrame.new(-current) * inst:GetPivot())
+	elseif inst:IsA("BasePart") then
+		inst.CFrame = CFrame.new(target) * turn * CFrame.new(-inst.Position) * inst.CFrame
+	end
+	inst.Name = piece
+	ArtPlacer.decorate(inst, false)
+	inst.Parent = parent
+	return true
+end
+
+-- One kit piece: art (non-colliding) plus invisible colliders, or the colliders as greybox.
+local function placePiece(parent: Instance, base: CFrame, e: TavernLayout.Entry): Model
+	local def = PIECES[e.piece]
+	assert(def, "unknown tavern piece " .. e.piece)
+	local anchor = base * CFrame.new(e.x, 1 + TavernLayout.STOREY * e.storey, e.z) * CFrame.Angles(0, math.rad(e.rot), 0)
+	local cf = anchor * def.offset
+	local m = Greybox.model(parent, e.piece)
+	local art = placeArt(m, e.piece, anchor)
+	for _, s in def.solids or { { cf = CFrame.identity, size = def.size } :: Box } do
+		local color = s.color or def.color
+		local p: BasePart = if s.wedge then Greybox.wedge(m, "Solid", s.size, cf * s.cf, color) :: BasePart else Greybox.part(m, "Solid", s.size, cf * s.cf, color, def.material)
+		if art or s.hidden then
+			p.Transparency = 1
+		end
+	end
+	if not art then
+		for _, g in def.glow or {} do
+			local p = Greybox.part(m, "Glow", g.size, cf * g.cf, LIT, Enum.Material.Neon)
+			p.CanCollide = false
+			p.CastShadow = false
+		end
+	end
+	return m
+end
 
 -- The tavern's own frame on a plot (set back a little from the street; -Z faces the street).
 function TavernBuilder.Base(plotCf: CFrame): CFrame
@@ -54,19 +191,47 @@ function TavernBuilder.build(parent: Instance, plotCf: CFrame, ownerName: string
 	end
 
 	-- Shell
-	local shell = Greybox.building(m, "Shell", base.Position, Vector3.new(W, H, D), Color3.fromRGB(165, 120, 80), base.LookVector, "Props.TavernShell")
-	for _, p in shell:GetDescendants() do
-		if p:IsA("BasePart") and string.sub(p.Name, 1, 4) == "Roof" then
-			p.Transparency = 0.6 -- see inside from the default camera; still reads as a roof
-			p.CanCollide = false
-		end
+	local shell = Greybox.model(m, "Shell")
+	local pieces: { [string]: Model } = {}
+	for _, e in TavernLayout.list do
+		pieces[e.piece] = placePiece(shell, base, e)
 	end
 	Greybox.sign(m, ownerName .. "'s Tavern", (base * CFrame.new(-W / 2 + 6, 0, -D / 2 - 6)).Position, base.LookVector, Color3.fromRGB(110, 60, 40))
+	local closed = Greybox.part(m, "ClosedSign", Vector3.new(4, 1.5, 0.2), at(39, 5.5, -13.4), DARK, Enum.Material.Wood)
+	closed.CanCollide = false
+	Greybox.signText(closed, "Closed for renovation")
 
-	-- Warm interior light
-	for _, x in { -24, 0, 24 } do
-		local lampInst = Greybox.asset(m, "Props.Lamp", at(x, H - 3, 0), Vector3.new(1.5, 1.5, 1.5), function()
-			return Greybox.part(m, "Lamp", Vector3.new(1.5, 1.5, 1.5), at(x, H - 3, 0), Color3.fromRGB(255, 190, 110), Enum.Material.Neon)
+	-- Hearth fire (flickers while the tavern exists) and chimney smoke.
+	local fire = Instance.new("PointLight")
+	fire.Color = Color3.fromRGB(255, 140, 60)
+	fire.Range = 26
+	fire.Shadows = true
+	fire.Parent = pieces.Hearth:FindFirstChild("Solid")
+	task.spawn(function()
+		local rng = Random.new()
+		while fire.Parent do
+			fire.Brightness = rng:NextNumber(1.2, 2)
+			task.wait(0.12)
+		end
+	end)
+	local top = Instance.new("Attachment")
+	top.Position = Vector3.new(0, 22, 0)
+	top.Parent = pieces.Chimney:FindFirstChild("Solid")
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Rate = 4
+	smoke.Lifetime = NumberRange.new(3, 5)
+	smoke.Speed = NumberRange.new(3, 5)
+	smoke.SpreadAngle = Vector2.new(10, 10)
+	smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 6) })
+	smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1) })
+	smoke.Color = ColorSequence.new(Color3.fromRGB(110, 110, 110))
+	smoke.Parent = top
+
+	-- Warm interior light: three over the dining room, one in the kitchen (ceiling at y 17).
+	for _, pos in { Vector3.new(-24, 15, -12), Vector3.new(0, 15, -12), Vector3.new(24, 15, -12), Vector3.new(0, 15, 24) } do
+		local x, z = pos.X, pos.Z
+		local lampInst = Greybox.asset(m, "Props.Lamp", at(x, 15, z), Vector3.new(1.5, 1.5, 1.5), function()
+			return Greybox.part(m, "Lamp", Vector3.new(1.5, 1.5, 1.5), at(x, 15, z), Color3.fromRGB(255, 190, 110), Enum.Material.Neon)
 		end)
 		local lamp = AssetLoader.LargestPart(lampInst)
 		local l = Instance.new("PointLight")
@@ -81,7 +246,7 @@ function TavernBuilder.build(parent: Instance, plotCf: CFrame, ownerName: string
 	local stations = Instance.new("Folder")
 	stations.Name = "Stations"
 	stations.Parent = m
-	local kz = 22
+	local kz = 31
 	station(stations, at(-34, 1, kz), "Pantry", Vector3.new(6, 6, 6), Color3.fromRGB(100, 70, 40), Enum.Material.WoodPlanks)
 	station(stations, at(-26, 1, kz), "CuttingBoard", Vector3.new(7, 4, 5), Color3.fromRGB(190, 160, 110), Enum.Material.Wood)
 	for _, def in Stations.list do
@@ -113,13 +278,14 @@ function TavernBuilder.build(parent: Instance, plotCf: CFrame, ownerName: string
 			end
 		end
 	end
-	-- The pass: where dishes are plated and wait for customers.
-	station(stations, at(0, 1, 10), "Pass", Vector3.new(30, 4, 4), WOOD, Enum.Material.Wood)
-	station(stations, at(32, 1, -12), "ScryingTable", Vector3.new(8, 4, 8), Color3.fromRGB(70, 80, 140), Enum.Material.Slate)
+	-- The pass: where dishes are plated and wait for customers. It stands in the partition's hatch (z 12).
+	station(stations, at(0, 1, 12), "Pass", Vector3.new(30, 4, 4), WOOD, Enum.Material.Wood)
+	station(stations, at(26, 1, -24), "ScryingTable", Vector3.new(8, 4, 8), Color3.fromRGB(70, 80, 140), Enum.Material.Slate)
 	station(stations, at(-32, 1, -20), "Ledger", Vector3.new(4, 4, 3), DARK, Enum.Material.Wood)
-	-- Menu board just inside the door, its Front face turned into the room (toward +Z) so people
-	-- inside can read it; TavernService writes today's menu on the Front face.
-	station(stations, at(20, 1, -26) * CFrame.Angles(0, math.pi, 0), "MenuBoard", Vector3.new(10, 8, 1), Color3.fromRGB(45, 40, 35), Enum.Material.Slate, "Props.MenuBoard")
+	-- Menu board against the front wall right of the door, its Front face turned into the room (toward
+	-- +Z) so people inside can read it; TavernService writes today's menu on the Front face. Kept 2.5
+	-- studs in front of the customers' aisle (z -31).
+	station(stations, at(13, 1, -34) * CFrame.Angles(0, math.pi, 0), "MenuBoard", Vector3.new(10, 8, 1), Color3.fromRGB(45, 40, 35), Enum.Material.Slate, "Props.MenuBoard")
 
 	-- Customer seating: 2 base tables + upgrades.
 	local tables = 2

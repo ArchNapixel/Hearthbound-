@@ -121,6 +121,17 @@ local function buildPlot(index: number, center: Vector3, facing: string): Plot
 	Greybox.part(model, "FenceBack", Vector3.new(s, 3, 1), cf * CFrame.new(0, 1.5, s / 2), fence, Enum.Material.Wood)
 	Greybox.part(model, "FenceL", Vector3.new(1, 3, s), cf * CFrame.new(-s / 2, 1.5, 0), fence, Enum.Material.Wood)
 	Greybox.part(model, "FenceR", Vector3.new(1, 3, s), cf * CFrame.new(s / 2, 1.5, 0), fence, Enum.Material.Wood)
+	-- Side-yard fences in line with the tavern's kitchen wall close the back yard off from the front:
+	-- a gate on the east side (4-wide gap), a plain fence on the west. 18 = side-yard width.
+	local yardZ = 18 -- TavernBuilder.Base (+6) + partition (z 12)
+	local yard = s / 2 - 9
+	Greybox.asset(model, "Tavern.YardGate", cf * CFrame.new(yard, 2, yardZ), Vector3.new(18, 4, 1), function()
+		local g = Greybox.model(model, "YardGate")
+		Greybox.part(g, "FenceA", Vector3.new(7, 3, 1), cf * CFrame.new(yard - 5.5, 1.5, yardZ), fence, Enum.Material.Wood)
+		Greybox.part(g, "FenceB", Vector3.new(7, 3, 1), cf * CFrame.new(yard + 5.5, 1.5, yardZ), fence, Enum.Material.Wood)
+		return g
+	end)
+	Greybox.part(model, "FenceYardW", Vector3.new(18, 3, 1), cf * CFrame.new(-yard, 1.5, yardZ), fence, Enum.Material.Wood)
 
 	local signPos = (cf * CFrame.new(s / 2 - 14, 0, -s / 2 + 4)).Position
 	local board = Greybox.sign(model, "Vacant Plot", signPos, dir)

@@ -1,0 +1,1643 @@
+{
+  "tavern": {
+    "SIZE": [
+      84,
+      58,
+      72
+    ],
+    "STOREY": 16,
+    "list": [
+      {
+        "piece": "GroundWall",
+        "rot": 0,
+        "storey": 0,
+        "x": -39,
+        "z": -36
+      },
+      {
+        "piece": "GroundWindow",
+        "rot": 0,
+        "storey": 0,
+        "x": -33,
+        "z": -36
+      },
+      {
+        "piece": "GroundWall",
+        "rot": 0,
+        "storey": 0,
+        "x": -27,
+        "z": -36
+      },
+      {
+        "piece": "GroundWindow",
+        "rot": 0,
+        "storey": 0,
+        "x": -21,
+        "z": -36
+      },
+      {
+        "piece": "GroundWall",
+        "rot": 0,
+        "storey": 0,
+        "x": -15,
+        "z": -36
+      },
+      {
+        "piece": "GroundWindow",
+        "rot": 0,
+        "storey": 0,
+        "x": -9,
+        "z": -36
+      },
+      {
+        "piece": "GroundWall",
+        "rot": 0,
+        "storey": 0,
+        "x": 9,
+        "z": -36
+      },
+      {
+        "piece": "GroundWall",
+        "rot": 0,
+        "storey": 0,
+        "x": 15,
+        "z": -36
+      },
+      {
+        "piece": "GroundWindow",
+        "rot": 0,
+        "storey": 0,
+        "x": 21,
+        "z": -36
+      },
+      {
+        "piece": "GroundWall",
+        "rot": 0,
+        "storey": 0,
+        "x": 27,
+        "z": -36
+      },
+      {
+        "piece": "GroundWindow",
+        "rot": 0,
+        "storey": 0,
+        "x": 33,
+        "z": -36
+      },
+      {
+        "piece": "GroundWall",
+        "rot": 0,
+        "storey": 0,
+        "x": 39,
+        "z": -36
+      },
+      {
+        "piece": "GroundDoor",
+        "rot": 0,
+        "storey": 0,
+        "x": 0,
+        "z": -36
+      },
+      {
+        "piece": "GroundWall",
+        "rot": 180,
+        "storey": 0,
+        "x": -39,
+        "z": 36
+      },
+      {
+        "piece": "GroundWall",
+        "rot": 180,
+        "storey": 0,
+        "x": -33,
+        "z": 36
+      },
+      {
+        "piece": "GroundWindow",
+        "rot": 180,
+        "storey": 0,
+        "x": -27,
+        "z": 36
+      },
+      {
+        "piece": "GroundWall",
+        "rot": 180,
+        "storey": 0,
+        "x": -21,
+        "z": 36
+      },
+      {
+        "piece": "GroundWall",
+        "rot": 180,
+        "storey": 0,
+        "x": -15,
+        "z": 36
+      },
+      {
+        "piece": "GroundWindow",
+        "rot": 180,
+        "storey": 0,
+        "x": -9,
+        "z": 36
+      },
+      {
+        "piece": "GroundWall",
+        "rot": 180,
+        "storey": 0,
+        "x": -3,
+        "z": 36
+      },
+      {
+        "piece": "GroundWall",
+        "rot": 180,
+        "storey": 0,
+        "x": 3,
+        "z": 36
+      },
+      {
+        "piece": "GroundWindow",
+        "rot": 180,
+        "storey": 0,
+        "x": 9,
+        "z": 36
+      },
+      {
+        "piece": "GroundWall",
+        "rot": 180,
+        "storey": 0,
+        "x": 15,
+        "z": 36
+      },
+      {
+        "piece": "GroundWall",
+        "rot": 180,
+        "storey": 0,
+        "x": 21,
+        "z": 36
+      },
+      {
+        "piece": "GroundWall",
+        "rot": 180,
+        "storey": 0,
+        "x": 27,
+        "z": 36
+      },
+      {
+        "piece": "GroundWall",
+        "rot": 180,
+        "storey": 0,
+        "x": 39,
+        "z": 36
+      },
+      {
+        "piece": "BackDoor",
+        "rot": 180,
+        "storey": 0,
+        "x": 33,
+        "z": 36
+      },
+      {
+        "piece": "GroundWall",
+        "rot": 90,
+        "storey": 0,
+        "x": -42,
+        "z": -33
+      },
+      {
+        "piece": "GroundWindow",
+        "rot": 90,
+        "storey": 0,
+        "x": -42,
+        "z": -27
+      },
+      {
+        "piece": "GroundWall",
+        "rot": 90,
+        "storey": 0,
+        "x": -42,
+        "z": -21
+      },
+      {
+        "piece": "GroundWall",
+        "rot": 90,
+        "storey": 0,
+        "x": -42,
+        "z": -15
+      },
+      {
+        "piece": "GroundWall",
+        "rot": 90,
+        "storey": 0,
+        "x": -42,
+        "z": -9
+      },
+      {
+        "piece": "GroundWall",
+        "rot": 90,
+        "storey": 0,
+        "x": -42,
+        "z": -3
+      },
+      {
+        "piece": "GroundWindow",
+        "rot": 90,
+        "storey": 0,
+        "x": -42,
+        "z": 3
+      },
+      {
+        "piece": "GroundWall",
+        "rot": 90,
+        "storey": 0,
+        "x": -42,
+        "z": 9
+      },
+      {
+        "piece": "GroundWall",
+        "rot": 90,
+        "storey": 0,
+        "x": -42,
+        "z": 15
+      },
+      {
+        "piece": "GroundWall",
+        "rot": 90,
+        "storey": 0,
+        "x": -42,
+        "z": 21
+      },
+      {
+        "piece": "GroundWindow",
+        "rot": 90,
+        "storey": 0,
+        "x": -42,
+        "z": 27
+      },
+      {
+        "piece": "GroundWall",
+        "rot": 90,
+        "storey": 0,
+        "x": -42,
+        "z": 33
+      },
+      {
+        "piece": "GroundWall",
+        "rot": -90,
+        "storey": 0,
+        "x": 42,
+        "z": -33
+      },
+      {
+        "piece": "GroundWindow",
+        "rot": -90,
+        "storey": 0,
+        "x": 42,
+        "z": -27
+      },
+      {
+        "piece": "GroundWall",
+        "rot": -90,
+        "storey": 0,
+        "x": 42,
+        "z": -21
+      },
+      {
+        "piece": "GroundWall",
+        "rot": -90,
+        "storey": 0,
+        "x": 42,
+        "z": -15
+      },
+      {
+        "piece": "GroundWall",
+        "rot": -90,
+        "storey": 0,
+        "x": 42,
+        "z": -9
+      },
+      {
+        "piece": "GroundWall",
+        "rot": -90,
+        "storey": 0,
+        "x": 42,
+        "z": -3
+      },
+      {
+        "piece": "GroundWall",
+        "rot": -90,
+        "storey": 0,
+        "x": 42,
+        "z": 3
+      },
+      {
+        "piece": "GroundWall",
+        "rot": -90,
+        "storey": 0,
+        "x": 42,
+        "z": 9
+      },
+      {
+        "piece": "GroundWall",
+        "rot": -90,
+        "storey": 0,
+        "x": 42,
+        "z": 15
+      },
+      {
+        "piece": "GroundWall",
+        "rot": -90,
+        "storey": 0,
+        "x": 42,
+        "z": 21
+      },
+      {
+        "piece": "GroundWindow",
+        "rot": -90,
+        "storey": 0,
+        "x": 42,
+        "z": 27
+      },
+      {
+        "piece": "GroundWall",
+        "rot": -90,
+        "storey": 0,
+        "x": 42,
+        "z": 33
+      },
+      {
+        "piece": "UpperWall",
+        "rot": 0,
+        "storey": 1,
+        "x": -39,
+        "z": -36
+      },
+      {
+        "piece": "UpperWindow",
+        "rot": 0,
+        "storey": 1,
+        "x": -33,
+        "z": -36
+      },
+      {
+        "piece": "UpperWall",
+        "rot": 0,
+        "storey": 1,
+        "x": -27,
+        "z": -36
+      },
+      {
+        "piece": "UpperWindow",
+        "rot": 0,
+        "storey": 1,
+        "x": -21,
+        "z": -36
+      },
+      {
+        "piece": "UpperWall",
+        "rot": 0,
+        "storey": 1,
+        "x": -15,
+        "z": -36
+      },
+      {
+        "piece": "UpperWindow",
+        "rot": 0,
+        "storey": 1,
+        "x": -9,
+        "z": -36
+      },
+      {
+        "piece": "UpperWall",
+        "rot": 0,
+        "storey": 1,
+        "x": -3,
+        "z": -36
+      },
+      {
+        "piece": "UpperWall",
+        "rot": 0,
+        "storey": 1,
+        "x": 3,
+        "z": -36
+      },
+      {
+        "piece": "UpperWindow",
+        "rot": 0,
+        "storey": 1,
+        "x": 9,
+        "z": -36
+      },
+      {
+        "piece": "UpperWall",
+        "rot": 0,
+        "storey": 1,
+        "x": 15,
+        "z": -36
+      },
+      {
+        "piece": "UpperWindow",
+        "rot": 0,
+        "storey": 1,
+        "x": 21,
+        "z": -36
+      },
+      {
+        "piece": "UpperWall",
+        "rot": 0,
+        "storey": 1,
+        "x": 27,
+        "z": -36
+      },
+      {
+        "piece": "UpperWindow",
+        "rot": 0,
+        "storey": 1,
+        "x": 33,
+        "z": -36
+      },
+      {
+        "piece": "UpperWall",
+        "rot": 0,
+        "storey": 1,
+        "x": 39,
+        "z": -36
+      },
+      {
+        "piece": "UpperWall",
+        "rot": 180,
+        "storey": 1,
+        "x": -39,
+        "z": 36
+      },
+      {
+        "piece": "UpperWindow",
+        "rot": 180,
+        "storey": 1,
+        "x": -33,
+        "z": 36
+      },
+      {
+        "piece": "UpperWall",
+        "rot": 180,
+        "storey": 1,
+        "x": -27,
+        "z": 36
+      },
+      {
+        "piece": "UpperWindow",
+        "rot": 180,
+        "storey": 1,
+        "x": -21,
+        "z": 36
+      },
+      {
+        "piece": "UpperWall",
+        "rot": 180,
+        "storey": 1,
+        "x": -15,
+        "z": 36
+      },
+      {
+        "piece": "UpperWindow",
+        "rot": 180,
+        "storey": 1,
+        "x": -9,
+        "z": 36
+      },
+      {
+        "piece": "UpperWall",
+        "rot": 180,
+        "storey": 1,
+        "x": -3,
+        "z": 36
+      },
+      {
+        "piece": "UpperWall",
+        "rot": 180,
+        "storey": 1,
+        "x": 3,
+        "z": 36
+      },
+      {
+        "piece": "UpperWindow",
+        "rot": 180,
+        "storey": 1,
+        "x": 9,
+        "z": 36
+      },
+      {
+        "piece": "UpperWall",
+        "rot": 180,
+        "storey": 1,
+        "x": 15,
+        "z": 36
+      },
+      {
+        "piece": "UpperWindow",
+        "rot": 180,
+        "storey": 1,
+        "x": 21,
+        "z": 36
+      },
+      {
+        "piece": "UpperWall",
+        "rot": 180,
+        "storey": 1,
+        "x": 27,
+        "z": 36
+      },
+      {
+        "piece": "UpperWindow",
+        "rot": 180,
+        "storey": 1,
+        "x": 33,
+        "z": 36
+      },
+      {
+        "piece": "UpperWall",
+        "rot": 180,
+        "storey": 1,
+        "x": 39,
+        "z": 36
+      },
+      {
+        "piece": "UpperWall",
+        "rot": 90,
+        "storey": 1,
+        "x": -42,
+        "z": -33
+      },
+      {
+        "piece": "UpperWindow",
+        "rot": 90,
+        "storey": 1,
+        "x": -42,
+        "z": -27
+      },
+      {
+        "piece": "UpperWall",
+        "rot": 90,
+        "storey": 1,
+        "x": -42,
+        "z": -21
+      },
+      {
+        "piece": "UpperWall",
+        "rot": 90,
+        "storey": 1,
+        "x": -42,
+        "z": -15
+      },
+      {
+        "piece": "UpperWall",
+        "rot": 90,
+        "storey": 1,
+        "x": -42,
+        "z": -9
+      },
+      {
+        "piece": "UpperWall",
+        "rot": 90,
+        "storey": 1,
+        "x": -42,
+        "z": -3
+      },
+      {
+        "piece": "UpperWall",
+        "rot": 90,
+        "storey": 1,
+        "x": -42,
+        "z": 3
+      },
+      {
+        "piece": "UpperWindow",
+        "rot": 90,
+        "storey": 1,
+        "x": -42,
+        "z": 9
+      },
+      {
+        "piece": "UpperWall",
+        "rot": 90,
+        "storey": 1,
+        "x": -42,
+        "z": 15
+      },
+      {
+        "piece": "UpperWall",
+        "rot": 90,
+        "storey": 1,
+        "x": -42,
+        "z": 21
+      },
+      {
+        "piece": "UpperWindow",
+        "rot": 90,
+        "storey": 1,
+        "x": -42,
+        "z": 27
+      },
+      {
+        "piece": "UpperWall",
+        "rot": 90,
+        "storey": 1,
+        "x": -42,
+        "z": 33
+      },
+      {
+        "piece": "UpperWall",
+        "rot": -90,
+        "storey": 1,
+        "x": 42,
+        "z": -33
+      },
+      {
+        "piece": "UpperWindow",
+        "rot": -90,
+        "storey": 1,
+        "x": 42,
+        "z": -27
+      },
+      {
+        "piece": "UpperWall",
+        "rot": -90,
+        "storey": 1,
+        "x": 42,
+        "z": -21
+      },
+      {
+        "piece": "UpperWall",
+        "rot": -90,
+        "storey": 1,
+        "x": 42,
+        "z": -15
+      },
+      {
+        "piece": "UpperWindow",
+        "rot": -90,
+        "storey": 1,
+        "x": 42,
+        "z": -9
+      },
+      {
+        "piece": "UpperWall",
+        "rot": -90,
+        "storey": 1,
+        "x": 42,
+        "z": -3
+      },
+      {
+        "piece": "UpperWall",
+        "rot": -90,
+        "storey": 1,
+        "x": 42,
+        "z": 3
+      },
+      {
+        "piece": "UpperWindow",
+        "rot": -90,
+        "storey": 1,
+        "x": 42,
+        "z": 9
+      },
+      {
+        "piece": "UpperWall",
+        "rot": -90,
+        "storey": 1,
+        "x": 42,
+        "z": 15
+      },
+      {
+        "piece": "UpperWall",
+        "rot": -90,
+        "storey": 1,
+        "x": 42,
+        "z": 21
+      },
+      {
+        "piece": "UpperWindow",
+        "rot": -90,
+        "storey": 1,
+        "x": 42,
+        "z": 27
+      },
+      {
+        "piece": "UpperWall",
+        "rot": -90,
+        "storey": 1,
+        "x": 42,
+        "z": 33
+      },
+      {
+        "piece": "Corner",
+        "rot": 0,
+        "storey": 0,
+        "x": -42,
+        "z": -36
+      },
+      {
+        "piece": "Corner",
+        "rot": 0,
+        "storey": 0,
+        "x": -42,
+        "z": 36
+      },
+      {
+        "piece": "Corner",
+        "rot": 0,
+        "storey": 0,
+        "x": 42,
+        "z": -36
+      },
+      {
+        "piece": "Corner",
+        "rot": 0,
+        "storey": 0,
+        "x": 42,
+        "z": 36
+      },
+      {
+        "piece": "InnerDoorway",
+        "rot": 0,
+        "storey": 0,
+        "x": -39,
+        "z": 12
+      },
+      {
+        "piece": "InnerWall",
+        "rot": 0,
+        "storey": 0,
+        "x": -33,
+        "z": 12
+      },
+      {
+        "piece": "InnerWall",
+        "rot": 0,
+        "storey": 0,
+        "x": -27,
+        "z": 12
+      },
+      {
+        "piece": "InnerWall",
+        "rot": 0,
+        "storey": 0,
+        "x": -21,
+        "z": 12
+      },
+      {
+        "piece": "Hatch",
+        "rot": 0,
+        "storey": 0,
+        "x": -15,
+        "z": 12
+      },
+      {
+        "piece": "Hatch",
+        "rot": 0,
+        "storey": 0,
+        "x": -9,
+        "z": 12
+      },
+      {
+        "piece": "Hatch",
+        "rot": 0,
+        "storey": 0,
+        "x": -3,
+        "z": 12
+      },
+      {
+        "piece": "Hatch",
+        "rot": 0,
+        "storey": 0,
+        "x": 3,
+        "z": 12
+      },
+      {
+        "piece": "Hatch",
+        "rot": 0,
+        "storey": 0,
+        "x": 9,
+        "z": 12
+      },
+      {
+        "piece": "Hatch",
+        "rot": 0,
+        "storey": 0,
+        "x": 15,
+        "z": 12
+      },
+      {
+        "piece": "InnerWall",
+        "rot": 0,
+        "storey": 0,
+        "x": 21,
+        "z": 12
+      },
+      {
+        "piece": "InnerWall",
+        "rot": 0,
+        "storey": 0,
+        "x": 27,
+        "z": 12
+      },
+      {
+        "piece": "InnerWall",
+        "rot": 0,
+        "storey": 0,
+        "x": 33,
+        "z": 12
+      },
+      {
+        "piece": "InnerWall",
+        "rot": 0,
+        "storey": 0,
+        "x": 39,
+        "z": 12
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": -36,
+        "z": -30
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": -36,
+        "z": -30
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": -36,
+        "z": -18
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": -36,
+        "z": -18
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": -36,
+        "z": -6
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": -36,
+        "z": -6
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": -36,
+        "z": 6
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": -36,
+        "z": 6
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": -36,
+        "z": 18
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": -36,
+        "z": 18
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": -36,
+        "z": 30
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": -36,
+        "z": 30
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": -24,
+        "z": -30
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": -24,
+        "z": -30
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": -24,
+        "z": -18
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": -24,
+        "z": -18
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": -24,
+        "z": -6
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": -24,
+        "z": -6
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": -24,
+        "z": 6
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": -24,
+        "z": 6
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": -24,
+        "z": 18
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": -24,
+        "z": 18
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": -24,
+        "z": 30
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": -24,
+        "z": 30
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": -12,
+        "z": -30
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": -12,
+        "z": -30
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": -12,
+        "z": -18
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": -12,
+        "z": -18
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": -12,
+        "z": -6
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": -12,
+        "z": -6
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": -12,
+        "z": 6
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": -12,
+        "z": 6
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": -12,
+        "z": 18
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": -12,
+        "z": 18
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": -12,
+        "z": 30
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": -12,
+        "z": 30
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": 0,
+        "z": -30
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": 0,
+        "z": -30
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": 0,
+        "z": -18
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": 0,
+        "z": -18
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": 0,
+        "z": -6
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": 0,
+        "z": -6
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": 0,
+        "z": 6
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": 0,
+        "z": 6
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": 0,
+        "z": 18
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": 0,
+        "z": 18
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": 0,
+        "z": 30
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": 0,
+        "z": 30
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": 12,
+        "z": -30
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": 12,
+        "z": -30
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": 12,
+        "z": -18
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": 12,
+        "z": -18
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": 12,
+        "z": -6
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": 12,
+        "z": -6
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": 12,
+        "z": 6
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": 12,
+        "z": 6
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": 12,
+        "z": 18
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": 12,
+        "z": 18
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": 12,
+        "z": 30
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": 12,
+        "z": 30
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": 24,
+        "z": -30
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": 24,
+        "z": -30
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": 24,
+        "z": -18
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": 24,
+        "z": -18
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": 24,
+        "z": -6
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": 24,
+        "z": -6
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": 24,
+        "z": 6
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": 24,
+        "z": 6
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": 24,
+        "z": 18
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": 24,
+        "z": 18
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": 24,
+        "z": 30
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": 24,
+        "z": 30
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": 36,
+        "z": -30
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": 36,
+        "z": -30
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": 36,
+        "z": -18
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": 36,
+        "z": -18
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": 36,
+        "z": -6
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": 36,
+        "z": 6
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": 36,
+        "z": 18
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": 36,
+        "z": 18
+      },
+      {
+        "piece": "FloorPlank",
+        "rot": 0,
+        "storey": 0,
+        "x": 36,
+        "z": 30
+      },
+      {
+        "piece": "FloorUpper",
+        "rot": 0,
+        "storey": 1,
+        "x": 36,
+        "z": 30
+      },
+      {
+        "piece": "RoofSlope",
+        "rot": 0,
+        "storey": 2,
+        "x": -36,
+        "z": -36
+      },
+      {
+        "piece": "RoofSlope",
+        "rot": 180,
+        "storey": 2,
+        "x": -36,
+        "z": 36
+      },
+      {
+        "piece": "RoofRidge",
+        "rot": 0,
+        "storey": 2,
+        "x": -36,
+        "z": 0
+      },
+      {
+        "piece": "RoofSlope",
+        "rot": 0,
+        "storey": 2,
+        "x": -24,
+        "z": -36
+      },
+      {
+        "piece": "RoofSlope",
+        "rot": 180,
+        "storey": 2,
+        "x": -24,
+        "z": 36
+      },
+      {
+        "piece": "RoofRidge",
+        "rot": 0,
+        "storey": 2,
+        "x": -24,
+        "z": 0
+      },
+      {
+        "piece": "RoofSlope",
+        "rot": 0,
+        "storey": 2,
+        "x": -12,
+        "z": -36
+      },
+      {
+        "piece": "RoofSlope",
+        "rot": 180,
+        "storey": 2,
+        "x": -12,
+        "z": 36
+      },
+      {
+        "piece": "RoofRidge",
+        "rot": 0,
+        "storey": 2,
+        "x": -12,
+        "z": 0
+      },
+      {
+        "piece": "RoofSlope",
+        "rot": 0,
+        "storey": 2,
+        "x": 0,
+        "z": -36
+      },
+      {
+        "piece": "RoofSlope",
+        "rot": 180,
+        "storey": 2,
+        "x": 0,
+        "z": 36
+      },
+      {
+        "piece": "RoofRidge",
+        "rot": 0,
+        "storey": 2,
+        "x": 0,
+        "z": 0
+      },
+      {
+        "piece": "RoofSlope",
+        "rot": 0,
+        "storey": 2,
+        "x": 12,
+        "z": -36
+      },
+      {
+        "piece": "RoofSlope",
+        "rot": 180,
+        "storey": 2,
+        "x": 12,
+        "z": 36
+      },
+      {
+        "piece": "RoofRidge",
+        "rot": 0,
+        "storey": 2,
+        "x": 12,
+        "z": 0
+      },
+      {
+        "piece": "RoofSlope",
+        "rot": 0,
+        "storey": 2,
+        "x": 24,
+        "z": -36
+      },
+      {
+        "piece": "RoofSlope",
+        "rot": 180,
+        "storey": 2,
+        "x": 24,
+        "z": 36
+      },
+      {
+        "piece": "RoofRidge",
+        "rot": 0,
+        "storey": 2,
+        "x": 24,
+        "z": 0
+      },
+      {
+        "piece": "RoofSlope",
+        "rot": 0,
+        "storey": 2,
+        "x": 36,
+        "z": -36
+      },
+      {
+        "piece": "RoofSlope",
+        "rot": 180,
+        "storey": 2,
+        "x": 36,
+        "z": 36
+      },
+      {
+        "piece": "RoofRidge",
+        "rot": 0,
+        "storey": 2,
+        "x": 36,
+        "z": 0
+      },
+      {
+        "piece": "RoofGable",
+        "rot": 90,
+        "storey": 2,
+        "x": -42,
+        "z": 0
+      },
+      {
+        "piece": "RoofGable",
+        "rot": -90,
+        "storey": 2,
+        "x": 42,
+        "z": 0
+      },
+      {
+        "piece": "Dormer",
+        "rot": 0,
+        "storey": 2,
+        "x": -18,
+        "z": -24
+      },
+      {
+        "piece": "Dormer",
+        "rot": 0,
+        "storey": 2,
+        "x": 18,
+        "z": -24
+      },
+      {
+        "piece": "Hearth",
+        "rot": 90,
+        "storey": 0,
+        "x": -42,
+        "z": -12
+      },
+      {
+        "piece": "Chimney",
+        "rot": 90,
+        "storey": 0,
+        "x": -42,
+        "z": -12
+      },
+      {
+        "piece": "Stairs",
+        "rot": 0,
+        "storey": 0,
+        "x": 39,
+        "z": 0
+      },
+      {
+        "piece": "StairRope",
+        "rot": 0,
+        "storey": 0,
+        "x": 39,
+        "z": -13
+      },
+      {
+        "piece": "Porch",
+        "rot": 0,
+        "storey": 0,
+        "x": 0,
+        "z": -36
+      }
+    ]
+  }
+}

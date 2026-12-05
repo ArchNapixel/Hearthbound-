@@ -59,6 +59,8 @@ SOLIDS = {
     "awning_red": (230, 56, 52), "awning_gold": (252, 196, 44), "banner": (204, 36, 52),
     "flower_blue": (88, 136, 246), "flower_orange": (252, 146, 40),
     "field_yellow": (240, 208, 60), "field_lavender": (172, 120, 214), "field_orange": (232, 150, 64), "field_green": (150, 206, 70),
+    # Player tavern kit (TAVERN_DESIGN.md)
+    "timber_dark": (74, 48, 32), "roof_teal_dark": (26, 112, 120),
 }
 
 GLOWS = {

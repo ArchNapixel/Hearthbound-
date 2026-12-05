@@ -51,8 +51,8 @@ def export_fbx(objs, name, scale=None):
     bpy.context.view_layer.objects.active = objs[0]
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
 
-    os.makedirs(OUT_FBX, exist_ok=True)
-    path = os.path.join(OUT_FBX, name + ".fbx")
+    path = os.path.join(OUT_FBX, name + ".fbx")  # name may hold a sub-folder (tavern/GroundWall)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
     bpy.ops.export_scene.fbx(
         filepath=path,
         use_selection=True,

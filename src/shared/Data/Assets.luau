@@ -127,6 +127,17 @@ for _, name in HUB_ASSETS do
 	Hub[name] = 0
 end
 
+-- Player tavern modular kit (TAVERN_DESIGN.md), placed from Data/TavernLayout. *_Glow parts become Neon.
+local TAVERN_ASSETS = {
+	"GroundWall", "GroundWindow", "GroundDoor", "BackDoor", "UpperWall", "UpperWindow", "Corner",
+	"InnerWall", "InnerDoorway", "Hatch", "FloorPlank", "FloorUpper", "RoofSlope", "RoofGable",
+	"RoofRidge", "Dormer", "Hearth", "Chimney", "Stairs", "StairRope", "Porch", "YardGate",
+}
+local Tavern: { [string]: Entry } = {}
+for _, name in TAVERN_ASSETS do
+	Tavern[name] = 0
+end
+
 local Assets = {
 	Food = Food,
 
@@ -156,7 +167,6 @@ local Assets = {
 		Counter = 0 :: Entry,
 		MarketStall = 0 :: Entry,
 		SellStall = 0 :: Entry,
-		TavernShell = 0 :: Entry,
 		Lamp = 0 :: Entry,
 		Table = 0 :: Entry,
 		Bridge = 0 :: Entry,
@@ -190,6 +200,9 @@ local Assets = {
 
 	-- Emberhollow tiles, buildings, landmarks and props (see HUB_ASSETS above). 0 = greybox.
 	Hub = Hub,
+
+	-- Player tavern kit pieces (see TAVERN_ASSETS above). 0 = greybox.
+	Tavern = Tavern,
 
 	-- Monster models (Data/Monsters `asset`). Clients clone them from ReplicatedStorage.FieldModels;
 	-- an AnimationController + Animator is added if the model has none. P9 adds the mini-boss.

@@ -48,6 +48,8 @@ blender --background --python assets/blender/lib/build.py -- all
 | `MeadowEdge` (any zone id) | that zone plus 250 studs around it | nothing | `<zone>_top.png`, `<zone>_view1..3.png` | ~30 s |
 | `tree_oak` (any prop), `Vale_Bridge` or `Hub_GuildHall` (any landmark) | that asset at the origin | its FBX | `asset_<name>.png` | seconds |
 | `hub` | Emberhollow (see `HUB_DESIGN.md`): ground tiles + hills, buildings, landmarks, lot edging | `Hub_Ground.fbx`, `Hub_Border.fbx`, every hub asset's FBX, `src/server/Data/HubArt.json` | `hub_top.png` (flat colours), `hub_view1..4.png`, `hub_houses.png`, `hub_props.png` | ~10 s |
+| `tavern` | the player tavern kit (`tavern/kit.py`, see `TAVERN_DESIGN.md`) assembled from `data/tavern_layout.json` on a plot | `assets/out/fbx/tavern/<piece>.fbx`, one per kit piece | `tavern_front/back/street/cutaway.png`, `tavern_kit.png` | ~10 s |
+| `GroundWall` (any tavern kit piece) | that piece at the origin | `fbx/tavern/<piece>.fbx` | `tavern_<piece>.png` | seconds |
 | `calibrate` | the 1×1×1 cube and 4×2×1 axis block | `calib_cube.fbx` | none | seconds |
 
 Every `vale`/`all` build **fails** instead of exporting bad data when:
@@ -142,3 +144,19 @@ The hub also uses these Vale models from **`ServerStorage/Art/Vale`**: `tree_oak
 | `Hub_TownBoard` | "Emberhollow Menu" is drawn on the chalkboard (the largest part). The `MenuBoard` anchor doesn't move. |
 | `Hub_Library`, `Hub_Spectator` | They add invisible collision for the tower and a ramp over the terrace steps (`colliders` in HubArt). |
 | Any scatter asset | The greybox decorative trees are dropped and the scatter is placed. `marker_smoke` and `marker_embers` become Attachments under `Hub.VfxMarkers`. |
+
+## Player tavern in the game (TavernBuilder)
+
+`build.py -- tavern` writes one FBX per kit piece to `assets/out/fbx/tavern/` and **`src/server/Data/TavernArt.json`** (each piece's box; commit it). Design: `TAVERN_DESIGN.md`. Positions come from `src/shared/Data/TavernLayout.luau`: after changing it, run `lune run tools/export_layout` and rebuild.
+
+### Quick way: no upload
+
+Import every file in `assets/out/fbx/tavern/` with **Import 3D**, and move the Models into **`ServerStorage/Art/Tavern`**, each named after its file (`GroundWall`, `RoofSlope`, `Hearth`, `YardGate` and so on). Save the place.
+
+| When a piece's art loads | |
+| --- | --- |
+| Kit pieces | Placed at authored size on their layout anchor (not fitted to the greybox). The greybox boxes turn invisible and stay as the collision; the art never collides. `*_Glow` parts become Neon. |
+| `YardGate` | Placed by PlotService (fitted to its 18 x 4 x 1 box). |
+| Code-made, always | Hearth light and chimney smoke, the "Closed for renovation" sign, the stair blocker, the owner's sign, lamps. |
+
+If a piece shows up turned half a turn or offset, the import turn is the suspect: check `ArtPlacer.IMPORT_TURN` (shared with the Vale and hub).
