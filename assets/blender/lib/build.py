@@ -27,6 +27,7 @@ import export  # noqa: E402
 import layout  # noqa: E402
 import palette  # noqa: E402
 import render  # noqa: E402
+import creatures  # noqa: E402
 from hub import build_hub  # noqa: E402
 from hub import landmarks as hub_landmarks  # noqa: E402
 from tavern import build_tavern  # noqa: E402
@@ -53,7 +54,7 @@ def targets():
     """Dropdown / CLI targets: whole Vale, each zone, each prop, each landmark. Landmarks go last:
     the add-on's pre-load list stops before them, and Blender stores the choice by position."""
     return (["vale", "hub", "tavern"] + zone_names() + prop_names() + list(landmarks.BUILDERS) + list(hub_landmarks.BUILDERS)
-            + list(tavern_kit.BUILDERS) + list(tavern_stations.BUILDERS))
+            + list(tavern_kit.BUILDERS) + list(tavern_stations.BUILDERS) + list(creatures.BUILDERS) + ["creatures"])
 
 
 def asset_parts(name, V):
@@ -70,6 +71,9 @@ def asset_parts(name, V):
     elif name in tavern_stations.BUILDERS:
         fn, budget = tavern_stations.BUILDERS[name]
         res = fn(rng)
+    elif name in creatures.BUILDERS:
+        fn, budget = creatures.BUILDERS[name]
+        res = fn()
     else:
         res, budget = importlib.import_module("props." + name).build(rng), PROP_TRIS
     parts = res if isinstance(res, list) else [(name, res)]
@@ -193,6 +197,14 @@ def main(target):
         return build_hub_target(coll)
     if target == "tavern":
         return build_tavern_target(coll)
+    if target == "creatures":
+        return build_creatures_target(coll)
+    if target in creatures.BUILDERS:
+        objs = [o for n, g in asset_parts(target, None) for o in g.objects(coll, n)]
+        export.export_fbx(objs, creatures.folder(target) + "/" + target)
+        r = max(max(abs(c) for c in o.dimensions) for o in objs)
+        render.shot("creature_" + target, (r * 1.3, r * 1.6, r * 0.7), (0, 0, r * 0.4), lens=35)
+        return
     if target in tavern_kit.BUILDERS or target in tavern_stations.BUILDERS:
         objs = [o for n, g in asset_parts(target, None) for o in g.objects(coll, n)]
         export.export_fbx(objs, (tavern_stations.folder(target) + "/" if target in tavern_stations.BUILDERS else "tavern/") + target)
@@ -278,6 +290,23 @@ def build_hub_target(coll):
         cx, cy = x0 + step * (cols - 1) / 2, y0 - step * (rows - 1) / 2
         span = step * cols
         render.shot(name, (cx + span * 0.3, cy - span * 0.95, span * 0.7), (cx, cy, step * 0.12), lens=35)
+
+
+def build_creatures_target(coll):
+    """Every monster and boss FBX (assets/out/fbx/Monsters|Bosses/<Name>.fbx) plus a contact sheet."""
+    names = list(creatures.BUILDERS)
+    for n in names:
+        objs = [o for on, g in asset_parts(n, None) for o in g.objects(coll, on)]
+        export.export_fbx(objs, creatures.folder(n) + "/" + n)
+        for o in objs:
+            bpy.data.objects.remove(o)
+    cols = 10
+    for i, n in enumerate(names):
+        x, y = (i % cols) * 24 + 8000, (i // cols) * 30 + 8000
+        for on, g in asset_parts(n, None):
+            g.objects(coll, on, loc=(x, y, 0))
+    render.shot("creatures_sheet", (8000 + cols * 12, 8000 - 150, 70), (8000 + cols * 12, 8000 + 80, 6), lens=50)
+    print("built creatures:", len(names))
 
 
 def build_tavern_target(coll):

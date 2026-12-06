@@ -70,6 +70,18 @@ GLOWS = {
     "glow_window": (255, 210, 120), "glow_forge": (255, 108, 36),
 }
 
+CREATURE = {}  # creature colours, registered by creatures.colors(); appended last so older art keeps its UVs
+
+
+def add_solid(name, rgb):
+    if name not in CREATURE:
+        CREATURE[name] = rgb
+        NAMES.append(name)
+        INDEX[name] = len(NAMES) - 1
+        RGB[name] = rgb
+        assert len(NAMES) <= CELLS * CELLS
+
+
 NAMES = [f"{r}_{i}" for r, shades in RAMPS.items() for i in range(len(shades))] + list(SOLIDS) + list(GLOWS)
 assert len(NAMES) <= CELLS * CELLS, len(NAMES)
 INDEX = {n: i for i, n in enumerate(NAMES)}

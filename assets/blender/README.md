@@ -160,3 +160,9 @@ Import every file in `assets/out/fbx/tavern/` with **Import 3D**, and move the M
 | Code-made, always | Hearth light and chimney smoke, the "Closed for renovation" sign, the stair blocker, the owner's sign, lamps. |
 
 If a piece shows up turned half a turn or offset, the import turn is the suspect: check `ArtPlacer.IMPORT_TURN` (shared with the Vale and hub).
+
+## Monsters and bosses (`creatures/`)
+
+`blender --background --python assets/blender/lib/build.py -- creatures` writes `assets/out/fbx/Monsters/<Name>.fbx` and `Bosses/<Name>.fbx` for every def in `Data/Monsters.luau` (plus the sheet `creatures_sheet.png`); `-- <Name>` builds one (render `creature_<Name>.png`). Models are static, face +Y, stand on z = 0, and take their colour from the def's greybox colour. Add a new monster by adding its asset name and archetype to the `A` table in `creatures/__init__.py`.
+
+Import with **Import 3D** and move the Models into **`ServerStorage/Art/Monsters`** and **`ServerStorage/Art/Bosses`**, named after the file (`Art/Monsters/Wolf` = `Monsters.Wolf`). No upload or id needed. Rigging and animation are still to do in Studio.
