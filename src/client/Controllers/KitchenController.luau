@@ -1,11 +1,17 @@
 --!strict
--- Kitchen UI. Renders the server's kitchen snapshots and sends intents only.
--- Columns: Pantry | Counter + actions | Stations + serving tray. Overlay: cutting rhythm.
+-- Simple, immersive kitchen. Press E at a station and the camera moves over it.
+--   Stove:   click an ingredient in the bottom bar and it goes straight into the pan or pot.
+--            Press Low / Medium / High (or drag the dial). Click food to take it out. Serve when ready.
+--   Board:   pick an ingredient, then choose how to prepare it (butcher, slice, dice, mince, grind).
+--   Pass:    click dishes you've set aside, then Serve.
+-- The server stays the authority; this file only turns clicks into the existing Kitchen* intents.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local Ingredients = require(ReplicatedStorage.Shared.Data.Ingredients)
@@ -14,17 +20,20 @@ local UI = require(script.Parent.UIController)
 local State = require(script.Parent.StateController)
 
 local T = Make.Theme
+local player = Players.LocalPlayer
 
 local KitchenController = {}
 
-type Sel = { kind: string, id: string }
-
 local snap: any = { comps = {}, vessels = {} }
-local selected: Sel? = nil
-local seasonMode = false
+local active = false
+local ctx = "stove" -- stove | prep | serve
+local focus: { id: string, part: BasePart }? = nil
+local selId: string? = nil -- prep: the ingredient being prepared
 local tray: { string } = {}
-local trayLabels: { [string]: string } = {}
-local dragging: { [string]: number } = {} -- station id -> local knob value while the player drags
+local known: { [string]: boolean } = {}
+local addQueue: { string } = {} -- stove ids waiting for a freshly taken ingredient to land on the counter
+local selectNext = false -- prep: select the next ingredient that appears
+local dragging: { id: string, startY: number, startVal: number, val: number, lastSend: number, held: boolean }? = nil
 
 local STAGE_COLOR: { [string]: Color3 } = {
 	Raw = Color3.fromRGB(230, 120, 120),
@@ -38,24 +47,16 @@ local STAGE_COLOR: { [string]: Color3 } = {
 local STAGES = { "Raw", "Rare", "Medium", "Done", "Overcooked", "Burnt" }
 
 -- Six coloured segments with a marker that slides along them.
-local function doneBar(parent: Instance, pos: UDim2): (number) -> ()
+local function doneBar(parent: Instance, pos: UDim2): (Frame, (number) -> ())
 	local back = Make.frame(parent, UDim2.new(1, -20, 0, 12), pos, Color3.fromRGB(30, 24, 20), 4)
 	for i, n in STAGES do
 		local seg = Make.frame(back, UDim2.new(1 / 6, -2, 1, -4), UDim2.new((i - 1) / 6, 1, 0, 2), STAGE_COLOR[n], 3)
 		seg.BackgroundTransparency = 0.45
 	end
 	local marker = Make.frame(back, UDim2.new(0, 4, 1, 4), UDim2.new(0, 0, 0, -2), Color3.fromRGB(255, 255, 255), 2)
-	return function(p: number)
+	return back, function(p: number)
 		marker.Position = UDim2.new(math.clamp(p, 0, 1), -2, 0, -2)
 	end
-end
-
-local function heatWord(t: number): string
-	return if t < 40 then "Cold" elseif t < 100 then "Warm" elseif t < 170 then "Hot" else "Very hot"
-end
-
-local function hex(c: Color3): string
-	return string.format("#%02x%02x%02x", math.floor(c.R * 255), math.floor(c.G * 255), math.floor(c.B * 255))
 end
 
 local function compById(id: string): any
@@ -76,88 +77,84 @@ local function vesselById(id: string): any
 	return nil
 end
 
+local function hex(c: Color3): string
+	return string.format("#%02x%02x%02x", math.floor(c.R * 255), math.floor(c.G * 255), math.floor(c.B * 255))
+end
+
+-- Which kitchen thing a world part belongs to: dial, food (comp id) or station.
+local function resolve(inst: Instance): (string?, string?)
+	local cur: Instance? = inst
+	while cur and cur ~= workspace do
+		local d = cur:GetAttribute("Dial")
+		if type(d) == "string" then
+			return "dial", d
+		end
+		local c = cur:GetAttribute("CompId")
+		if type(c) == "string" then
+			return "comp", c
+		end
+		cur = cur.Parent
+	end
+	return nil, nil
+end
+
+local HEAT: { { name: string, v: number } } = { { name = "Off", v = 0 }, { name = "Low", v = 0.3 }, { name = "Medium", v = 0.6 }, { name = "High", v = 0.9 } }
+
 function KitchenController.Start()
-	local _, body = UI.Window("Kitchen", Vector2.new(1880, 1000))
-	local window = body.Parent :: Frame
+	local camera = workspace.CurrentCamera
+	local layer = UI.Layer
+	local root = Make.frame(layer, UDim2.fromScale(1, 1), nil, Color3.new(0, 0, 0), 0)
+	root.BackgroundTransparency = 1
+	root.ZIndex = 20
+	root.Visible = false
 
-	-- ===== Columns =====
-	local left = Make.frame(body, UDim2.new(0.22, -8, 1, 0), nil, T.panel, 12)
-	local mid = Make.frame(body, UDim2.new(0.34, -8, 1, 0), UDim2.new(0.22, 4, 0, 0), T.panel, 12)
-	local right = Make.frame(body, UDim2.new(0.44, -8, 1, 0), UDim2.new(0.56, 8, 0, 0), T.panel, 12)
+	-- ===== Instruction line =====
+	local hintBox = Make.frame(root, UDim2.new(0.56, 0, 0, 74), UDim2.new(0.22, 0, 0, 120), T.bg, 14)
+	hintBox.BackgroundTransparency = 0.1
+	local hint = Make.text(hintBox, "", UDim2.new(1, -24, 1, 0), UDim2.fromOffset(12, 0), 30, T.text, T.bold)
+	hint.TextXAlignment = Enum.TextXAlignment.Center
 
-	Make.text(left, "Pantry", UDim2.new(1, -150, 0, 44), UDim2.fromOffset(14, 6), 30, T.gold, T.title)
-	Make.button(left, "Manage", UDim2.fromOffset(130, 44), UDim2.new(1, -142, 0, 6), function()
-		UI.Open("Pantry")
-	end, T.buttonAlt)
-	local pantryList = Make.list(left, UDim2.new(1, -16, 1, -64), UDim2.fromOffset(8, 58), false, 6)
+	-- ===== Side panel =====
+	local panel = Make.frame(root, UDim2.fromOffset(400, 600), UDim2.new(1, -420, 0, 210), T.panel, 14)
+	panel.BackgroundTransparency = 0.08
+	local panelTitle = Make.text(panel, "", UDim2.new(1, -20, 0, 46), UDim2.fromOffset(14, 8), 32, T.gold, T.title)
 
-	Make.text(mid, "Counter", UDim2.new(1, -20, 0, 44), UDim2.fromOffset(14, 6), 30, T.gold, T.title)
-	local counterList = Make.list(mid, UDim2.new(1, -16, 0.55, -56), UDim2.fromOffset(8, 54), false, 6)
-	local actions = Make.frame(mid, UDim2.new(1, -16, 0.45, -16), UDim2.new(0, 8, 0.55, 8), T.bg, 10)
-	local actionTitle = Make.text(actions, "Select something on the counter or a station.", UDim2.new(1, -20, 0, 40), UDim2.fromOffset(10, 4), 22, T.dim)
-	local actionGrid = Make.grid(actions, UDim2.new(1, -16, 1, -52), UDim2.fromOffset(8, 48), Vector2.new(170, 64))
+	local heatRow = Make.frame(panel, UDim2.new(1, -20, 0, 100), UDim2.fromOffset(10, 58), T.bg, 10)
+	Make.text(heatRow, "Heat", UDim2.new(1, -16, 0, 30), UDim2.fromOffset(10, 4), 24, T.dim)
+	local heatBtns: { [string]: TextButton } = {}
+	local rows = Make.list(panel, UDim2.new(1, -20, 0, 250), UDim2.fromOffset(10, 168), false, 8)
+	local optGrid = Make.grid(panel, UDim2.new(1, -20, 0, 330), UDim2.fromOffset(10, 120), Vector2.new(180, 64))
+	local btnRow = Make.new("Frame", { Parent = panel, Size = UDim2.new(1, -20, 0, 64), Position = UDim2.new(0, 10, 1, -138), BackgroundTransparency = 1 })
+	Make.new("UIListLayout", { Parent = btnRow, FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10) })
 
-	local trayBar = Make.frame(right, UDim2.new(1, -16, 0, 84), UDim2.fromOffset(8, 8), T.bg, 10)
-	local trayText = Make.text(trayBar, "Serving: empty", UDim2.new(1, -380, 1, 0), UDim2.fromOffset(12, 0), 22, T.dim)
-	local stationList = Make.list(right, UDim2.new(1, -16, 1, -108), UDim2.fromOffset(8, 100), false, 8)
+	-- ===== Bottom bar =====
+	local bar = Make.frame(root, UDim2.new(1, -40, 0, 190), UDim2.new(0, 20, 1, -206), T.panel, 14)
+	bar.BackgroundTransparency = 0.08
+	local barList = Make.list(bar, UDim2.new(1, -16, 1, -12), UDim2.fromOffset(8, 6), true, 10)
 
-	local renderActions: () -> ()
+	local refresh: () -> ()
+	local leave: () -> ()
 
-	local function select(kind: string, id: string)
-		local cur = selected
-		if cur and cur.kind == kind and cur.id == id then
-			selected = nil
-		else
-			selected = { kind = kind, id = id }
-		end
-		seasonMode = false
-		renderActions()
-	end
-
-	local function updateTray()
-		-- Drop tray entries that no longer exist.
-		local keep = {}
-		for _, id in tray do
-			if compById(id) or vesselById(id) then
-				table.insert(keep, id)
+	local function stoveItems(id: string): { any }
+		local out = {}
+		for _, c in snap.comps do
+			if c.loc == id then
+				table.insert(out, c)
 			end
 		end
-		tray = keep
-		if #tray == 0 then
-			trayText.Text = "Serving: empty - add items with 'Add to serving'."
-		else
-			local names = {}
-			for _, id in tray do
-				table.insert(names, trayLabels[id] or id)
-			end
-			trayText.Text = "Serving: " .. table.concat(names, ", ")
-		end
+		return out
 	end
 
-	Make.button(trayBar, "Clear", UDim2.fromOffset(140, 64), UDim2.new(1, -364, 0, 10), function()
-		tray = {}
-		updateTray()
-		renderActions()
-	end, T.buttonAlt)
-	Make.button(trayBar, "Serve!", UDim2.fromOffset(200, 64), UDim2.new(1, -212, 0, 10), function()
-		if #tray > 0 then
-			Net.Send("KitchenPlate", table.clone(tray))
-			tray = {}
-			updateTray()
-			renderActions()
-		end
-	end, Color3.fromRGB(70, 140, 70))
-
-	local function toggleTray(id: string, label: string)
-		local i = table.find(tray, id)
-		if i then
-			table.remove(tray, i)
-		elseif #tray < 6 then
-			table.insert(tray, id)
-			trayLabels[id] = label
-		end
-		updateTray()
-		renderActions()
+	local function setKnob(id: string, val: number)
+		dragging = { id = id, startY = 0, startVal = val, val = val, lastSend = 0, held = false }
+		Net.Send("KitchenKnob", id, math.floor(val * 100 + 0.5) / 100)
+		task.delay(0.8, function()
+			local d = dragging
+			if d and not d.held and d.val == val then
+				dragging = nil
+			end
+		end)
+		refresh()
 	end
 
 	local function taste(id: string)
@@ -169,374 +166,471 @@ function KitchenController.Start()
 		end)
 	end
 
-	-- ===== Action panel =====
-	renderActions = function()
-		Make.clear(actionGrid)
-		local sel = selected
-		local function act(label: string, fn: () -> (), color: Color3?)
-			Make.button(actionGrid, label, UDim2.new(), nil, fn, color)
+	local function panelButton(label: string, fn: () -> (), color: Color3?, w: number?)
+		local b = Make.button(btnRow, label, UDim2.fromOffset(w or 180, 64), nil, fn, color)
+		b.TextSize = 28
+		return b
+	end
+
+	-- ===== Bottom bar cards =====
+	local function header(text: string)
+		local f = Make.new("Frame", { Parent = barList, Size = UDim2.fromOffset(150, 150), BackgroundTransparency = 1 })
+		local t = Make.text(f, text, UDim2.fromScale(1, 1), nil, 26, T.gold, T.title)
+		t.TextXAlignment = Enum.TextXAlignment.Center
+	end
+	local function card(title: string, sub: string, color: Color3, fn: () -> ())
+		local b = Make.button(barList, "", UDim2.fromOffset(190, 150), nil, fn, color)
+		Make.text(b, `<b>{title}</b>`, UDim2.new(1, -16, 0, 80), UDim2.fromOffset(10, 8), 26)
+		Make.text(b, sub, UDim2.new(1, -16, 0, 50), UDim2.fromOffset(10, 92), 22, T.gold)
+	end
+
+	local function renderBar()
+		Make.clear(barList)
+		local pantry = State.Get("pantry") or {}
+		local pinches = State.Get("pinches") or {}
+		local f = focus
+		local v = f and vesselById(f.id)
+
+		local function ingredientCards()
+			for _, s in pantry do
+				local def = Ingredients.byId[s.id]
+				if def and def.category ~= "Wood" and not (ctx == "stove" and def.category == "Carcass") then
+					card(def.name, `x{s.n}  {Make.stars(s.q)}`, Color3.fromRGB(70, 95, 65), function()
+						if ctx == "stove" and f then
+							table.insert(addQueue, f.id)
+						elseif ctx == "prep" then
+							selectNext = true
+						end
+						Net.Send("KitchenTake", s.uid)
+					end)
+				end
+			end
+			for _, c in snap.comps do
+				if c.loc == "Counter" and not (ctx == "stove" and c.butcher) then
+					local sub = if c.cut ~= "Whole" then c.cut else "ready"
+					card(c.name, sub, Color3.fromRGB(110, 85, 60), function()
+						if ctx == "stove" and f then
+							Net.Send("KitchenMove", c.id, f.id)
+						elseif ctx == "prep" then
+							selId = c.id
+							refresh()
+						elseif ctx == "serve" and not c.butcher then
+							local i = table.find(tray, c.id)
+							if i then
+								table.remove(tray, i)
+							elseif #tray < 6 then
+								table.insert(tray, c.id)
+							end
+							refresh()
+						end
+					end)
+				end
+			end
 		end
-		if not sel then
-			actionTitle.Text = "Select something on the counter or a station."
+
+		if ctx == "serve" then
+			header("On the counter")
+			ingredientCards()
 			return
 		end
-		if seasonMode then
-			actionTitle.Text = "Season: each tap is one pinch."
-			local pinches = State.Get("pinches") or {}
+		header("Ingredients")
+		ingredientCards()
+		if ctx == "stove" and v then
+			header("Extras")
+			local function extra(def: any, sendName: string)
+				local n = pinches[def.id]
+				local free = def.liquid and def.pinchesPerUnit == nil
+				if free or (n and n > 0) then
+					card(def.name, if free then "unlimited" else `{n} left`, Color3.fromRGB(95, 75, 55), function()
+						Net.Send(sendName, v.id, def.id)
+					end)
+				end
+			end
 			for _, def in Ingredients.list do
-				if def.pinchFlavor and not def.liquid then
-					act(`{def.name} ({pinches[def.id] or 0})`, function()
-						Net.Send("KitchenSeason", sel.id, def.id)
-					end)
+				if def.liquid and v.kind == "Pot" then
+					extra(def, "KitchenFill")
+				elseif def.fat and (v.kind == "Pan" or v.kind == "Pot") then
+					extra(def, "KitchenFat")
+				elseif def.pinchFlavor and not def.fat and not def.liquid then
+					local n = pinches[def.id]
+					if n and n > 0 then
+						card(def.name, `{n} left · tap to add`, Color3.fromRGB(95, 75, 55), function()
+							Net.Send("KitchenSeason", v.id, def.id)
+						end)
+					end
 				end
 			end
-			act("Done", function()
-				seasonMode = false
-				renderActions()
-			end, T.buttonAlt)
-			return
+			if v.kind == "Smoker" then
+				for _, s in pantry do
+					local def = Ingredients.byId[s.id]
+					if def and def.category == "Wood" then
+						card(def.name, `x{s.n}`, Color3.fromRGB(95, 75, 55), function()
+							Net.Send("KitchenWood", v.id, def.id)
+						end)
+					end
+				end
+			end
 		end
-		if sel.kind == "comp" then
-			local c = compById(sel.id)
-			if not c then
-				selected = nil
-				actionTitle.Text = "Select something on the counter or a station."
-				return
+	end
+
+	-- ===== Side panel content =====
+	local rowCards: { [string]: { frame: TextButton, text: TextLabel, set: (number) -> () } } = {}
+	local function renderRows(items: { any }, onClick: (any) -> ())
+		local present: { [string]: boolean } = {}
+		for i, c in items do
+			present[c.id] = true
+			local rc = rowCards[c.id]
+			if not rc then
+				local fr = Make.button(rows, "", UDim2.new(1, -12, 0, 92), nil, function()
+					local cur = compById(c.id)
+					if cur then
+						onClick(cur)
+					end
+				end, T.card)
+				local tx = Make.text(fr, "", UDim2.new(1, -16, 0, 40), UDim2.fromOffset(10, 6), 26)
+				local _, set = doneBar(fr, UDim2.fromOffset(10, 58))
+				rc = { frame = fr, text = tx, set = set }
+				rowCards[c.id] = rc
 			end
-			actionTitle.Text = `<b>{c.name}</b> - {c.loc == "Counter" and "on the counter" or "in " .. c.loc}`
-			if c.loc == "Counter" then
-				if c.needsWash and not c.washed then
-					act("Wash", function()
-						Net.Send("KitchenWash", c.id)
-					end)
+			local row = rc :: any
+			row.frame.LayoutOrder = i
+			local cut = if c.cut ~= "Whole" then " (" .. c.cut:lower() .. ")" else ""
+			row.text.Text = `<b>{c.name}</b>{cut}  <font color="{hex(STAGE_COLOR[c.stage] or T.text)}">{c.stage}</font>`
+			row.set(c.pos)
+		end
+		for id, rc in rowCards do
+			if not present[id] then
+				rc.frame:Destroy()
+				rowCards[id] = nil
+			end
+		end
+	end
+
+	local function clearRows()
+		for id, rc in rowCards do
+			rc.frame:Destroy()
+			rowCards[id] = nil
+		end
+	end
+
+	local function renderPanel()
+		Make.clear(btnRow)
+		local f = focus
+		heatRow.Visible = ctx == "stove"
+		rows.Visible = ctx ~= "prep"
+		optGrid.Visible = ctx == "prep"
+		if ctx == "stove" and f then
+			local v = vesselById(f.id)
+			panelTitle.Text = v and v.name or "Stove"
+			local knob = if dragging then dragging.val else (v and v.knob or 0)
+			for _, h in HEAT do
+				local b = heatBtns[h.name]
+				if b then
+					b.BackgroundColor3 = if math.abs(knob - h.v) < 0.16 then Color3.fromRGB(220, 110, 40) else T.buttonAlt
 				end
-				if c.needsGut and not c.gutted then
-					act("Gut", function()
-						Net.Send("KitchenGut", c.id)
-					end)
+			end
+			renderRows(stoveItems(f.id), function(c)
+				Net.Send("KitchenMove", c.id, "Counter") -- take it out
+			end)
+			panelButton("Taste", function()
+				taste(f.id)
+			end, T.buttonAlt, 120)
+			panelButton("Serve", function()
+				Net.Send("KitchenPlate", { f.id })
+			end, Color3.fromRGB(70, 140, 70), 130)
+		elseif ctx == "serve" then
+			panelTitle.Text = "On the plate"
+			local items = {}
+			local keep = {}
+			for _, id in tray do
+				local c = compById(id)
+				if c and c.loc == "Counter" then
+					table.insert(items, c)
+					table.insert(keep, id)
 				end
+			end
+			tray = keep
+			renderRows(items, function(c)
+				local i = table.find(tray, c.id)
+				if i then
+					table.remove(tray, i)
+				end
+				refresh()
+			end)
+			panelButton("Serve", function()
+				if #tray > 0 then
+					Net.Send("KitchenPlate", table.clone(tray))
+					tray = {}
+					refresh()
+				end
+			end, Color3.fromRGB(70, 140, 70), 130)
+			panelButton("Clear", function()
+				tray = {}
+				refresh()
+			end, T.buttonAlt, 120)
+		else
+			clearRows()
+			panelTitle.Text = "Prepare"
+			Make.clear(optGrid)
+			local c = selId and compById(selId)
+			if selId and not c then
+				selId = nil
+			end
+			if c and c.loc == "Counter" then
+				local function opt(label: string, fn: () -> (), color: Color3?)
+					Make.button(optGrid, label, UDim2.new(), nil, fn, color)
+				end
+				local t = Make.text(optGrid, `<b>{c.name}</b>`, UDim2.new(1, -8, 0, 40), nil, 28)
+				t.LayoutOrder = -1
 				if c.butcher then
-					act("Butcher", function()
+					opt("Butcher", function()
 						Net.Send("KitchenButcher", c.id)
-					end)
-				end
-				if not c.butcher and c.cut == "Whole" then
+					end, Color3.fromRGB(170, 80, 60))
+				elseif c.cut == "Whole" then
 					local styles = { "Slice", "Dice", "Mince", "Chunk" }
 					if c.category == "Fish" then
 						table.insert(styles, "Fillet")
 					end
 					for _, st in styles do
-						act(st, function()
+						opt(st, function()
 							Net.Send("KitchenCutStart", c.id, st)
-						end, T.buttonAlt)
+						end)
+					end
+					if (c.category == "Herb" or c.category == "Allium") and not c.ground then
+						opt("Grind", function()
+							Net.Send("KitchenGrind", c.id)
+						end)
 					end
 				end
-				if (c.category == "Herb" or c.category == "Allium") and not c.ground then
-					act("Grind", function()
-						Net.Send("KitchenGrind", c.id)
-					end, T.buttonAlt)
-				end
-				if not c.butcher then
-					for _, v in snap.vessels do
-						act("→ " .. v.name, function()
-							Net.Send("KitchenMove", c.id, v.id)
-						end, Color3.fromRGB(110, 80, 60))
-					end
-					act(if table.find(tray, c.id) then "Remove from serving" else "Add to serving", function()
-						toggleTray(c.id, c.name)
-					end, Color3.fromRGB(70, 140, 70))
-				end
+				opt("Done", function()
+					selId = nil
+					refresh()
+				end, T.buttonAlt)
+			end
+		end
+	end
+
+	local function renderHint()
+		local f = focus
+		local text = ""
+		if ctx == "stove" and f then
+			local v = vesselById(f.id)
+			local items = stoveItems(f.id)
+			local burning = false
+			for _, c in items do
+				burning = burning or c.stage == "Burnt"
+			end
+			if #items == 0 then
+				text = "Click an ingredient in the bottom bar to put it in the " .. (if v and v.kind == "Pot" then "pot" else "pan")
+			elseif burning then
+				text = "It's burning! Click the food to take it out"
+			elseif v and v.knob < 0.05 then
+				text = "Now press Low, Medium or High to start cooking"
 			else
-				act("Back to counter", function()
-					Net.Send("KitchenMove", c.id, "Counter")
-				end)
+				text = "Watch the colour bar. Click the food to take it out, or press Serve"
 			end
-			act("Season", function()
-				seasonMode = true
-				renderActions()
-			end)
-			act("Taste", function()
-				taste(c.id)
-			end)
-			act("Discard", function()
-				Net.Send("KitchenDiscard", c.id)
-				selected = nil
-			end, T.bad)
+		elseif ctx == "prep" then
+			text = if selId then "Choose how to prepare it (right)" else "Click an ingredient in the bottom bar"
 		else
-			local v = vesselById(sel.id)
-			if not v then
-				selected = nil
-				return
+			text = "Click dishes in the bottom bar to put them on the plate, then press Serve"
+		end
+		hint.Text = text
+	end
+
+	refresh = function()
+		if not active then
+			return
+		end
+		renderBar()
+		renderPanel()
+		renderHint()
+	end
+
+	-- ===== Camera focus =====
+	local dialBase: CFrame? = nil
+	local savedFov = 70
+	local function setControls(on: boolean)
+		pcall(function()
+			local controls = (require :: any)(player.PlayerScripts:WaitForChild("PlayerModule")):GetControls()
+			if on then
+				controls:Enable()
+			else
+				controls:Disable()
 			end
-			actionTitle.Text = `<b>{v.name}</b>`
-			act("Season", function()
-				seasonMode = true
-				renderActions()
-			end)
-			act("Taste", function()
-				taste(v.id)
-			end)
-			act(if table.find(tray, v.id) then "Remove from serving" else "Serve everything in it", function()
-				toggleTray(v.id, v.name .. " (all)")
-			end, Color3.fromRGB(70, 140, 70))
+		end)
+	end
+	local function hideCharacter(hide: boolean)
+		local ch = player.Character
+		if ch then
+			for _, d in ch:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.LocalTransparencyModifier = if hide then 1 else 0
+				end
+			end
 		end
 	end
 
-	-- ===== Pantry column =====
-	local function renderPantry()
-		Make.clear(pantryList)
-		local pinches = State.Get("pinches") or {}
-		local plist = {}
-		for _, def in Ingredients.list do
-			local n = pinches[def.id]
-			if n and n > 0 then
-				table.insert(plist, `{def.name} {n}`)
-			end
+	local function enter(part: BasePart?)
+		active = true
+		root.Visible = true
+		focus = nil
+		selId = nil
+		tray = {}
+		addQueue = {}
+		selectNext = false
+		clearRows()
+		if part then
+			local id = part:GetAttribute("Station")
+			local sid = if type(id) == "string" then id else ""
+			focus = { id = sid, part = part }
+			ctx = if vesselById(sid) then "stove" elseif sid == "Pass" then "serve" else "prep"
+			camera.CameraType = Enum.CameraType.Scriptable
+			-- First-person: the camera sits at eye height just in front of the station, looking down at it.
+			local top = part.Size.Y / 2
+			local target = CFrame.lookAt((part.CFrame * CFrame.new(0, top + 3.4, -5)).Position, (part.CFrame * CFrame.new(0, top - 0.2, 0.2)).Position)
+			savedFov = camera.FieldOfView
+			TweenService:Create(camera, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CFrame = target, FieldOfView = 62 }):Play()
+			local dial = part:FindFirstChild("Dial") :: BasePart?
+			dialBase = if dial then dial.CFrame else nil
+			setControls(false)
+			hideCharacter(true)
+			ProximityPromptService.Enabled = false
 		end
-		local pin = Make.text(pantryList, "<b>Staples:</b> " .. (if #plist > 0 then table.concat(plist, " · ") else "none - visit the Market"), UDim2.new(1, -12, 0, 70), nil, 18, T.dim)
-		pin.LayoutOrder = 0
-		for i, s in State.Get("pantry") or {} do
-			local def = Ingredients.byId[s.id]
-			if def and def.category ~= "Wood" then
-				local card = Make.button(pantryList, "", UDim2.new(1, -12, 0, 78), nil, function()
-					Net.Send("KitchenTake", s.uid)
-				end, T.card)
-				card.LayoutOrder = i
-				Make.text(card, `<b>{def.name}</b> x{s.n}`, UDim2.new(1, -16, 0, 30), UDim2.fromOffset(10, 4), 22)
-				Make.text(card, Make.stars(s.q), UDim2.new(1, -16, 0, 24), UDim2.fromOffset(10, 32), 18, T.gold)
-			end
-		end
+		refresh()
 	end
-	State.On("pantry", function()
-		if UI.Current() == "Kitchen" then
-			renderPantry()
+
+	leave = function()
+		if not active then
+			return
+		end
+		active = false
+		root.Visible = false
+		dragging = nil
+		local f = focus
+		if f then
+			local dial = f.part:FindFirstChild("Dial") :: BasePart?
+			if dial and dialBase then
+				dial.CFrame = dialBase
+				local notch = dial:FindFirstChild("Notch") :: BasePart?
+				if notch then
+					notch.CFrame = dialBase * CFrame.new(0.3, 0.6, 0)
+				end
+			end
+			camera.CameraType = Enum.CameraType.Custom
+			camera.FieldOfView = savedFov
+			setControls(true)
+			hideCharacter(false)
+			ProximityPromptService.Enabled = true
+		end
+		focus = nil
+		Net.Send("KitchenClose")
+	end
+
+	local leaveBtn = Make.button(panel, "Leave  (X)", UDim2.new(1, -20, 0, 60), UDim2.new(0, 10, 1, -68), function()
+		leave()
+	end, T.buttonAlt)
+	leaveBtn.TextSize = 28
+
+	-- Heat buttons (built once)
+	for i, h in HEAT do
+		local b = Make.button(heatRow, h.name, UDim2.new(0.25, -8, 0, 56), UDim2.new((i - 1) * 0.25, 6, 0, 36), function()
+			local f = focus
+			if f then
+				setKnob(f.id, h.v)
+			end
+		end, T.buttonAlt)
+		b.TextSize = 24
+		heatBtns[h.name] = b
+	end
+
+	-- ===== Input: click food to take it out, drag the dial =====
+	local rayParams = RaycastParams.new()
+	rayParams.FilterType = Enum.RaycastFilterType.Exclude
+
+	local function pick(): (string?, string?)
+		local f = focus
+		if not f then
+			return nil, nil
+		end
+		local m = UserInputService:GetMouseLocation()
+		local ray = camera:ViewportPointToRay(m.X, m.Y)
+		rayParams.FilterDescendantsInstances = { player.Character :: Instance }
+		local hit = workspace:Raycast(ray.Origin, ray.Direction * 120, rayParams)
+		if not hit or not hit.Instance:IsDescendantOf(f.part) then
+			return nil, nil
+		end
+		return resolve(hit.Instance)
+	end
+
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if not active then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.X then
+			leave()
+			return
+		end
+		if processed or ctx ~= "stove" then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			local kind, id = pick()
+			if kind == "dial" and id then
+				local v = vesselById(id)
+				local start = if v then v.knob else 0
+				dragging = { id = id, startY = input.Position.Y, startVal = start, val = start, lastSend = 0, held = true }
+			elseif kind == "comp" and id then
+				local c = compById(id)
+				if c and c.loc ~= "Counter" then
+					Net.Send("KitchenMove", c.id, "Counter")
+				end
+			end
 		end
 	end)
-	State.On("pinches", function()
-		if UI.Current() == "Kitchen" then
-			renderPantry()
-			if seasonMode then
-				renderActions()
+	UserInputService.InputChanged:Connect(function(input)
+		local d = dragging
+		if d and d.held and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			d.val = math.clamp(d.startVal + (d.startY - input.Position.Y) / 220, 0, 1)
+			if os.clock() - d.lastSend > 0.12 then
+				d.lastSend = os.clock()
+				Net.Send("KitchenKnob", d.id, math.floor(d.val * 100 + 0.5) / 100)
 			end
 		end
 	end)
-
-	-- ===== Counter cards (keyed, updated in place) =====
-	local counterCards: { [string]: { frame: TextButton, title: TextLabel, info: TextLabel, brown: (number, Color3?) -> (), done: (number) -> () } } = {}
-	local function renderCounter()
-		local present: { [string]: boolean } = {}
-		for i, c in snap.comps do
-			if c.loc == "Counter" then
-				present[c.id] = true
-				local card = counterCards[c.id]
-				if not card then
-					local f = Make.button(counterList, "", UDim2.new(1, -12, 0, 120), nil, function()
-						select("comp", c.id)
-					end, T.card)
-					local title = Make.text(f, "", UDim2.new(1, -16, 0, 30), UDim2.fromOffset(10, 4), 22)
-					local info = Make.text(f, "", UDim2.new(1, -16, 0, 44), UDim2.fromOffset(10, 34), 18, T.dim)
-					local brown = Make.bar(f, UDim2.new(1, -20, 0, 8), UDim2.fromOffset(10, 104), Color3.fromRGB(150, 90, 40))
-					local done = doneBar(f, UDim2.fromOffset(10, 84))
-					card = { frame = f, title = title, info = info, brown = brown, done = done }
-					counterCards[c.id] = card
+	UserInputService.InputEnded:Connect(function(input)
+		local d = dragging
+		if d and d.held and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+			d.held = false
+			Net.Send("KitchenKnob", d.id, math.floor(d.val * 100 + 0.5) / 100)
+			task.delay(0.8, function()
+				if dragging == d then
+					dragging = nil
 				end
-				local cc = card :: any
-				cc.frame.LayoutOrder = i
-				local sel = selected
-				cc.frame.BackgroundColor3 = if sel and sel.id == c.id then T.cardHi else T.card
-				local cut = if c.cut ~= "Whole" then ` · {c.cut} {c.cons}%` else ""
-				local plateMark = if table.find(tray, c.id) then "  🍽" else ""
-				cc.title.Text = `<b>{c.name}</b>{cut}  <font color="{hex(STAGE_COLOR[c.stage] or T.text)}">{c.stage}</font>{plateMark}`
-				local warn = {}
-				if c.needsWash and not c.washed then
-					table.insert(warn, "unwashed")
-				end
-				if c.needsGut and not c.gutted then
-					table.insert(warn, "not gutted")
-				end
-				if c.stuck then
-					table.insert(warn, "stuck")
-				end
-				if c.tough then
-					table.insert(warn, "tough: needs long, moist heat")
-				end
-				cc.done(c.pos)
-				cc.info.Text = `{c.method} · {Make.stars(c.q)}` .. (if #warn > 0 then `\n<font color="#e6806e">{table.concat(warn, ", ")}</font>` else "")
-				cc.brown(c.brown / 1.35)
-			end
-		end
-		for id, card in counterCards do
-			if not present[id] then
-				card.frame:Destroy()
-				counterCards[id] = nil
-			end
-		end
-	end
-
-	-- ===== Station cards =====
-	local stationCards: { [string]: any } = {}
-	local function sendKnob(id: string, value: number)
-		dragging[id] = value
-		Net.Send("KitchenKnob", id, value)
-	end
-
-	local function buildStation(v: any, order: number)
-		local f = Make.frame(stationList, UDim2.new(1, -12, 0, 236), nil, T.card, 10)
-		f.LayoutOrder = order
-		local selBtn = Make.button(f, "", UDim2.new(0.55, 0, 0, 50), UDim2.fromOffset(8, 6), function()
-			select("vessel", v.id)
-		end, T.buttonAlt)
-		local title = Make.text(selBtn, "", UDim2.new(1, -16, 1, 0), UDim2.fromOffset(10, 0), 24)
-		local temp = Make.text(f, "", UDim2.new(0.45, -24, 0, 50), UDim2.new(0.55, 12, 0, 6), 34, T.gold, T.bold)
-		temp.TextXAlignment = Enum.TextXAlignment.Right
-		local setTemp = Make.bar(f, UDim2.new(1, -16, 0, 12), UDim2.fromOffset(8, 62))
-
-		-- Knob: [-] slider [+]; slider supports click/touch drag; buttons for gamepad.
-		local slider = Make.frame(f, UDim2.new(1, -196, 0, 44), UDim2.fromOffset(92, 82), Color3.fromRGB(30, 24, 20), 8)
-		local fill = Make.frame(slider, UDim2.fromScale(0, 1), nil, Color3.fromRGB(220, 110, 40), 8)
-		local knobLabel = Make.text(slider, "", UDim2.fromScale(1, 1), nil, 20)
-		knobLabel.TextXAlignment = Enum.TextXAlignment.Center
-		Make.button(f, "−", UDim2.fromOffset(76, 44), UDim2.fromOffset(8, 82), function()
-			local cur = dragging[v.id] or (vesselById(v.id) or v).knob
-			sendKnob(v.id, math.max(0, cur - 0.05))
-		end, T.buttonAlt)
-		Make.button(f, "+", UDim2.fromOffset(76, 44), UDim2.new(1, -92, 0, 82), function()
-			local cur = dragging[v.id] or (vesselById(v.id) or v).knob
-			sendKnob(v.id, math.min(1, cur + 0.05))
-		end, T.buttonAlt)
-		local held = false
-		local lastSend = 0
-		local function setFromX(x: number)
-			local rel = math.clamp((x - slider.AbsolutePosition.X) / slider.AbsoluteSize.X, 0, 1)
-			rel = math.floor(rel * 100 + 0.5) / 100
-			dragging[v.id] = rel
-			if os.clock() - lastSend > 0.12 then
-				lastSend = os.clock()
-				Net.Send("KitchenKnob", v.id, rel)
-			end
-		end
-		slider.InputBegan:Connect(function(input)
-			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-				held = true
-				setFromX(input.Position.X)
-			end
-		end)
-		UserInputService.InputChanged:Connect(function(input)
-			if held and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-				setFromX(input.Position.X)
-			end
-		end)
-		UserInputService.InputEnded:Connect(function(input)
-			if held and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
-				held = false
-				local val = dragging[v.id]
-				if val then
-					Net.Send("KitchenKnob", v.id, val)
-				end
-			end
-		end)
-
-		-- Utility row per station kind.
-		local util = Make.new("Frame", { Parent = f, Position = UDim2.fromOffset(8, 134), Size = UDim2.new(1, -16, 0, 48), BackgroundTransparency = 1 })
-		Make.new("UIListLayout", { Parent = util, FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6) })
-		local function utilBtn(label: string, fn: () -> ())
-			local b = Make.button(util, label, UDim2.fromOffset(130, 48), nil, fn, Color3.fromRGB(110, 80, 60))
-			b.TextSize = 20
-		end
-		if v.kind == "Pan" then
-			utilBtn("Add Oil", function()
-				Net.Send("KitchenFat", v.id, "oil")
 			end)
-			utilBtn("Add Butter", function()
-				Net.Send("KitchenFat", v.id, "butter")
-			end)
-		elseif v.kind == "Pot" then
-			for _, l in Ingredients.list do
-				if l.liquid then
-					utilBtn("Fill " .. l.name, function()
-						Net.Send("KitchenFill", v.id, l.id)
-					end)
-				end
-			end
-			utilBtn("Empty", function()
-				Net.Send("KitchenFill", v.id, "empty")
-			end)
-		elseif v.kind == "Fryer" then
-			utilBtn("Fill Oil (4)", function()
-				Net.Send("KitchenFill", v.id, "oil")
-			end)
-			utilBtn("Empty", function()
-				Net.Send("KitchenFill", v.id, "empty")
-			end)
-		elseif v.kind == "Smoker" then
-			for _, w in Ingredients.list do
-				if w.smokeFlavor then
-					utilBtn(w.name, function()
-						Net.Send("KitchenWood", v.id, w.id)
-					end)
-				end
+		end
+	end)
+
+	-- Turn the dial prop to match the heat.
+	RunService.RenderStepped:Connect(function()
+		local f = focus
+		if active and f then
+			hideCharacter(true) -- accessories can reappear; keep the avatar out of the first-person view
+		end
+		if not active or not f or ctx ~= "stove" then
+			return
+		end
+		local v = vesselById(f.id)
+		local dial = f.part:FindFirstChild("Dial") :: BasePart?
+		if dial and dialBase and v then
+			local knob = if dragging then dragging.val else v.knob
+			local cf = dialBase * CFrame.Angles(math.rad(-135 + 270 * knob), 0, 0)
+			dial.CFrame = cf
+			local notch = dial:FindFirstChild("Notch") :: BasePart?
+			if notch then
+				notch.CFrame = cf * CFrame.new(0.3, 0.6, 0)
 			end
 		end
-
-		local chips = Make.list(f, UDim2.new(1, -16, 0, 44), UDim2.fromOffset(8, 188), true, 6)
-		stationCards[v.id] = { frame = f, title = title, temp = temp, setTemp = setTemp, fill = fill, knobLabel = knobLabel, chips = chips, sel = selBtn, chipKey = "" }
-	end
-
-	local function renderStations()
-		for i, v in snap.vessels do
-			if not stationCards[v.id] then
-				buildStation(v, i)
-			end
-			local sc = stationCards[v.id]
-			local status = {}
-			if v.boiling then
-				table.insert(status, "boiling")
-			end
-			if v.smoking then
-				table.insert(status, "<font color=\"#e6806e\">fat smoking!</font>")
-			end
-			if v.fat then
-				table.insert(status, v.fat)
-			end
-			if v.liquid then
-				table.insert(status, `{v.liquid.id} {v.liquid.vol}L`)
-			end
-			if v.wood then
-				table.insert(status, `wood {v.wood}s`)
-			end
-			sc.title.Text = `<b>{v.name}</b> {v.count}/{v.capacity}` .. (if #status > 0 then `  <font color="#bfae91">{table.concat(status, " · ")}</font>` else "")
-			sc.temp.Text = heatWord(v.temp)
-			sc.setTemp(v.temp / 300, Color3.fromRGB(80, 80, 200):Lerp(Color3.fromRGB(255, 90, 30), math.clamp(v.temp / 250, 0, 1)))
-			local knob = dragging[v.id] or v.knob
-			if dragging[v.id] and math.abs(dragging[v.id] - v.knob) < 0.011 then
-				dragging[v.id] = nil
-			end
-			sc.fill.Size = UDim2.fromScale(knob, 1)
-			sc.knobLabel.Text = `Heat {math.floor(knob * 100)}%`
-			local sel = selected
-			sc.sel.BackgroundColor3 = if sel and sel.id == v.id then T.cardHi else T.buttonAlt
-			-- Content chips (rebuild only when the set/stages change).
-			local key = ""
-			local items = {}
-			for _, c in snap.comps do
-				if c.loc == v.id then
-					key ..= c.id .. c.stage .. ";"
-					table.insert(items, c)
-				end
-			end
-			if key ~= sc.chipKey then
-				sc.chipKey = key
-				Make.clear(sc.chips)
-				for _, c in items do
-					local b = Make.button(sc.chips, `{c.name}: {c.stage}`, UDim2.fromOffset(220, 44), nil, function()
-						select("comp", c.id)
-					end, Color3.fromRGB(90, 70, 55))
-					b.TextSize = 18
-					b.TextColor3 = STAGE_COLOR[c.stage] or T.text
-				end
-			end
-		end
-	end
+	end)
 
 	-- ===== Cutting rhythm overlay =====
 	local cutting = Make.frame(UI.Layer, UDim2.fromScale(1, 1), nil, Color3.new(0, 0, 0), 0)
@@ -608,55 +702,62 @@ function KitchenController.Start()
 	end)
 
 	-- ===== Wiring =====
+	local lastKey = ""
 	Net.Listen("KitchenState", function(s: any)
 		snap = s
-		if UI.Current() ~= "Kitchen" then
-			return
+		-- New counter items: a stove click waits to drop its ingredient in; a prep click selects it.
+		for _, c in s.comps do
+			if c.loc == "Counter" and not known[c.id] then
+				if #addQueue > 0 then
+					local stove = table.remove(addQueue, 1) :: string
+					if not c.butcher then
+						Net.Send("KitchenMove", c.id, stove)
+					end
+				elseif selectNext then
+					selectNext = false
+					selId = c.id
+				end
+			end
 		end
-		renderCounter()
-		renderStations()
-		updateTray()
-		local sel = selected
-		if sel and sel.kind == "comp" and not compById(sel.id) then
-			selected = nil
-			renderActions()
+		known = {}
+		for _, c in s.comps do
+			known[c.id] = true
+		end
+		if active then
+			-- Rebuild the bottom bar only when what it shows changes (clicks need stable buttons).
+			local key = ctx
+			for _, c in s.comps do
+				if c.loc == "Counter" then
+					key ..= c.id .. c.cut .. ";"
+				end
+			end
+			if key ~= lastKey then
+				lastKey = key
+				refresh()
+			else
+				renderPanel()
+				renderHint()
+			end
 		end
 		if not s.cut and cut.active and os.clock() - cut.t0 > 1 then
 			cut.active = false
 			cutting.Visible = false
 		end
 	end)
-	-- Rebuild the action panel when the selected item's state changes in ways that alter actions.
-	local lastSelKey = ""
-	Net.Listen("KitchenState", function()
-		local sel = selected
-		local c = sel and sel.kind == "comp" and compById(sel.id)
-		local key = if c then `{c.id}{c.loc}{c.cut}{tostring(c.washed)}{tostring(c.gutted)}{tostring(c.ground)}` else ""
-		if key ~= lastSelKey then
-			lastSelKey = key
-			if not seasonMode then
-				renderActions()
-			end
-		end
+	State.On("pantry", function()
+		refresh()
 	end)
-	Net.Listen("KitchenOpen", function(open: boolean)
+	State.On("pinches", function()
+		refresh()
+	end)
+	Net.Listen("KitchenOpen", function(open: boolean, part: BasePart?)
 		if open then
-			UI.Open("Kitchen")
+			if active then
+				leave()
+			end
+			enter(part)
 		end
 	end)
-	UI.Register("Kitchen", {
-		frame = window,
-		onOpen = function()
-			renderPantry()
-			renderCounter()
-			renderStations()
-			renderActions()
-			updateTray()
-		end,
-		onClose = function()
-			Net.Send("KitchenClose")
-		end,
-	})
 end
 
 return KitchenController

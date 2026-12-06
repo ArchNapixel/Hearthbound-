@@ -79,6 +79,9 @@ Pinch items (seasonings, fats, milk) don't sit in the pantry. They're counted as
 
 Cooking only works inside your own plot (`PlotService.InOwnPlot`). There's one kitchen per player per session.
 
+**Interaction (simple immersive view, `docs/COOKING_IMMERSIVE_PLAN.md` phases 0 and 1):** there is no Kitchen window. Every kitchen prompt (stoves, Pantry, Cutting Board, Pass) fires `KitchenOpen(true, stationPart)`; `KitchenController` hides your avatar, disables walking and tweens the camera over that station. A one-line instruction, a side panel and a bottom bar are the only UI. At a **stove**, clicking an ingredient in the bottom bar takes it from the pantry (`KitchenTake`) and moves it straight into that pot or pan (`KitchenMove`); counter items (prepared or lifted-out food) work the same. Extras in the bar are optional flavour (salt, pepper, butter, oil, milk, grog, wood for the smoker). Heat is **Off / Low / Medium / High** buttons (0, 0.3, 0.6, 0.9 knob) or dragging the 3D `Dial` prop (built by `TavernBuilder`, `Dial` attribute). Clicking food in the pan (or its row in the panel) lifts it back to the counter; the panel rows show each item's doneness bar; **Taste** and **Serve** (`KitchenPlate({stove})`, everything in the stove) sit at the bottom. At the **Cutting Board / Pantry**, pick an ingredient and choose Butcher, Slice, Dice, Mince, Chunk, Fillet or Grind. At the **Pass**, click counter dishes to plate them, then Serve. X leaves.
+**No chores:** items taken from the pantry arrive washed and gutted. The pan starts greased (`fat = oil`, smoke point 205, no sticking) with no oiling step; the first item added to a pot fills it with water, and to a fryer with oil, free of charge. Oil, butter and milk are still available as flavour extras.
+
 | Step | Remote | Notes |
 | --- | --- | --- |
 | Take from the pantry | `KitchenTake(uid)` | One unit goes to the counter as a component. |
@@ -96,8 +99,8 @@ Cooking only works inside your own plot (`PlotService.InOwnPlot`). There's one k
 | Serve | `KitchenPlate(entries)` | 1..6 entries (counter items or whole vessels), at most 8 parts in all. Graded as one dish. There's no arrangement or garnish step. |
 
 **Cutting:**
-- `Cook.CUT_RHYTHM` (taps / beat seconds): Chunk 4/0.6, Fillet 5/0.7, Slice 6/0.5, Dice 10/0.4, Mince 14/0.3.
-- Scored from the intervals between taps as the server received them. 40 ms of jitter is forgiven; taps under 80 ms apart are ignored. The session times out after taps × beat + 4 s.
+- `Cook.CUT_RHYTHM` (taps / beat seconds): Chunk 3/1.1, Fillet 4/1.2, Slice 4/1.0, Dice 6/0.9, Mince 8/0.8 (slow and forgiving on purpose).
+- Scored from the intervals between taps as the server received them. 120 ms of jitter is forgiven and the penalty beyond it is gentle (`1 − 1.5 × error / beat`); taps under 80 ms apart are ignored. The session times out after taps × beat + 8 s.
 - The result is the cut's `consistency` (0..1).
 - `Cook.CUT` thickness factors: Whole 1, Chunk 0.6, Fillet 0.5, Slice 0.35, Dice 0.25, Mince 0.12.
 
@@ -139,6 +142,7 @@ An item's method is whichever it spent the most time in (`Cook.dominantMethod`).
 ## 5. The physics (`Cook.luau`)
 
 - **Ambient:** 22 °C.
+- **Cook speed:** the server runs `Config.CookSpeed` (3) simulation steps per tick, so everything above (heat-up, doneness, tenderising) takes a third of the real time. The numbers in this doc are simulation seconds.
 - **Vessel temperature:** an exact first-order lag toward `ambient + knob × (maxTemp − ambient)` with time constant `tau`. Adding food drops it by `foodDrop`. Pot water caps at 100 °C; boiling evaporates volume and concentrates the broth.
 - **Component surface `Ts`:** moves toward the medium temperature at `contactK`. A pan without fat is ×0.75. A wet surface is pinned at 100 °C until its water evaporates.
 - **Core `Tc`:** moves toward `Ts` at `KCORE / thickness²` (`KCORE = 0.0012`), where thickness = ingredient thickness × the cut factor.
@@ -160,7 +164,7 @@ An item's method is whichever it spent the most time in (`Cook.dominantMethod`).
   - Sticking: a cold or dry pan with protein, texture ×0.7
   - Fat smoking above its smoke point
   - Dryness from overcooking meat
-  - Toughness: a tough cut (toughness > 0.4) can't pass **Medium** until its internal `tender` reaches `Cook.TENDER_AT` (0.5), which takes long moist heat (dry heat is 0.35× as fast). `Cook.stage` applies this, so there's no separate tender score. Once tender, a cut that cooked in a Pot stays at Done instead of overcooking. Rabbit leg: about 7 min in a pot at knob 0.6.
+  - Toughness: a tough cut (toughness > 0.4) can't pass **Medium** until its internal `tender` reaches `Cook.TENDER_AT` (0.5), which takes long moist heat (dry heat is 0.35× as fast). `Cook.stage` applies this, so there's no separate tender score. Once tender, a cut that cooked in a Pot stays at Done instead of overcooking. Rabbit leg: about 7.5 simulated minutes in a pot at knob 0.6 (about 2.5 real minutes at `CookSpeed` 3).
   - Volatile aroma fading with heat (`keep`)
   - Fryer overcrowding causing oil absorption (`oilAbs`)
   - Carryover cooking while resting
@@ -194,7 +198,7 @@ There is no recipe list. Each served dish is matched against all 66 archetypes i
 - **Score:** 0.6 structure + 0.25 flavour + 0.15 doneness.
 - **Results:**
   - **Discovered (`Dish`):** score ≥ 0.72 and structure ≥ 0.85. You get a banner and a Journal entry.
-  - **Rustic:** score ≥ 0.4. The dish is renamed to its `rusticName` and is worth 0.55×. You get a hint about the biggest gap, and the dish's next clue unlocks in the Journal.
+  - **Rustic:** score ≥ 0.4, and the dish's first (main) component must be on the plate, otherwise the best dish that does have its main component is used, else it stays an Experiment (so rabbit and potato never come back named after a crayfish dish). The dish is renamed to its `rusticName` and is worth 0.55×. You get a hint about the biggest gap, and the dish's next clue unlocks in the Journal.
   - **Experiment:** "Kitchen Experiment", valued from its raw ingredients.
 - **Mastery:** 0..100 per dish, about +score/18 per cook (S ≈ +5, C ≈ +2.6). Unlocks at 25 (batch cooking), 50 (hired cook) and 100 (signature dish) are tracked but **not implemented**.
 - **Clue sources:**

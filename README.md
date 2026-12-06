@@ -26,12 +26,12 @@ Logic tests (no Studio needed): `luau tests/cook.test.luau`, `luau tests/adv.tes
 
 **P2: cooking**
 5. At the Market (west), use **Shop** to buy Salt, Oil, Butter, Pepper, 1 Whole Rabbit, 2 Potatoes, 1 Carrot and 1 Onion.
-6. In your tavern, open **Cook** at any station. The Kitchen UI opens.
-7. Tap the Whole Rabbit in the Pantry to move it to the Counter, select it, then **Butcher** it into 2 loins and 2 legs.
-8. On the Stove Pan, press **Add Oil** and set Heat to about 75%. Wait until the temperature is above 180 °C, then select a loin and press **→ Stove Pan**. The pan glows, the food darkens, and smoke appears if it burns.
-9. Watch the core temperature. Move the loin **Back to counter** once its stage reaches Medium (carryover continues). Season it with Salt and Butter, and use **Taste** to get feedback.
-10. Select the loin, press **Add to serving**, then **Serve!**. The grade stamp reveals the result with a score breakdown and value.
-11. Pot test: **Fill Water**, add Salt to the pot, set Heat to about 50% (simmer, below 100 °C). Dice a potato, carrot and onion with the rhythm minigame (tap CHOP, Space or gamepad A as the ring lands). Move them into the pot and simmer until Done. Then select the pot and choose **Serve everything in it**, then **Serve!**.
+6. In your tavern, hold **E** on the Stove Pan. The camera moves over the stove (your avatar hides), an instruction line says what to do, a panel is on the right and the ingredients are in the bottom bar. **X** leaves.
+7. Hold **E** on the Cutting Board, click the Whole Rabbit in the bottom bar, then press **Butcher**: 2 loins and 2 legs appear in the bar.
+8. At the Stove Pan, press **High** (or drag the dial) and wait for the pan glow to turn bright orange. Then click a Rabbit Loin in the bottom bar: it goes straight into the pan (no oiling). The food darkens, and smoke appears if it burns.
+9. Watch the loin's colour bar in the right panel. Click the food (or its row) to lift it out once it reaches Medium. Tap **Salt** or **Butter** in the bar to season, and press **Taste** for feedback.
+10. Press **Serve** at the stove to serve everything in it (or lift dishes out and plate them at the Pass). The grade stamp reveals the result with a score breakdown and value.
+11. Pot test: at the Cutting Board, dice a potato, carrot and onion with the rhythm minigame (tap CHOP, Space or gamepad A as the ring lands). At the Stock Pot, click each one in the bar (the pot fills with water by itself), tap Salt, press **Medium** (simmer, below 100 °C) and wait until Done, then press **Serve**.
 12. Check the faults: a cold or dry pan says "stuck", oil above about 205 °C shows "fat smoking!", and boiling hard instead of simmering gives a rustic result with a hint.
 
 **P3: discovery and journal**

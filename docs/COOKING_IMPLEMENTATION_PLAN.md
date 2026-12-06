@@ -93,5 +93,7 @@ Steps 1 and 2 first (they are the big ones and touch the same code), then 3 and 
 - Step 1 done 2026-12-06 (tests pass). Notes: `TENDER_AT` 0.5, collagen rate x2.3, tough cuts cooked in liquid stay at Done; Crisp Fried Rabbit now uses rabbit_loin (a fried leg can't tenderise).
 - Step 2 done 2026-12-06 (code only, untested in Studio).
 
+- Also done: cook speed x3, slower cutting minigame, rustic naming needs the main ingredient (2026-12-07). Steps 3 to 5 still open; the stove UI they target is now in `KitchenController` (see COOKING_IMMERSIVE_PLAN).
+
 ## Bugs found
 (none yet)

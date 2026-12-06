@@ -309,17 +309,18 @@ local function updateVisuals(player: Player, k: Kitchen)
 					end
 					local made = inst :: Instance
 					made.Name = c.id
+					made:SetAttribute("CompId", c.id) -- the focused kitchen view picks food by this
 					for _, d in made:GetDescendants() do
 						if d:IsA("BasePart") then
 							d.Anchored = true
 							d.CanCollide = false
-							d.CanQuery = false
+							d.CanQuery = true
 						end
 					end
 					if made:IsA("BasePart") then
 						made.Anchored = true
 						made.CanCollide = false
-						made.CanQuery = false
+						made.CanQuery = true
 					end
 					k.visuals[c.id] = made
 					vis = made
@@ -431,12 +432,19 @@ local function ensureVessels(player: Player, k: Kitchen)
 	end
 	for _, def in Stations.list do
 		if (def.upgrade == nil or data.tavern.upgrades[def.upgrade]) and not k.vessels[def.id] then
-			k.vessels[def.id] = Cook.newVessel(def)
+			local v = Cook.newVessel(def)
+			if def.kind == "Pan" then
+				-- No oiling step: the pan counts as greased (no sticking). Butter or oil are optional flavour.
+				v.fat = "oil"
+				v.fatSmokePoint = Ingredients.byId.oil.smokePoint
+			end
+			k.vessels[def.id] = v
 		end
 	end
 end
 
-local function openKitchen(player: Player)
+-- stationPart: the vessel's station part when a stove was used (the client focuses its camera on it).
+local function openKitchen(player: Player, stationPart: BasePart?)
 	local plot = PlotService.Get(player)
 	if not plot then
 		return
@@ -446,7 +454,7 @@ local function openKitchen(player: Player)
 		return
 	end
 	k.open = true
-	Net.Fire("KitchenOpen", player, true)
+	Net.Fire("KitchenOpen", player, true, stationPart)
 	Net.Fire("KitchenState", player, snapshot(k))
 end
 
@@ -464,7 +472,7 @@ local function attachPrompts(player: Player, plot: PlotService.Plot)
 		local id = part:GetAttribute("Station")
 		if part:IsA("BasePart") and type(id) == "string" and kitchenParts[id] then
 			local prompt = Instance.new("ProximityPrompt")
-			prompt.ActionText = if id == "Pass" then "Serve" else "Cook"
+			prompt.ActionText = if id == "Pass" then "Serve" elseif id == "CuttingBoard" then "Prepare food" elseif id == "Pantry" then "Take ingredients" else "Cook"
 			prompt.ObjectText = id
 			prompt.MaxActivationDistance = 10
 			prompt.RequiresLineOfSight = false
@@ -474,7 +482,7 @@ local function attachPrompts(player: Player, plot: PlotService.Plot)
 					notify(who, "That's not your kitchen.", "bad")
 					return
 				end
-				openKitchen(player)
+				openKitchen(player, part)
 			end)
 		end
 	end
@@ -536,6 +544,8 @@ function KitchenService.Init()
 			return
 		end
 		local c = Cook.newComp(newId(k), def, unit.q, unit.p)
+		c.washed = true -- no wash or gut chores: they were just buttons
+		c.gutted = true
 		addComp(k, c)
 		k.origin[c.id] = unit
 		DataService.Replicate(player, "pantry")
@@ -633,7 +643,7 @@ function KitchenService.Init()
 			notify(player, "It's already cut.", "bad")
 			return
 		end
-		local session: CutSession = { compId = id, style = style, beat = rhythm.beat, taps = rhythm.taps, times = {}, deadline = os.clock() + rhythm.taps * rhythm.beat + 4 }
+		local session: CutSession = { compId = id, style = style, beat = rhythm.beat, taps = rhythm.taps, times = {}, deadline = os.clock() + rhythm.taps * rhythm.beat + 8 }
 		k.cut = session
 		Net.Fire("CutBeat", player, id, style, rhythm.beat, rhythm.taps)
 	end)
@@ -680,9 +690,17 @@ function KitchenService.Init()
 			notify(player, "No room - overcrowding ruins the cook.", "bad")
 			return
 		end
-		if v.kind == "Fryer" and not v.liquid then
-			notify(player, "Fill the fryer with oil first.", "bad")
-			return
+		if not v.liquid then
+			-- No filling step: the first item fills the pot with water or the fryer with oil, free.
+			if v.kind == "Pot" then
+				v.liquid = { id = "water", category = "Liquid", vol = 2, amount = {} }
+				v.temp = math.min(v.temp, Cook.AMBIENT + 5)
+				k.brothTime[target] = nil
+			elseif v.kind == "Fryer" then
+				v.liquid = { id = "oil", category = "Fat", vol = 1, amount = {} }
+				v.fatSmokePoint = Ingredients.byId.oil.smokePoint
+				v.temp = Cook.AMBIENT
+			end
 		end
 		c.location = target
 		k.origin[id] = nil
@@ -1025,7 +1043,9 @@ function KitchenService.Start()
 		while acc >= tick do
 			acc -= tick
 			for player, k in kitchens do
-				step(k, tick)
+				for _ = 1, Config.CookSpeed do
+					step(k, tick)
+				end
 				local cut = k.cut
 				if cut and os.clock() > cut.deadline then
 					finishCut(player, k)

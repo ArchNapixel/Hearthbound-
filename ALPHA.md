@@ -1,6 +1,6 @@
 # Hearthbound: Alpha Release and Roadmap
 
-Written for: the developer (you). Last updated 2026-12-06. This is the single place for "what exists" and "what's next". Update it whenever a feature ships or a test result comes in.
+Written for: the developer (you). Last updated 2026-12-07. This is the single place for "what exists" and "what's next". Update it whenever a feature ships or a test result comes in.
 
 Status legend: ✅ verified in Studio · 🟡 built, **untested in Studio** · ⬜ not built · 🎨 greybox (asset id 0)
 
@@ -25,21 +25,26 @@ Stack: Rojo 7.4.4 (pinned to match the Studio plugin), Wally (ProfileStore), Lua
 | Studio-only debug tools (gold, items, day skip, spawn monster/customer, reset) | ✅ gated by `RunService:IsStudio()` |
 
 ### 2.2 Cooking (66 ingredients, 66 dishes, 6 stations)
-Design changes: [docs/HEARTHBOUND_13](docs/HEARTHBOUND_13_Butchering_and_Easier_Cooking.md). Plan and progress: [docs/COOKING_IMPLEMENTATION_PLAN.md](docs/COOKING_IMPLEMENTATION_PLAN.md). Alpha keeps one-click butchering.
+Design: [docs/HEARTHBOUND_13](docs/HEARTHBOUND_13_Butchering_and_Easier_Cooking.md) (easier cooking; its hand butchering is post-alpha). Kitchen front end: [docs/COOKING_IMMERSIVE_PLAN.md](docs/COOKING_IMMERSIVE_PLAN.md) (phases 0 and 1 built; you played it 2026-12-07 and liked the simpler version). Earlier plan and progress: [docs/COOKING_IMPLEMENTATION_PLAN.md](docs/COOKING_IMPLEMENTATION_PLAN.md).
+
+The Kitchen window is gone. At a station you press E, your avatar hides and the camera goes first-person over it; a one-line instruction, a right panel and a bottom bar are the only UI (details in [COOKING.md](COOKING.md) section 3).
 
 | Feature | Status |
 |---|---|
 | Pantry, market (staples and cart), sell-back | ✅ |
-| Prep: wash, gut, butcher, grind, cut (rhythm minigame) | ✅ |
+| Immersive kitchen: station focus, bottom bar (click an ingredient and it goes into the pot or pan), Off/Low/Medium/High heat buttons and 3D dial, doneness bars, Taste, Serve | ✅ played by you 2026-12-07, including the first-person camera and avatar hiding |
+| No chores: pan counts as oiled, pot fills with water and fryer with oil on the first item, pantry items arrive washed and gutted | ✅ tested by you |
+| Prep at the Cutting Board / Pantry: butcher (one click), grind, cut (rhythm minigame, now slower and forgiving: 3 to 8 taps, 0.8 to 1.2 s beat, 120 ms slack) | ✅ tested by you; still a button panel, not the immersive boards (plan phase 2 and 4) |
 | Heat physics: pan/pot temperature lag, boil plateau, browning, burning, smoke point, carryover, infusion | ✅ |
-| Tender folded into doneness (tough cuts stall at Medium until long moist heat; tests pass) | 🟡 built 2026-12-06 |
-| Doneness bar (six segments, no raw numbers; vessel heat as Cold/Warm/Hot/Very hot) | 🟡 built, UI not seen in Studio |
-| Stations: Pan, Pot (starter); Pan 2, Oven, Fryer, Smoker (upgrades) | ✅ Pan/Pot; 🟡 upgrade stations |
+| Cook speed x3 (`Config.CookSpeed`), so a pot dish takes minutes, not many | ✅ tested by you |
+| Tender folded into doneness (tough cuts stall at Medium until long moist heat; stays Done in a pot) | ✅ tested by you; Crisp Fried Rabbit now uses loin |
+| Doneness bar (six segments, no raw numbers) | ✅ seen in the panel |
+| Stations: Pan, Pot (starter); Pan 2, Oven, Fryer, Smoker (upgrades) | ✅ Pot tested; 🟡 Pan, upgrade stations (not confirmed) |
 | Preservation (salted, pickled, dried, smoked), flavour only | ✅ |
-| Serve tray and grading F–S (quality, doneness, flavour, texture, temperature) | 🟡 (reworked after last verified test; forgiveness tuning, step 3, ⬜) |
-| Easier seasoning: Balanced threshold, 2-gap taste text, free spoon (plan step 4) | ⬜ |
+| Serve at a stove (everything in it as one dish) or plate counter dishes at the Pass; grading F–S | ✅ graded dish reveal seen; scoring forgiveness (plan step 3) ⬜ |
+| Hidden recipe discovery, rustic variants, hints, Journal with clues | ✅; near-miss now needs the dish's main ingredient (no more "Plain Boiled Crayfish" without crayfish) ✅ |
+| Easier seasoning: Balanced threshold 1.0, two-gap taste text, free spoon (plan step 4) | ⬜ (Taste is free; seasoning is one tap per pinch) |
 | Journal remembers best seasoning (plan step 5) | ⬜ |
-| Hidden recipe discovery, rustic variants, hints, Journal with clues | ✅ |
 | Library hint books (3 tiers) | ✅ |
 | Thornwood Vale ingredient set and 40 generated dishes | 🟡 |
 
@@ -86,15 +91,16 @@ Design changes: [docs/HEARTHBOUND_13](docs/HEARTHBOUND_13_Butchering_and_Easier_
 ## 3. Known issues and risks
 1. Pantry remotes take an **index**, not a stack id; a stale client click can hit the wrong stack.
 2. Kitchen state isn't persisted (untouched raw items return to pantry on leave, the rest is lost).
-3. Wash, gut and grind are instant buttons (no mortar minigame).
+3. Prep (butcher, grind, cut styles) is still a button panel at the Cutting Board; wash and gut no longer exist (auto), so the quality penalties for unwashed or ungutted food are unused code.
 4. Customers have no sitting pose; Shaman's heal and the bomber's bomb release have no animation.
-5. Hand butchering, Butchering skill, byproducts and chefs are post-alpha (HEARTHBOUND_13 §1, 2, 6); butchering stays one click.
-6. Crisp Fried Rabbit now uses rabbit loin (a fried leg can't tenderise); rabbit leg takes about 7.5 min to reach Done in a pot, tune `Cook.TENDER_AT` if too slow.
-7. Mastery unlocks (batch cooking at 25, hired cook at 50, Signature Dish at 100) are tracked but do nothing.
-8. 16 Doc 14 monsters and trait numbers are placeholders from my own design (Doc 14 never supplied).
-9. 12 new Vale ingredients have no dishes yet.
-10. `PROGRESS_REPORT.md` is stale (ends 2026-12-05); this file supersedes its status tables.
-11. Monsters tick at 4 Hz and clients glide, so damage lands about 0.25 s after the windup.
+5. Hand butchering (the 4-stage board), Butchering skill, byproducts and chefs are not built (HEARTHBOUND_13 §1, 2, 6). You wanted a real chopping board eventually; butchering is one click for now.
+6. Cooking tuning (checked by you, fine for now): `Config.CookSpeed` 3, `Cook.TENDER_AT` 0.5, heat button values 0 / 0.3 / 0.6 / 0.9. Crisp Fried Rabbit now uses rabbit loin (a fried leg can't tenderise).
+7. Kitchen UI leftovers: the "Medium" heat button label wraps onto two lines; Serve at a stove plates everything in that stove as one dish (to combine pan and pot, lift food out and plate at the Pass); the dial prop orientation is unverified; the camera offsets (3.4 up, 5 back) may need tuning for the other stations.
+8. Mastery unlocks (batch cooking at 25, hired cook at 50, Signature Dish at 100) are tracked but do nothing.
+9. 16 Doc 14 monsters and trait numbers are placeholders from my own design (Doc 14 never supplied).
+10. 12 new Vale ingredients have no dishes yet.
+11. `PROGRESS_REPORT.md` is stale (ends 2026-12-05); this file supersedes its status tables.
+12. Monsters tick at 4 Hz and clients glide, so damage lands about 0.25 s after the windup.
 
 ---
 
@@ -104,7 +110,7 @@ Design changes: [docs/HEARTHBOUND_13](docs/HEARTHBOUND_13_Butchering_and_Easier_
 Goal: a build strangers can play for 30 minutes without hitting a wall.
 - [ ] **A1. Studio verification pass.** Run the README checklists for P6, Doc 15 monsters and goblins, and the hub/tavern redesigns. Fix every Output error. Tick the 🟡 rows above as they pass.
 - [ ] **A2. Import art.** Upload hub, tavern, interior and stations to `ServerStorage/Art/*`, fill ids in `Assets.luau`, tick `BLENDER_PRESET_LIST.md`. Mobs may stay greybox for alpha.
-- [ ] **A2b. Cooking changes.** Finish plan steps 3 to 6 (scoring forgiveness, seasoning and taste, Journal best seasoning, docs), then run the 14-row Studio pass in the plan so every 2.2 🟡 becomes ✅. Exit: one full loop buy → prep → cook → season → plate → serve → Journal.
+- [ ] **A2b. Finish the cooking pass.** Plan steps 3 to 5 (scoring forgiveness, easier seasoning and taste text, Journal best seasoning), then play README steps 6 to 12 and the remaining 2.2 🟡 rows (Pan and upgrade stations, Vale dishes). Exit: one full loop buy → prep → cook → season → serve → Journal entry, every 2.2 row ✅.
 - [ ] **A3. First-10-minutes guide.** Short scripted hints: claim plot → cook first dish → serve → hire → dispatch. Skippable.
 - [ ] **A4. Minimum audio.** Sizzle, Boil, Chop, GradeStamp, Discovery, Coins (ids must be owned or free).
 - [ ] **A5. Fix risk #1** (stack ids on pantry remotes).
@@ -123,7 +129,8 @@ Goal: a build strangers can play for 30 minutes without hitting a wall.
 
 ### Phase C: Beta features (original spec)
 - [ ] **P9a Blacksmith crafting** (gear from materials).
-- [ ] **Hand butchering and Butchering skill, byproducts, chefs** (HEARTHBOUND_13 §1, 2, 6).
+- [ ] **Immersive kitchen phases 2 to 5** ([plan](docs/COOKING_IMMERSIVE_PLAN.md)): cutting board and plating at the Pass as 3D interactions, the other stations, remove the leftover button panels, mobile/gamepad pass, props in `BLENDER_PRESET_LIST.md` (`Stations.StoveDial` listed so far).
+- [ ] **Hand butchering and Butchering skill, byproducts, chefs** (HEARTHBOUND_13 §1, 2, 6; the 4-stage board needs a save migration to v5).
 - [ ] **P9b Mastery unlocks:** batch cooking, hired cook, Signature Dish on the menu board.
 - [ ] **P8 Offline expeditions:** abstract simulation on leave, capped at 2 h at 60% efficiency, "Welcome Back" report, offline parties can't be attacked.
 - [ ] **P7 PvP** in Whisperwood, Riverbend, Old Grove: stances, winner takes 50% of the bag; protections: safe Meadow, 2 h new-player shield, level-gap loot reduction, bounty flag for repeat gankers (`gankCount` already in the template).

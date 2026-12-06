@@ -306,6 +306,16 @@ function TavernBuilder.build(parent: Instance, plotCf: CFrame, ownerName: string
 				glow = Greybox.part(p, "Glow", Vector3.new(4.5, 0.2, 3.5), p.CFrame * CFrame.new(0, h / 2 + 0.1, 0), Color3.fromRGB(40, 40, 40), Enum.Material.Neon)
 			end
 			glow.CanCollide = false
+			-- Stove dial on the front face: the focused kitchen view drags it to set the heat.
+			-- The client turns it (and its Notch) locally; it is just a prop for the server.
+			local dialCf = p.CFrame * CFrame.new(0, h / 2 - 1, -2.75) * CFrame.Angles(0, math.rad(90), 0)
+			local dial = Greybox.part(p, "Dial", Vector3.new(0.5, 1.8, 1.8), dialCf, Color3.fromRGB(150, 140, 130), Enum.Material.Metal)
+			dial.Shape = Enum.PartType.Cylinder
+			dial.CanCollide = false
+			dial:SetAttribute("Dial", def.id)
+			local notch = Greybox.part(dial, "Notch", Vector3.new(0.2, 0.4, 0.2), dialCf * CFrame.new(0.3, 0.6, 0), Color3.fromRGB(255, 120, 40), Enum.Material.Neon)
+			notch.CanCollide = false
+			notch.CanQuery = false
 			for _, name in { "Smoke", "Steam" } do
 				local e = Instance.new("ParticleEmitter")
 				e.Name = name

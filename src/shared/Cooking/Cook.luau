@@ -12,11 +12,11 @@ Cook.STAGES = { "Raw", "Rare", "Medium", "Done", "Overcooked", "Burnt" }
 Cook.CUT = { Whole = 1, Chunk = 0.6, Fillet = 0.5, Slice = 0.35, Dice = 0.25, Mince = 0.12 }
 -- Cutting rhythm: taps required and beat interval (s).
 Cook.CUT_RHYTHM = {
-	Chunk = { taps = 4, beat = 0.6 },
-	Fillet = { taps = 5, beat = 0.7 },
-	Slice = { taps = 6, beat = 0.5 },
-	Dice = { taps = 10, beat = 0.4 },
-	Mince = { taps = 14, beat = 0.3 },
+	Chunk = { taps = 3, beat = 1.1 },
+	Fillet = { taps = 4, beat = 1.2 },
+	Slice = { taps = 4, beat = 1.0 },
+	Dice = { taps = 6, beat = 0.9 },
+	Mince = { taps = 8, beat = 0.8 },
 }
 -- Preservation is a flavour technique: each one adds these points to the component.
 Cook.PRESERVE_FLAVOR = {
@@ -716,6 +716,20 @@ function Cook.evaluate(dishes: { DishDef }, plated: { Plated }): Result
 		kind = "Dish"
 	elseif m and m.score >= 0.4 then
 		kind = "Rustic"
+		-- A near-miss is only named after a dish whose main (first) component is on the plate;
+		-- otherwise a stew of rabbit and potato would come back as "Plain Boiled Crayfish".
+		if not m.assigned[1] then
+			m = nil
+			for _, d in dishes do
+				local alt = Cook.match(d, plated, dishFlavor)
+				if alt.assigned[1] and alt.score >= 0.4 and (not m or alt.score > m.score) then
+					m = alt
+				end
+			end
+			if not m then
+				kind = "Experiment"
+			end
+		end
 	end
 
 	-- Ingredient quality (unwashed produce and ungutted fish are penalised).
@@ -817,8 +831,8 @@ function Cook.cutConsistency(times: { number }, beat: number, taps: number): num
 	end
 	local sum, n = 0, 0
 	for i = 2, #times do
-		local err = math.max(0, math.abs((times[i] - times[i - 1]) - beat) - 0.04)
-		sum += math.max(0, 1 - 2 * err / beat)
+		local err = math.max(0, math.abs((times[i] - times[i - 1]) - beat) - 0.12) -- 120 ms of slack either way
+		sum += math.max(0, 1 - 1.5 * err / beat)
 		n += 1
 	end
 	return clamp((sum / n) * math.min(1, #times / taps), 0, 1)

@@ -14,6 +14,7 @@ Stations may include a BasePart named `Glow` (heat indicator / food surface). Th
 - [ ] `Stations.Smoker`
 - [ ] `Stations.Pantry`
 - [ ] `Stations.CuttingBoard`
+- [ ] `Stations.StoveDial` (knob on the front of each stove, about 0.5 x 1.8 x 1.8 studs, axis toward the room; greybox is a metal cylinder with an orange `Notch`)
 - [ ] `Stations.Pass`
 - [ ] `Stations.ScryingTable`
 - [ ] `Stations.Ledger`

@@ -187,6 +187,7 @@ local Assets = {
 		Smoker = 0 :: Entry,
 		Pantry = 0 :: Entry,
 		CuttingBoard = 0 :: Entry,
+		StoveDial = 0 :: Entry,
 		Pass = 0 :: Entry,
 		ScryingTable = 0 :: Entry,
 		Ledger = 0 :: Entry,

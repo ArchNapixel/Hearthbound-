@@ -139,4 +139,15 @@ do -- tough cuts stall at Medium until tender; the bar position follows
 	loin.idx = Ing.rabbit_loin.doneness.done + 1
 	assert(Cook.stage(loin, Ing.rabbit_loin) == "Done", "lean cut is not capped")
 end
+do -- a plate without a dish's main ingredient is never named after that dish
+	local function fake(id, method)
+		local d = Ing[id]
+		return { ing = id, name = d.name, category = d.category, method = method, stage = "Done", browning = 0, toughness = d.toughness,
+			consistency = 1, cut = "Whole", q = 3, washed = true, gutted = true, stuck = false, oilAbs = 0, dry = 0, temp = 65,
+			flavor = d.flavor, weight = 1, value = d.value }
+	end
+	local broth = fake("water", "Boil")
+	local r = Cook.evaluate(Dishes, { fake("rabbit_loin", "Boil"), fake("potato", "Boil"), fake("onion", "Boil"), broth })
+	assert(r.name ~= "Plain Boiled Crayfish" and r.dishId ~= "crayfish_boil", "no crayfish on the plate: " .. r.name)
+end
 print("cook tests passed")

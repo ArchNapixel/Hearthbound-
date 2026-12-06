@@ -19,7 +19,7 @@ local Contract: { [string]: Spec } = {
 	State = { kind = "Event", dir = "S2C" }, -- (key: string, value: any) replicated profile slice
 	Notify = { kind = "Event", dir = "S2C" }, -- (text: string, tone: "info"|"good"|"bad")
 	KitchenState = { kind = "Event", dir = "S2C" }, -- (snapshot) ~4 Hz while cooking
-	KitchenOpen = { kind = "Event", dir = "S2C" }, -- (isOpen: boolean)
+	KitchenOpen = { kind = "Event", dir = "S2C" }, -- (isOpen: boolean, stationPart: BasePart?) stoves pass their part so the client can focus the camera on it
 	CutBeat = { kind = "Event", dir = "S2C" }, -- (compId, style, beatSeconds, taps) start of a cutting minigame
 	GradeReveal = { kind = "Event", dir = "S2C" }, -- (result table)
 	OpenPanel = { kind = "Event", dir = "S2C" }, -- (panel: string) server-side prompt opened a UI
