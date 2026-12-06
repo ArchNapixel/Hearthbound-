@@ -292,7 +292,7 @@ for r in table_rows("| # | Boss | Guaranteed | Chance | Trophy |"):
     b["drops"] = parse_drops(r[2]) + parse_drops(r[3]) + [("Consumable", "recipe_scrap", 1.0, scraps, scraps)]
 for r in table_rows("| # | Boss | Participation"):
     b = find(r[1])
-    top = [("Ingredient", m[1], 1.0, int(m[2]), int(m[2])) for m in (re.search(r"`(\w+)` \+(\d+)", p) for p in r[4].split("·")) if m]
+    top = [("Ingredient" if m[1] in ING else "Material", m[1], 1.0, int(m[2]), int(m[2])) for m in (re.search(r"`(\w+)` \+(\d+)", p) for p in r[4].split("·")) if m]
     b["rewards"] = {"participation": parse_drops(r[2]), "contributor": parse_drops(r[3]), "top3": top}
 defs += bosses
 

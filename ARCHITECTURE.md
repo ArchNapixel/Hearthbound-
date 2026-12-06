@@ -210,3 +210,11 @@ Pawns and monsters are plain server tables simulated at 4 Hz (`ExpeditionService
 | P7–P10 | Not started |
 
 Already in place for later phases: oven, fryer and smoker simulation (they unlock with the P6 upgrades), preservation, mastery tracking, and the sizzle/steam/smoke/browning visuals.
+
+## Monsters, bosses and traits (Doc 15)
+- `Data/Monsters.luau` has a generated block (`tools/gen_monsters.py` reads `docs/HEARTHBOUND_15_Thornwood_Vale_Master.md`); edit the tool, not the block. A def may carry `family`, `traits`, `group`, `boss` (`mini` | `world`), `lair`, `escort`, `script`, `trophy`, `rewards`.
+- `Expedition/Traits.luau` is pure (no Roblox types): trait and boss-script rules (passive, start, hit, every, hp, death) and their acts. `MonsterService` runs it; pawn statuses (slow, stagger, poison, bleed) live on the pawn in `ExpeditionService`.
+- Lairs: `WorldLayout.Vale.lairs`, drawn by `ValeBuilder`. Mini bosses respawn 30 s after death. The Lair focus makes the party hunt the nearest boss in its zone.
+- World bosses: `WorldBossService` keeps one HP pool in MemoryStore (`WorldBosses`), batches damage every 2 s, pays by damage share when it hits 0 and re-arms 60 s later. Without MemoryStore the pool is local. Skipped for now: soft enrage, war-camp waves.
+- Gold drops are carried in `exp.gold` and paid on deposit; trophies live in `profile.trophies` and show in the Journal's Trophy Hall.
+- `WildlifeController` is client-only, cosmetic.

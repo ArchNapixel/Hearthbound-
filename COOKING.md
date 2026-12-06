@@ -50,7 +50,7 @@ Numbers below are as of 2026-12-05. A full dump of ingredients, dishes, spawning
 - `marketPrice` (sold at the Market), `cart` (sold from the farmer's cart)
 
 **List by tier:**
-There are **54** ingredients in all, counting the 8 butchered cuts. Planned ingredients for the other biomes are in `docs/recipe_book/01_Biomes_and_Ingredients.md`.
+There are **66** ingredients in all, counting the 8 butchered cuts and the 12 boss/monster ingredients of Doc 15 (`thornback_haunch`, `terrapin_egg`, `royal_jelly`, `king_crab_claw`, `pike_roe`, `troll_haunch`, `briar_syrup`, `hollowhorn_loin`, `snapjaw_meat`, `titan_egg`, `elder_sap`, and the pot liquid `orc_grog`). They have no dishes yet. The smoker and pot buttons in `KitchenController` are built from `Ingredients.list` (`smokeFlavor`, `liquid`), so new woods and liquids need no UI change. Planned ingredients for the other biomes are in `docs/recipe_book/01_Biomes_and_Ingredients.md`.
 
 - **Tier 0 staples:** salt, sugar, vinegar, pepper, oil (smokes at 205 °C), butter (150 °C), milk, water, flour, egg
 - **Tier 1:**

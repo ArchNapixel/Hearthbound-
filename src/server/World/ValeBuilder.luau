@@ -324,6 +324,21 @@ function ValeBuilder.build(): { nodes: { Node }, arrival: Vector3, folder: Folde
 	nodesFolder.Parent = vale
 	local nodes: { Node } = {}
 	local placed: { Vector3 } = {}
+
+	-- Boss lairs (WorldLayout.Vale.lairs): a ring and a banner pole, or the Blender `Lairs.<Id>` model.
+	local lairsFolder = Instance.new("Folder")
+	lairsFolder.Name = "Lairs"
+	lairsFolder.Parent = vale
+	for _, l in Layout.lairs do
+		table.insert(placed, l.pos)
+		local m = Instance.new("Model")
+		m.Name = l.id
+		m:SetAttribute("Lair", l.id)
+		m.Parent = lairsFolder
+		local ring = Greybox.part(m, "Ring", Vector3.new(0.4, 28, 28), CFrame.new(l.pos + Vector3.new(0, 0.3, 0)) * CFrame.Angles(0, 0, math.rad(90)), if l.world then Color3.fromRGB(150, 40, 40) else Color3.fromRGB(90, 70, 110), Enum.Material.Slate, Enum.PartType.Cylinder)
+		ring.CanCollide = false
+		Greybox.part(m, "Pole", Vector3.new(1, 14, 1), CFrame.new(l.pos + Vector3.new(14, 7, 0)), WOOD, Enum.Material.Wood)
+	end
 	local function free(p: Vector3, spacing: number): boolean
 		if nearRoad(p, 6) or inWater(p, 6) then
 			return false

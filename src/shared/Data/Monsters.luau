@@ -600,7 +600,7 @@ local list: { Def } = {
 		rewards = {
 			participation = { { kind = "Gold", id = "gold", chance = 1, min = 300, max = 500 }, { kind = "Ingredient", id = "deer", chance = 1, min = 2, max = 2 }, { kind = "Material", id = "spectral_antler", chance = 1, min = 1, max = 1 }, { kind = "Consumable", id = "recipe_scrap", chance = 1, min = 2, max = 2 } },
 			contributor = { { kind = "Ingredient", id = "hollowhorn_loin", chance = 1, min = 2, max = 3 }, { kind = "Material", id = "wolf_pelt", chance = 1, min = 3, max = 3 } },
-			top3 = { { kind = "Ingredient", id = "hollowhorn_loin", chance = 1, min = 2, max = 2 }, { kind = "Ingredient", id = "spectral_antler", chance = 1, min = 2, max = 2 } },
+			top3 = { { kind = "Ingredient", id = "hollowhorn_loin", chance = 1, min = 2, max = 2 }, { kind = "Material", id = "spectral_antler", chance = 1, min = 2, max = 2 } },
 		},
 		drops = {  },
 		greybox = { size = Vector3.new(9, 16.2, 9), color = Color3.fromRGB(120, 60, 140), shape = "Block" },
