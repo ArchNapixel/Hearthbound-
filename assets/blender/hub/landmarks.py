@@ -15,6 +15,7 @@ import math
 from mathutils import Vector
 
 from geo import OCTA, Geo, M, box, cyl, mixed, prism, tube
+from hub import houses, skyline, willow as willow_tree
 
 BOOKS = ["banner", "roof_teal", "roof_mustard", "roof_plum", "flower_blue", "awning_gold", "leaf"]
 
@@ -675,8 +676,11 @@ BUILDERS = {
     "Hub_Fountain": (fountain, 5000), "Hub_Waygate": (waygate, 5000), "Hub_Spectator": (spectator, 5000),
     "Hub_TownBoard": (town_board, 5000), "Hub_MarketStall_A": (market_stall_a, 5000), "Hub_MarketStall_B": (market_stall_b, 5000),
     "Hub_SellStall": (sell_stall, 5000), "Hub_PlotLot": (plot_lot, 5000),
+    "Hub_Willow": (willow_tree.willow, 20000), "Hub_Willow_Crown": (willow_tree.crown, 20000),
     "Hub_House_A": (house_a, 5000), "Hub_House_B": (house_b, 5000), "Hub_House_C": (house_c, 5000),
 }
+BUILDERS.update(houses.BUILDERS)
+BUILDERS.update(skyline.BUILDERS)
 BUILDINGS = {"GuildHall": "Hub_GuildHall", "Library": "Hub_Library", "Blacksmith": "Hub_Blacksmith"}
 
 # Invisible collision HubBuilder adds where the art reaches past the greybox collision (HUB_DESIGN.md
@@ -698,7 +702,7 @@ def placements(H):
     """[(asset, x, y, rotZ)] in Blender space; everything stands on y = 0."""
     from hub.terrain import DIRS, xy
     L = H.H
-    out = [("Hub_Fountain", *xy(L["fountain"]["center"]), 0.0), ("Hub_TownBoard", *xy(L["menuBoard"]), 0.0),
+    out = [("Hub_Willow", 0.0, 0.0, 0.0), ("Hub_Willow_Crown", 0.0, 0.0, 0.0), ("Hub_Fountain", *xy(L["fountain"]["center"]), 0.0), ("Hub_TownBoard", *xy(L["menuBoard"]), 0.0),
            ("Hub_Waygate", *xy(L["waygate"]["center"]), 0.0), ("Hub_Spectator", *xy(L["spectator"]["center"]), 0.0)]
     out += [(BUILDINGS[b["id"]], *xy(b["center"]), facing_rot(*DIRS[b["facing"]])) for b in L["buildings"]]
     ms = L["marketStalls"]

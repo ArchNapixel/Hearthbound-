@@ -27,7 +27,7 @@ You are modelling low-poly game mobs for a Roblox fantasy game. You cannot see t
 
 ### Scale and budget
 - Units are Roblox studs. A player character is about 5 studs tall. State each mob's size in studs before modelling.
-- Triangle budget: 500 to 15,000 per mob and mini boss, 500 to 20,000 per world boss. Check the current Roblox per-mesh limit and never exceed it.
+- Triangle budget: 500 to 20,000 per mob, mini boss and world boss (20,000 is also the Roblox per-mesh import limit). Check the current Roblox per-mesh limit and never exceed it.
 - 3 to 5 flat materials per mob, using the hex palette I give you. No textures unless I ask.
 - Origin at the feet (centre of the base), +Y up, forward axis consistent across all mobs. Apply all transforms (scale, rotation) before export.
 

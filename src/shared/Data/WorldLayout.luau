@@ -6,9 +6,10 @@ local Hub = {
 	origin = Vector3.new(0, 0, 0),
 	size = Vector2.new(640, 820), -- ground extents (x, z)
 	groundColor = Color3.fromRGB(106, 140, 82),
-	spawn = Vector3.new(0, 1, 24),
+	spawn = Vector3.new(0, 1, 0), -- inside the hollow willow
 	square = { center = Vector3.new(0, 0, 0), size = Vector2.new(120, 120) },
-	fountain = { center = Vector3.new(0, 0, 0), radius = 14 },
+	willow = { center = Vector3.new(0, 0, 0), radius = 23, hollow = 13 }, -- towering willow, hollow base = respawn room
+	fountain = { center = Vector3.new(0, 0, 490), radius = 14 },
 	menuBoard = Vector3.new(0, 0, -42),
 	roads = {
 		-- { from, to, width } straight cobble/dirt strips

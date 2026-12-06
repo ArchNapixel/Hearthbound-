@@ -16,10 +16,16 @@ local Classes = require(ReplicatedStorage.Shared.Data.Classes)
 local Monsters = require(ReplicatedStorage.Shared.Data.Monsters)
 local Customers = require(ReplicatedStorage.Shared.Data.Customers)
 local SlimeAnimator = require(ReplicatedStorage.Shared.SlimeAnimator)
+local BoneAnimator = require(ReplicatedStorage.Shared.BoneAnimator)
+local Telegraph = require(script.Parent.Parent.Telegraph)
 
 local PERIOD = 0.25 -- server snapshot interval
 local DRAW_RANGE = 700 -- models farther than this from the camera are not re-pivoted
-local MONSTER_RENDER = 70 -- monsters (model + name + HP bar) show only within this many studs of your character
+local MONSTER_RENDER = 300 -- monsters (model + name + HP bar) show only within this many studs of your character
+local BOSS_HEIGHT = 15 -- a monster taller than this is a boss: it renders from much farther away
+local function bossRange(height: number): number
+	return 150 + height * 3
+end
 local MONSTER_RENDER_HYST = 6 -- a shown monster stays until it is this much farther, so edge cases don't flicker
 
 type Entity = {
@@ -27,6 +33,7 @@ type Entity = {
 	host: BasePart?,
 	label: TextLabel,
 	hpFill: Frame,
+	renderRange: number?,
 	from: Vector3,
 	to: Vector3,
 	pos: Vector3,
@@ -37,6 +44,9 @@ type Entity = {
 	isDiner: boolean,
 	shown: boolean?, -- monsters: currently parented under the field folder (within render distance)
 	anim: any?, -- SlimeAnimator rig (slime-family monsters whose model has bones)
+	gob: BoneAnimator.Rig?, -- BoneAnimator rig (monsters with skills whose model has the goblin bones)
+	speed: number?, -- measured ground speed, studs/s
+	castYaw: number?, castUntil: number?, -- facing the target while a skill plays
 	moving: boolean?,
 	lastDraw: number?,
 }
@@ -59,14 +69,14 @@ function FieldController.Info(key: string): any
 	return if e then e.data else nil
 end
 
-local function billboard(host: Instance, height: number): (TextLabel, Frame)
+local function billboard(host: Instance, height: number, maxDist: number?): (TextLabel, Frame)
 	local bb = Instance.new("BillboardGui")
-	bb.Size = UDim2.fromOffset(200, 54)
+	bb.Size = UDim2.fromOffset(130, 36)
 	bb.StudsOffsetWorldSpace = Vector3.new(0, height + 1.5, 0)
-	bb.MaxDistance = 160 -- monsters are hidden past MONSTER_RENDER anyway (see draw)
+	bb.MaxDistance = maxDist or 100 -- names and HP bars only show up close; the model itself draws out to MONSTER_RENDER
 	bb.AlwaysOnTop = false
 	local l = Instance.new("TextLabel")
-	l.Size = UDim2.new(1, 0, 0, 40)
+	l.Size = UDim2.new(1, 0, 0, 26)
 	l.BackgroundTransparency = 1
 	l.TextColor3 = Color3.new(1, 1, 1)
 	l.TextStrokeTransparency = 0.4
@@ -74,8 +84,8 @@ local function billboard(host: Instance, height: number): (TextLabel, Frame)
 	l.TextScaled = true
 	l.Parent = bb
 	local back = Instance.new("Frame")
-	back.Size = UDim2.new(0.6, 0, 0, 8)
-	back.Position = UDim2.new(0.2, 0, 0, 44)
+	back.Size = UDim2.new(0.6, 0, 0, 6)
+	back.Position = UDim2.new(0.2, 0, 0, 29)
 	back.BackgroundColor3 = Color3.fromRGB(30, 20, 20)
 	back.BorderSizePixel = 0
 	back.Parent = bb
@@ -104,7 +114,7 @@ local function create(set: { [string]: Entity }, key: string, template: string, 
 	end
 	local _, size = model:GetBoundingBox()
 	local host = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
-	local label, fill = billboard(host or model, size.Y)
+	local label, fill = billboard(host or model, size.Y, if size.Y > BOSS_HEIGHT then bossRange(size.Y) else nil)
 	if isDiner then
 		-- Customers have no HP bar: a small name line plus a speech bubble on a dark backing (so
 		-- long lines don't shrink the name). Drawn on top so walls and tables don't hide orders.
@@ -143,7 +153,14 @@ local function create(set: { [string]: Entity }, key: string, template: string, 
 	model.Parent = folder
 	local e: Entity = { model = model, host = host, label = label, hpFill = fill, from = pos, to = pos, pos = pos, t0 = os.clock(), yaw = 0, data = d, isPawn = isPawn, isDiner = isDiner }
 	if not isPawn and not isDiner then
+		if size.Y > BOSS_HEIGHT then
+			e.renderRange = bossRange(size.Y)
+		end
 		e.anim = SlimeAnimator.new(model) -- nil unless the model has the slime bones (Top, Eyes...), whatever its family
+		local def = Monsters.byId[d.kind]
+		if not e.anim and def and def.skills then
+			e.gob = BoneAnimator.new(model, def.id) -- nil unless the model has the goblin rig; each goblin has its own clip set
+		end
 	end
 	set[key] = e
 	return e
@@ -172,6 +189,42 @@ local function refreshLabel(e: Entity)
 	end
 end
 
+-- The server started a skill (snapshot field cs changed): play its clip, face the target, mark the ground.
+function FieldController.StartSkill(e: Entity, d: any, now: number)
+	local def = Monsters.byId[d.kind]
+	local gob = e.gob
+	if not def or not def.skills or not gob then
+		return
+	end
+	local skill
+	for _, s in def.skills :: { any } do
+		if s.id == d.sk then
+			skill = s
+		end
+	end
+	if not skill then
+		return
+	end
+	BoneAnimator.Play(gob, skill.id)
+	local origin = Vector3.new(d.x, 0, d.z)
+	local aim = Vector3.new(d.cx - d.x, 0, d.cz - d.z)
+	local dir = if aim.Magnitude > 0.01 then aim.Unit else Vector3.new(0, 0, -1)
+	e.castYaw, e.castUntil = math.atan2(-dir.X, -dir.Z), now + BoneAnimator.Length(gob, skill.id)
+	if e.shown == false then
+		return
+	end
+	local seconds = skill.wind + Monsters.CAST_PAD + ((skill.hits or 1) - 1) * (skill.gap or 0)
+	if skill.kind == "dash" then
+		Telegraph.Lane(folder, origin, dir, math.clamp(aim.Magnitude - 2.5 - (def.radius or 0), 0, skill.maxR) + skill.reach, skill.width or 4, seconds)
+	elseif skill.kind == "shot" then
+		Telegraph.Lane(folder, origin, dir, skill.reach, skill.width or 3, seconds)
+	elseif skill.kind == "blast" then
+		Telegraph.Arc(folder, Vector3.new(d.cx, 0, d.cz), dir, skill.reach, 360, seconds)
+	else
+		Telegraph.Arc(folder, origin, dir, skill.reach, skill.arc or 60, seconds)
+	end
+end
+
 local function upsert(set: { [string]: Entity }, key: string, template: string, d: any, isPawn: boolean, now: number)
 	local e = set[key] or create(set, key, template, d, isPawn)
 	if not e then
@@ -179,6 +232,9 @@ local function upsert(set: { [string]: Entity }, key: string, template: string, 
 	end
 	if e.anim and e.data.ak and d.ak and d.ak ~= e.data.ak then
 		SlimeAnimator.Play(e.anim, "Attack") -- the server counted a new attack by this monster
+	end
+	if e.gob and d.cs and d.cs ~= e.data.cs and d.sk then
+		FieldController.StartSkill(e, d, now)
 	end
 	e.from = e.pos
 	e.to = Vector3.new(d.x, d.y or 0, d.z)
@@ -215,6 +271,8 @@ local function popNumber(e: Entity, h: any)
 	end)
 	if e.anim and not h.m then
 		SlimeAnimator.Play(e.anim, "Hurt")
+	elseif e.gob and not h.m then
+		BoneAnimator.Play(e.gob, "Hurt")
 	end
 	if not h.m then
 		local hl = Instance.new("Highlight")
@@ -261,8 +319,11 @@ function FieldController.Start()
 				if e.anim then -- slimes play Death (held flat) and keep being drawn for the extra second
 					SlimeAnimator.Play(e.anim, "Death")
 					dying[e] = true
+				elseif e.gob then
+					BoneAnimator.Play(e.gob, "Death")
+					dying[e] = true
 				end
-				task.delay(if e.anim then 1.2 else 0.35, function()
+				task.delay(if e.gob then 1.6 elseif e.anim then 1.2 else 0.35, function()
 					dying[e] = nil
 					model:Destroy()
 				end)
@@ -298,7 +359,14 @@ function FieldController.Start()
 		e.moving = dir.Magnitude > 0.05 and a < 1
 		local dt = math.min(now - (e.lastDraw or now), 0.1)
 		e.lastDraw = now
-		if dir.Magnitude > 0.05 then
+		if e.gob then -- turn smoothly: toward the target during a skill, else the way it walks
+			e.speed = if e.moving then dir.Magnitude / PERIOD else 0
+			local want = if e.castUntil and now < e.castUntil then e.castYaw elseif dir.Magnitude > 0.05 then math.atan2(-dir.X, -dir.Z) else nil
+			if want then
+				local diff = (want - e.yaw + math.pi) % (2 * math.pi) - math.pi
+				e.yaw += diff * (1 - math.exp(-dt * 14))
+			end
+		elseif dir.Magnitude > 0.05 then
 			e.yaw = math.atan2(-dir.X, -dir.Z)
 		end
 		if (e.pos - camPos).Magnitude <= DRAW_RANGE then
@@ -309,11 +377,13 @@ function FieldController.Start()
 			e.model:PivotTo(cf)
 			if e.anim then
 				SlimeAnimator.Step(e.anim, dt, e.moving == true)
+			elseif e.gob then
+				BoneAnimator.Step(e.gob, dt, e.speed or 0)
 			end
 		end
 		if not e.isPawn and not e.isDiner then -- monsters: render distance from the player
 			local d = (e.pos - playerPos(camPos)).Magnitude
-			local show = d <= MONSTER_RENDER + (if e.shown then MONSTER_RENDER_HYST else 0)
+			local show = d <= (e.renderRange or MONSTER_RENDER) + (if e.shown then MONSTER_RENDER_HYST else 0)
 			if show ~= e.shown then
 				e.shown = show
 				e.model.Parent = if show then folder else nil

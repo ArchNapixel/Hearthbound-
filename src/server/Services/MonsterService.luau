@@ -37,26 +37,34 @@ export type Monster = {
 	lonelySince: number,
 	leashing: boolean,
 	st: Traits.State,
+	cast: Cast?, -- the skill being performed (see Monsters.Skill): the monster stands still until it ends
+	cs: number, -- skills started so far; streamed with sk / cx / cz so clients play the clip and draw the ground telegraph
+	sk: string?, cx: number?, cz: number?, -- last skill id and the point it was aimed at
+	cds: { [string]: number }, -- skill id -> time it is ready again
 	fixed: boolean?, -- lair bosses, escorts, world bosses: never despawn, don't count toward the zone cap
 	summoned: boolean?, -- an add called by a boss: gives no loot or XP
 	owner: string?, -- the boss that called it
 	lair: string?, -- the boss whose escort this is
+	resident: boolean?, -- part of the zone's standing population: spawned zone-wide, roams, goes when the zone is empty
+	leader: Monster?, offset: Vector3?, -- a group member follows its leader at this offset
 	wb: { pending: number, dmgBy: { [number]: number } }?, -- world boss: damage not yet sent to the shared pool, damage per player
 }
+
+export type Cast = { skill: Monsters.Skill, from: Vector3, dir: Vector3, aim: Vector3, hitAt: { number }, done: number, endAt: number, atk: number, mult: number, fx: { any } }
 
 export type Pack = { id: string, pos: Vector3, bag: { any }, owner: string, expiresAt: number, model: Instance }
 
 local SPAWN_MULT = 3 -- multiplies each zone's cap and divides the gap between spawns
-local SPAWN_GAP = 6 / SPAWN_MULT -- seconds between spawns in one zone
-local SPAWN_MIN, SPAWN_MAX = 45, 85 -- spawn distance from a random adventurer
+local SPAWN_MIN = 45 -- nothing spawns this close to an adventurer or player
+local SPAWN_BURST = 12 -- spawns per tick while a zone is under its cap (a zone fills the moment someone enters)
+local ROAM = { 40, 110 } -- how far (studs) a roaming group walks to its next stop
 local ARRIVAL_SAFE = 120 -- nothing spawns this close to the arrival arch
-local DESPAWN_RANGE = 220
+local DESPAWN_RANGE = 320
 local DESPAWN_AFTER = 15
 
 local MonsterService = {}
 local monsters: { [string]: Monster } = {}
 local packs: { Pack } = {}
-local nextSpawn: { [string]: number } = {}
 local counter = 0
 local rng = Random.new()
 local function roll(): number
@@ -123,6 +131,22 @@ end
 local function deliverFx(t: any, fx: { any })
 	if not t.player then
 		MonsterService.OnFx(t, fx)
+	elseif fx[1] == "bleed" then -- { "bleed", seconds, damage per second }: one loop per player, a new hit refreshes it
+		local hum = t.hum
+		local running = (hum:GetAttribute("BleedUntil") or 0) > os.clock()
+		hum:SetAttribute("BleedUntil", os.clock() + fx[2])
+		hum:SetAttribute("BleedDps", math.max(hum:GetAttribute("BleedDps") or 0, fx[3] or 1))
+		if not running then
+			task.spawn(function()
+				while hum.Parent and hum.Health > 0 and os.clock() < (hum:GetAttribute("BleedUntil") or 0) do
+					task.wait(1)
+					if hum.Parent and hum.Health > 0 then
+						hum:TakeDamage(hum:GetAttribute("BleedDps") or 1)
+					end
+				end
+				hum:SetAttribute("BleedDps", 0)
+			end)
+		end
 	elseif fx[1] == "slow" then
 		local hum = t.hum
 		if not hum:GetAttribute("BaseWalkSpeed") then
@@ -223,16 +247,18 @@ local function spawnAt(def: Monsters.Def, zone: string, pos: Vector3): Monster
 		lonelySince = os.clock(),
 		leashing = false,
 		st = Traits.newState(),
+		cs = 0,
+		cds = {},
 	}
 	monsters[m.id] = m
 	return m
 end
 
--- A free spot 45-85 studs from `near`, inside `zone` (if given), off the water, away from the arch.
+-- A free spot SPAWN_MIN-85 studs from `near`, inside `zone` (if given), off the water, away from the arch.
 local function spotNear(near: Vector3, zone: string?, clearOf: { any }, clearance: number): Vector3?
 	for _ = 1, 12 do
 		local a = roll() * math.pi * 2
-		local d = SPAWN_MIN + roll() * (SPAWN_MAX - SPAWN_MIN)
+		local d = SPAWN_MIN + roll() * 40
 		local p = Vector3.new(near.X + math.cos(a) * d, 0, near.Z + math.sin(a) * d)
 		local ok = not ValeBuilder.inWater(p, 4) and flatDist(p, Layout.arrival) > ARRIVAL_SAFE
 		if ok and zone then
@@ -244,6 +270,24 @@ local function spotNear(near: Vector3, zone: string?, clearOf: { any }, clearanc
 					ok = false
 					break
 				end
+			end
+		end
+		if ok then
+			return p
+		end
+	end
+	return nil
+end
+
+-- A random free spot anywhere in `zone`: off the water, away from the arch and from every adventurer / player.
+local function zoneSpot(zone: string, clearOf: { any }): Vector3?
+	local z = (Layout.zones :: any)[zone]
+	for _ = 1, 20 do
+		local p = Vector3.new(z.center.X + (roll() - 0.5) * z.size.X, 0, z.center.Z + (roll() - 0.5) * z.size.Y)
+		local ok = not ValeBuilder.inWater(p, 4) and flatDist(p, Layout.arrival) > ARRIVAL_SAFE and ValeBuilder.zoneAt(p) == zone
+		for _, t in clearOf do
+			if ok and flatDist(t.pos, p) < SPAWN_MIN then
+				ok = false
 			end
 		end
 		if ok then
@@ -379,6 +423,125 @@ local function runActs(m: Monster, acts: { any }, now: number)
 	end
 end
 
+-- ===================== Skills (regular monsters with def.skills) =====================
+
+local function pickSkill(m: Monster, d: number, now: number): Monsters.Skill?
+	local pool, total, dashReady = {}, 0, false
+	for _, s in m.def.skills :: { Monsters.Skill } do
+		if (m.cds[s.id] or 0) <= now and d <= s.maxR and d >= (s.minR or 0) and (not s.below or m.hp / m.def.hp < s.below) then
+			table.insert(pool, s)
+			total += s.w
+			dashReady = dashReady or s.kind == "dash"
+		end
+	end
+	if dashReady and #pool == 1 then
+		total += 3 -- keep closing in sometimes instead of charging the moment it is ready
+	end
+	local r = roll() * total
+	for _, s in pool do
+		r -= s.w
+		if r <= 0 then
+			return s
+		end
+	end
+	return nil
+end
+
+local function startCast(m: Monster, s: Monsters.Skill, t: any, now: number)
+	local atk, interval = Traits.mods(m, now)
+	local mult, _, startFx = Traits.beforeAttack(m)
+	local delta = Vector3.new(t.pos.X - m.pos.X, 0, t.pos.Z - m.pos.Z)
+	local dir = if delta.Magnitude > 0.01 then delta.Unit else Vector3.new(0, 0, -1)
+	local first = now + s.wind + Monsters.CAST_PAD
+	local hitAt = {}
+	for i = 1, s.hits or 1 do
+		hitAt[i] = first + (i - 1) * (s.gap or 0)
+	end
+	local last = hitAt[#hitAt]
+	local endAt = last + s.rec
+	m.cast = { skill = s, from = m.pos, dir = dir, aim = t.pos, hitAt = hitAt, done = 0, endAt = endAt, atk = atk, mult = mult, fx = startFx }
+	m.cs += 1
+	m.sk, m.cx, m.cz = s.id, math.floor(t.pos.X * 10) / 10, math.floor(t.pos.Z * 10) / 10
+	m.cds[s.id] = endAt + s.cd
+	-- the pause before the next skill keeps the old cadence: skill time + gap = interval
+	m.nextAttack = endAt + math.max(0.15, interval - (s.wind + s.rec))
+end
+
+-- Who a skill's hit area catches right now: a cone in front of `origin`, a lane (dash, shot) or a circle (blast, around `origin`).
+local function inArea(c: Cast, origin: Vector3, t: any, len: number): boolean
+	local s = c.skill
+	local v = Vector3.new(t.pos.X - origin.X, 0, t.pos.Z - origin.Z)
+	if s.kind == "dash" or s.kind == "shot" then
+		local along = v:Dot(c.dir)
+		local side = (v - c.dir * along).Magnitude
+		return along >= -1 and along <= len and side <= (s.width or 4) / 2
+	end
+	if s.kind == "blast" then
+		return v.Magnitude <= s.reach
+	end
+	return v.Magnitude <= s.reach and (v.Magnitude < 1 or math.deg(math.acos(math.clamp(v.Unit:Dot(c.dir), -1, 1))) <= (s.arc or 60) / 2)
+end
+
+local function castHit(m: Monster, c: Cast, now: number)
+	local s = c.skill
+	local origin, len = m.pos, s.reach
+	if s.kind == "blast" then -- lands where the target stood when the cast began
+		origin = c.aim
+	elseif s.kind == "dash" then -- charge at where the target stood, stopping short of it and of any water
+		origin = c.from
+		local dist = math.clamp(flatDist(c.from, c.aim) - 2.5 - (m.def.radius or 0), 0, s.maxR)
+		local landed = c.from
+		for step = 1, math.ceil(dist / 2) do
+			local p = c.from + c.dir * math.min(dist, step * 2)
+			if ValeBuilder.inWater(p, 0) then
+				break
+			end
+			landed = p
+		end
+		m.pos = landed
+		len = flatDist(c.from, landed) + s.reach
+	end
+	for _, t in currentPawns do
+		if targetable(t) and inArea(c, origin, t, len) then
+			local ignore = Traits.spectral(m)
+			local tgt = t.derived
+			if ignore > 0 then
+				tgt = { defense = tgt.defense * (1 - ignore), dodge = tgt.dodge }
+			end
+			local hit = Combat.roll(roll, { attack = c.atk * c.mult * s.mult, crit = m.def.crit }, tgt)
+			deliverHit(t, hit, m)
+			if not hit.dodged then
+				local fx, heal = Traits.afterHit(m, roll, hit.damage)
+				for _, f in c.fx do
+					table.insert(fx, f)
+				end
+				if s.fx then
+					local f = table.clone(s.fx)
+					if f[1] == "bleed" then
+						f[3] = math.max(1, math.floor(c.atk * (f[3] or 0.3) + 0.5)) -- damage per second, for players
+					end
+					table.insert(fx, f)
+				end
+				for _, f in fx do
+					deliverFx(t, f)
+				end
+				m.hp = math.min(m.def.hp, m.hp + heal)
+			end
+		end
+	end
+end
+
+local function stepCast(m: Monster, now: number)
+	local c = m.cast :: Cast
+	while c.done < #c.hitAt and now >= c.hitAt[c.done + 1] do
+		c.done += 1
+		castHit(m, c, now)
+	end
+	if now >= c.endAt then
+		m.cast = nil
+	end
+end
+
 local function tickMonster(m: Monster, pawns: { any }, dt: number, now: number)
 	local def = m.def
 	local acts = Traits.tick(m, now, dt)
@@ -396,6 +559,7 @@ local function tickMonster(m: Monster, pawns: { any }, dt: number, now: number)
 		m.target = nil
 	end
 	if m.leashing then
+		m.cast = nil
 		moveToward(m, m.home, def.speed * 1.3, dt, 0)
 		if flatDist(m.pos, m.home) < 2 then
 			m.leashing = false
@@ -423,10 +587,20 @@ local function tickMonster(m: Monster, pawns: { any }, dt: number, now: number)
 	local t = m.target
 	if t then
 		local d = flatDist(m.pos, t.pos)
-		if d > Combat.MELEE_RANGE - 1 then
-			moveToward(m, t.pos, def.speed, dt, Combat.MELEE_RANGE - 1.5)
+		local range = Combat.MELEE_RANGE + (def.radius or 0) -- bosses reach from their edge, not their centre
+		if m.cast then
+			stepCast(m, now) -- standing still: windup, hit(s), recovery
+		elseif d > (def.stand or range) - 1 then
+			moveToward(m, t.pos, def.speed, dt, (def.stand or range) - 1.5) -- sprint: chasing is full speed, wandering is 0.4x
 		end
-		if d <= Combat.MELEE_RANGE and now >= m.nextAttack and not Traits.untargetable(m, now) then
+		if def.skills then
+			if not m.cast and now >= m.nextAttack and not Traits.untargetable(m, now) then
+				local s = pickSkill(m, d, now)
+				if s then
+					startCast(m, s, t, now)
+				end
+			end
+		elseif d <= range and now >= m.nextAttack and not Traits.untargetable(m, now) then
 			local atk, interval = Traits.mods(m, now)
 			m.nextAttack = now + interval
 			local mult, free, startFx = Traits.beforeAttack(m)
@@ -455,15 +629,44 @@ local function tickMonster(m: Monster, pawns: { any }, dt: number, now: number)
 				end
 			end
 		end
+	elseif m.cast then
+		stepCast(m, now) -- the target went away mid-skill: finish it, then wander
 	else
-		if now >= m.wanderAt then
-			m.wanderAt = now + 4 + roll() * 4
-			local a = roll() * math.pi * 2
-			m.wander = m.home + Vector3.new(math.cos(a), 0, math.sin(a)) * (roll() * 18)
+		local lead = m.leader
+		if lead and not monsters[lead.id] then
+			m.leader, lead = nil, nil
 		end
-		local w = m.wander
-		if w then
-			moveToward(m, w, def.speed * 0.4, dt, 0.5)
+		if lead then -- a group member trails its leader
+			m.home = lead.home
+			local want = lead.pos + (m.offset :: Vector3)
+			local gap = flatDist(m.pos, want)
+			if gap > 3 then
+				moveToward(m, want, def.speed * 0.4 * (if gap > 12 then 1.5 else 1), dt, 1)
+			end
+		else
+			if now >= m.wanderAt then
+				if m.resident then -- roam: walk to a fresh spot in the biome and make it the new home
+					m.wanderAt = now + 1
+					for _ = 1, 8 do
+						local a = roll() * math.pi * 2
+						local d = ROAM[1] + roll() * (ROAM[2] - ROAM[1])
+						local p = m.pos + Vector3.new(math.cos(a), 0, math.sin(a)) * d
+						if not ValeBuilder.inWater(p, 4) and ValeBuilder.zoneAt(p) == m.zone then
+							m.wander, m.home = p, p
+							m.wanderAt = now + d / (def.speed * 0.4) + 2 + roll() * 4
+							break
+						end
+					end
+				else
+					m.wanderAt = now + 4 + roll() * 4
+					local a = roll() * math.pi * 2
+					m.wander = m.home + Vector3.new(math.cos(a), 0, math.sin(a)) * (roll() * 18)
+				end
+			end
+			local w = m.wander
+			if w then
+				moveToward(m, w, def.speed * 0.4, dt, 0.5)
+			end
 		end
 	end
 end
@@ -546,7 +749,7 @@ end
 function MonsterService.Snapshot(): { any }
 	local out = {}
 	for _, m in monsters do
-		table.insert(out, { k = m.id, kind = m.def.id, x = math.floor(m.pos.X * 10) / 10, z = math.floor(m.pos.Z * 10) / 10, hp = math.max(0, math.ceil(m.hp)), mh = m.def.hp, ak = m.atk })
+		table.insert(out, { k = m.id, kind = m.def.id, x = math.floor(m.pos.X * 10) / 10, z = math.floor(m.pos.Z * 10) / 10, hp = math.max(0, math.ceil(m.hp)), mh = m.def.hp, ak = m.atk, cs = if m.def.skills then m.cs else nil, sk = m.sk, cx = m.cx, cz = m.cz })
 	end
 	return out
 end
@@ -678,22 +881,32 @@ function MonsterService.Tick(dt: number, pawns: { any }, now: number)
 			alive[m.zone] = (alive[m.zone] or 0) + 1
 		end
 	end
-	for zoneId, list in byZone do
+	for zoneId in byZone do
 		local zone = Zones.byId[zoneId]
 		local cfg = zone and zone.monsters
 		local cap = if cfg then cfg.cap * SPAWN_MULT else 0
-		if cfg and #cfg.kinds > 0 and (alive[zoneId] or 0) < cap and now >= (nextSpawn[zoneId] or 0) then
-			nextSpawn[zoneId] = now + SPAWN_GAP
+		local spawned = 0
+		while cfg and #cfg.kinds > 0 and (alive[zoneId] or 0) < cap and spawned < SPAWN_BURST do
+			spawned += 1
 			local def = Monsters.byId[cfg.kinds[rng:NextInteger(1, #cfg.kinds)]]
-			local near = list[rng:NextInteger(1, #list)]
-			local p = def and spotNear(near.pos, zoneId, anchors, def.aggro + 5)
-			if def and p then
-				local n = if def.group then rng:NextInteger(def.group[1], def.group[2]) else 1
-				n = math.min(n, cap - (alive[zoneId] or 0))
-				for i = 1, n do
-					spawnAt(def, zoneId, if i == 1 then p else p + Vector3.new(rng:NextNumber(-6, 6), 0, rng:NextNumber(-6, 6)))
+			local p = def and zoneSpot(zoneId, anchors)
+			if not (def and p) then
+				break
+			end
+			local n = if def.group then rng:NextInteger(def.group[1], def.group[2]) else 1
+			n = math.min(n, cap - (alive[zoneId] or 0))
+			local leader: Monster? = nil
+			for i = 1, n do
+				local off = if i == 1 then Vector3.zero else Vector3.new(rng:NextNumber(-6, 6), 0, rng:NextNumber(-6, 6))
+				local m = spawnAt(def, zoneId, p + off)
+				m.resident = true
+				if leader then
+					m.leader, m.offset = leader, off
+				else
+					leader = m
 				end
 			end
+			alive[zoneId] = (alive[zoneId] or 0) + n
 		end
 	end
 
@@ -737,7 +950,7 @@ function MonsterService.Tick(dt: number, pawns: { any }, now: number)
 		end
 		tickMonster(m, targets, dt, now)
 		-- Despawn when no adventurer or player has been near for a while.
-		local near = m.target ~= nil or m.fixed == true
+		local near = m.target ~= nil or m.fixed == true or (m.resident == true and byZone[m.zone] ~= nil)
 		if not near then
 			for _, t in anchors do
 				if flatDist(t.pos, m.pos) <= DESPAWN_RANGE then

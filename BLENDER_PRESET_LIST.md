@@ -21,6 +21,7 @@ Stations may include a BasePart named `Glow` (heat indicator / food surface). Th
 ## Props
 
 - [ ] `Props.Fountain`
+- [ ] `Props.Willow` (greybox stand-in only; art is `Hub.Hub_Willow`)
 - [ ] `Props.Sign`: text is drawn on its largest part (front and back)
 - [ ] `Props.Waygate`: arch only; the glowing portal plane stays
 - [ ] `Props.SpectatorPlatform`
@@ -118,6 +119,8 @@ Design and rules in `HUB_DESIGN.md`. The `Assets.Hub` registry entries (id `0`) 
 
 - [ ] `Hub.Hub_Ground`: one Model, 4x5 tiles `Hub_Tile_<x>_<z>` over 640x820; roads, square ring and plot lots baked in
 - [ ] `Hub.Hub_Border`: one Model, rolling hills with rooftop/windmill silhouettes outside the map
+- [ ] `Hub.Hub_Willow`: 46x90x46 hollow willow trunk (4 doorways >= 13x16, dome ceiling, respawn floor), buttress roots to r 50, `_Glow` lanterns/runes; collision = greybox pillars
+- [ ] `Hub.Hub_Willow_Crown`: 100x30x100 canopy blobs + drooping fronds, firefly `_Glow`
 - [ ] `Hub.Hub_Fountain`: 28x16x28, stone basin + ember brazier `Hub_Fountain_Glow`, water as `Hub_Fountain_Water`
 - [ ] `Hub.Hub_Waygate`: 36x40x8, rune arch only (portal stays), opening >= 24x32, blue `_Glow` runes
 - [ ] `Hub.Hub_Spectator`: 80x8x30, viewing terrace with front steps, railings, 2 banner poles
@@ -132,6 +135,23 @@ Design and rules in `HUB_DESIGN.md`. The `Assets.Hub` registry entries (id `0`) 
 - [ ] `Hub.Hub_House_A`: ~30x30x30 backdrop house, narrow 2-storey (not enterable)
 - [ ] `Hub.Hub_House_B`: ~30x30x30 backdrop cottage
 - [ ] `Hub.Hub_House_C`: ~30x30x30 backdrop house over a shopfront
+- [ ] `Hub.Hub_House_D`: house kit, tall narrow 3-storey, slate roof; footprint <=16 wide, under 2k tris, front on -Y
+- [ ] `Hub.Hub_House_E`: house kit, jettied half-timber tenement, tile roof; footprint <=16 wide, under 2k tris, front on -Y
+- [ ] `Hub.Hub_House_F`: house kit, bakery, red awning, mustard side-slope roof; footprint <=16 wide, under 2k tris, front on -Y
+- [ ] `Hub.Hub_House_G`: house kit, inn, hanging lantern sign, plum roof; footprint <=16 wide, under 2k tris, front on -Y
+- [ ] `Hub.Hub_House_H`: house kit, apothecary, green awning, herbs; footprint <=16 wide, under 2k tris, front on -Y
+- [ ] `Hub.Hub_House_I`: house kit, tailor, blue awning, slate roof; footprint <=16 wide, under 2k tris, front on -Y
+- [ ] `Hub.Hub_House_J`: house kit, stables, double doors + hay loft; footprint <=16 wide, under 2k tris, front on -Y
+- [ ] `Hub.Hub_House_K`: house kit, warehouse, hoist beam + crate; footprint <=16 wide, under 2k tris, front on -Y
+- [ ] `Hub.Hub_House_L`: house kit, long hall, banners; footprint <=16 wide, under 2k tris, front on -Y
+- [ ] `Hub.Hub_House_M`: house kit, thatched cottage; footprint <=16 wide, under 2k tris, front on -Y
+- [ ] `Hub.Hub_House_N`: house kit, shop-house, gold/red awning; footprint <=16 wide, under 2k tris, front on -Y
+- [ ] `Hub.Hub_House_O`: house kit, stone townhouse with balcony; footprint <=16 wide, under 2k tris, front on -Y
+- [ ] `Hub.Hub_ClockTower`: 20x20x92, stone shaft, lit clocks on 4 sides `_Glow`, teal pyramid roof
+- [ ] `Hub.Hub_Chapel`: 23x50x72, nave + front bell tower with slate spire, rose window `_Glow`
+- [ ] `Hub.Hub_Windmill`: 25x25x50 plus 4 sails (one mesh, sails stay static), stone/plaster tower
+- [ ] `Hub.Hub_Watchtower`: 18x18x70, battlement platform, plum roof, signal fire `_Glow`
+- [ ] `Hub.Hub_House_P`: house kit, 4-storey tower-house with lantern; footprint <=16 wide, under 2k tris, front on -Y
 - [ ] `Hub.lamp_post`: 2x12x2, iron post + lantern `_Glow`
 - [ ] `Hub.bench`: 7x3x3
 - [ ] `Hub.barrel`: 3x4x3
@@ -146,6 +166,20 @@ Design and rules in `HUB_DESIGN.md`. The `Assets.Hub` registry entries (id `0`) 
 - [ ] `Hub.woodpile`: 6x3x3
 - [ ] `Hub.hedge`: 8x3x2
 - [ ] `Hub.fence_wood`: 8x3x1, intact fence
+- [ ] `Hub.laundry_line`: 20x1x10, two poles + sagging line with clothes; spans a 14-wide lane
+- [ ] `Hub.hand_cart`: 7x4x5, two wheels, sacks
+- [ ] `Hub.rain_barrel`: 4x4x8 with downspout
+- [ ] `Hub.dovecote`: 5x5x14 on a post, doves
+- [ ] `Hub.drying_rack`: 9x3x6, fish/herb bundles
+- [ ] `Hub.hay_wagon`: 8x18x8 with hay load
+- [ ] `Hub.ladder_wall`: 2x2x9 leaning
+- [ ] `Hub.low_wall_cat`: 11x2x6, stone wall + cat
+- [ ] `Hub.water_trough`: 8x3x3
+- [ ] `Hub.hitching_post`: 8x1x4
+- [ ] `Hub.street_brazier`: 4x4x6, `_Glow` fire
+- [ ] `Hub.chicken_coop`: 7x8x5 with hens
+- [ ] `Hub.shop_signpost`: 2x5x10, two-sided board
+- [ ] `Hub.town_flagpole`: 4x12x26, banner
 
 ## Player tavern kit
 
@@ -208,16 +242,16 @@ Design in `INTERIOR_DESIGN.md`, placement in `src/shared/Data/TavernLayout.luau`
 - [ ] `Monsters.GroveWisp`: Old Grove, small floating glowing wisp, ~2.5 studs, AnimationController-ready
 - [ ] `Monsters.MossbackBear`: Old Grove, big bear with moss on its back, ~5×5×8
 - [ ] `Monsters.ThornbackBoar`
-- [ ] `Monsters.GoblinScout`: Goblin Scout, Humanoid, Lv 4, about 1.8, 3, 1.8 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.GoblinScout`: Goblin Scout, Humanoid, Lv 4, 2.3 x 3.1 x 1.2 studs (ears + dagger), 15.7k tris; built with `tools/mobs/goblins.py -- scout` (goblin family base `tools/mobs/goblin.py`, shared humanoid rig), FBX `assets/out/fbx/Monsters/GoblinScout.fbx`; awaiting upload id. AnimationController-ready (idle, walk, attack, hit, death)
 - [ ] `Monsters.BanditCutpurse`: Bandit Cutpurse, Humanoid, Lv 5, about 2.2, 3.6, 2.2 studs; AnimationController-ready (idle, walk, attack, hit, death)
 - [ ] `Monsters.Sporeling`: Sporeling, Plant, Lv 8, about 3.4, 6.5, 3.4 studs; AnimationController-ready (idle, walk, attack, hit, death)
-- [ ] `Monsters.GoblinScrapper`: Goblin Scrapper, Humanoid, Lv 8, about 1.8, 3, 1.8 studs; AnimationController-ready (idle, walk, attack, hit, death)
-- [ ] `Monsters.GoblinSlinger`: Goblin Slinger, Humanoid, Lv 10, about 1.8, 3, 1.8 studs; AnimationController-ready (idle, walk, attack, hit, death)
-- [ ] `Monsters.GoblinSneak`: Goblin Sneak, Humanoid, Lv 11, about 1.8, 3, 1.8 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.GoblinScrapper`: Goblin Scrapper, Humanoid, Lv 8, 2.0 x 2.9 x 1.1 studs, 17.9k tris; pot helmet, plank club; built with `tools/mobs/goblins.py -- scrapper` (goblin family base `tools/mobs/goblin.py`, shared humanoid rig), FBX `assets/out/fbx/Monsters/GoblinScrapper.fbx`; awaiting upload id. AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.GoblinSlinger`: Goblin Slinger, Humanoid, Lv 10, 1.7 x 2.6 x 1.5 studs (crouched), 18.5k tris; sling + stone bag; built with `tools/mobs/goblins.py -- slinger` (goblin family base `tools/mobs/goblin.py`, shared humanoid rig), FBX `assets/out/fbx/Monsters/GoblinSlinger.fbx`; awaiting upload id. AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.GoblinSneak`: Goblin Sneak, Humanoid, Lv 11, 1.6 x 2.7 x 1.8 studs (crouched), 16.8k tris; hood, cloak, two knives; built with `tools/mobs/goblins.py -- sneak` (goblin family base `tools/mobs/goblin.py`, shared humanoid rig), FBX `assets/out/fbx/Monsters/GoblinSneak.fbx`; awaiting upload id. AnimationController-ready (idle, walk, attack, hit, death)
 - [ ] `Monsters.DuskBat`: Dusk Bat, Flyer, Lv 11, about 2.6, 2, 2.6 studs; AnimationController-ready (idle, walk, attack, hit, death)
 - [ ] `Monsters.GiantSpider`: Giant Spider, Beast, Lv 13, about 2.8, 3, 5.5 studs; AnimationController-ready (idle, walk, attack, hit, death)
-- [ ] `Monsters.GoblinBomber`: Goblin Bomber, Humanoid, Lv 13, about 1.8, 3, 1.8 studs; AnimationController-ready (idle, walk, attack, hit, death)
-- [ ] `Monsters.GoblinShaman`: Goblin Shaman, Humanoid, Lv 14, about 1.8, 3, 1.8 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.GoblinBomber`: Goblin Bomber, Humanoid, Lv 13, 1.8 x 2.8 x 1.2 studs, 20.0k tris; pot bandolier, lit bomb; built with `tools/mobs/goblins.py -- bomber` (goblin family base `tools/mobs/goblin.py`, shared humanoid rig), FBX `assets/out/fbx/Monsters/GoblinBomber.fbx`; awaiting upload id. AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.GoblinShaman`: Goblin Shaman, Humanoid, Lv 14, 1.7 x 4.0 x 1.1 studs (headdress + staff), 20.0k tris; skull headdress, crow, crystal staff; built with `tools/mobs/goblins.py -- shaman` (goblin family base `tools/mobs/goblin.py`, shared humanoid rig), FBX `assets/out/fbx/Monsters/GoblinShaman.fbx`; awaiting upload id. AnimationController-ready (idle, walk, attack, hit, death)
 - [ ] `Monsters.SaplingTreant`: Sapling Treant, Plant, Lv 15, about 3.4, 6.5, 3.4 studs; AnimationController-ready (idle, walk, attack, hit, death)
 - [ ] `Monsters.BanditPoacher`: Bandit Poacher, Humanoid, Lv 9, about 2.2, 3.6, 2.2 studs; AnimationController-ready (idle, walk, attack, hit, death)
 - [ ] `Monsters.BanditThug`: Bandit Thug, Humanoid, Lv 12, about 2.2, 3.6, 2.2 studs; AnimationController-ready (idle, walk, attack, hit, death)
@@ -296,14 +330,14 @@ Optional per-cut models (`Chunk`, `Fillet`, `Slice`, `Dice`, `Mince`): add an it
 
 ## Bosses
 
-Mini bosses are about 1.6x a regular monster, world bosses about 3x or more. AnimationController-ready; a lair or world boss gets a taller, readable silhouette.
+Bosses tower over players (about 5 studs tall): mini bosses 5-7x, so 25-35 studs tall and about 12-25 wide; world bosses 8-10x, so 40-50 studs tall and about 24-35 wide. The registry/greybox stand-ins are 12x28x12 (mini) and 24x45x24 (world). AnimationController-ready; bigger models need proportionally bigger bevels and details to stay readable.
 
-- [ ] `Bosses.Snaggletooth`: Snaggletooth, Goblin Chief (mini boss, Lv 7)
+- [ ] `Bosses.Snaggletooth`: Snaggletooth, Goblin Chief (mini boss, Lv 7), 20.2 x 28 x 15.5 studs, 19.6k tris; scrap crown, giant tusk, cleaver; built with `tools/mobs/goblins.py -- snaggletooth` (goblin family base `tools/mobs/goblin.py`, shared humanoid rig), FBX `assets/out/fbx/Bosses/Snaggletooth.fbx`; awaiting upload id.
 - [ ] `Bosses.JellykingPlop`: Jellyking Plop (mini boss, Lv 8)
 - [ ] `Bosses.OldRed`: Old Red, the Great Fox (mini boss, Lv 8)
 - [ ] `Bosses.QueenVespa`: Queen Vespa (mini boss, Lv 15)
 - [ ] `Bosses.Ashfang`: Ashfang, the Pack Lord (mini boss, Lv 16)
-- [ ] `Bosses.Skarg`: Skarg Eyegouger, Goblin Warchief (mini boss, Lv 15)
+- [ ] `Bosses.Skarg`: Skarg Eyegouger, Goblin Warchief (mini boss, Lv 15), 31 x 32 x 17.5 studs (axe), 19.9k tris; horned crown, eye plate, spiked pauldrons, chained axe; built with `tools/mobs/goblins.py -- skarg` (goblin family base `tools/mobs/goblin.py`, shared humanoid rig), FBX `assets/out/fbx/Bosses/Skarg.fbx`; awaiting upload id.
 - [ ] `Bosses.SilkmotherVyra`: Silkmother Vyra (mini boss, Lv 17)
 - [ ] `Bosses.OldTusk`: Old Tusk, King of the Thornbacks (mini boss, Lv 16)
 - [ ] `Bosses.RedhandRafe`: Redhand Rafe, Bandit Captain (mini boss, Lv 12)
@@ -322,7 +356,7 @@ Mini bosses are about 1.6x a regular monster, world bosses about 3x or more. Ani
 
 ## Lairs
 
-Boss sites placed from `WorldLayout.Vale.lairs`. About 30 studs wide footprint; the boss stands at the centre.
+Boss sites placed from `WorldLayout.Vale.lairs`. About 30 studs wide footprint (mini boss lairs); world boss lairs need about 60. The boss stands at the centre.
 
 - [ ] `Lairs.GoblinBurrow`: Goblin Burrow (MeadowEdge), home of snaggletooth
 - [ ] `Lairs.JellyPond`: Jelly Pond (MeadowEdge), home of jellyking plop

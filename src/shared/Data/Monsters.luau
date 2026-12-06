@@ -10,6 +10,17 @@
 --   asset: Data/Assets name (AnimationController-ready model); greybox: stand-in when it has no id
 
 export type Drop = { kind: string, id: string, chance: number, min: number, max: number }
+-- A regular monster's move (generated from tools/gen_monsters.py SKILLS). Damage = attack x mult per hit.
+--   kind: "hit" (default, a cone in front) | "dash" (charges along a lane at the target, hits where it lands) |
+--         "shot" (a lane from the monster, it stays put: slings, bolts) | "blast" (a circle of radius `reach` on the spot the target stood)
+--   wind: seconds of visible windup before the (first) hit · rec: recovery after the last hit · cd: cooldown
+--   minR/maxR: target distance window it can start from · arc/reach: cone angle (deg) and length · width/reach: dash lane
+--   hits/gap: multi-hit (Flurry) · below: only under this HP fraction · fx: status on hit ({ "bleed", seconds, dmg per sec x attack })
+--   w: pick weight among the skills that are ready
+export type Skill = {
+	id: string, kind: string?, mult: number, wind: number, rec: number, cd: number, minR: number?, maxR: number,
+	arc: number?, reach: number, width: number?, hits: number?, gap: number?, below: number?, fx: any?, w: number,
+}
 export type Def = {
 	id: string,
 	name: string,
@@ -26,10 +37,17 @@ export type Def = {
 	interval: number,
 	xp: number,
 	family: string?, traits: { string }?, group: { number }?, boss: string?, lair: string?, trophy: string?,
-	escort: { any }?, script: { any }?, rewards: any?,
+	stand: number?, -- ranged monsters stop chasing at this distance
+	escort: { any }?, script: { any }?, rewards: any?, skills: { any }?, -- skills: { Skill }, kept loose like script
 	drops: { Drop },
 	greybox: { size: Vector3, color: Color3, shape: string }, -- shape: "Ball" | "Block"
+	radius: number?, -- bosses only (set below): half the footprint, added to melee reach
 }
+
+-- Checks one skill literal on its own (mixed-shape literals in one array confuse the type checker).
+local function skill(s: Skill): Skill
+	return s
+end
 
 local list: { Def } = {
 	{
@@ -104,6 +122,13 @@ local list: { Def } = {
 		id = "goblin_scout", name = "Goblin Scout", asset = "Monsters.GoblinScout", level = 4,
 		hp = 50, attack = 9, defense = 3, crit = 0.06, dodge = 0.06, speed = 12, aggro = 24, leash = 70, interval = 1.8, xp = 18,
 		family = "Humanoid", traits = { "Rabble" }, group = { 2, 3 },
+		skills = {
+			skill{ id = "Stab", mult = 1.0, wind = 0.25, rec = 0.45, cd = 0, maxR = 5, arc = 55, reach = 6.5, w = 5 },
+			skill{ id = "Slash", mult = 1.3, wind = 0.4, rec = 0.5, cd = 4, maxR = 5, arc = 130, reach = 7, w = 3 },
+			skill{ id = "Puncture", mult = 0.9, wind = 0.35, rec = 0.5, cd = 7, maxR = 5, arc = 40, reach = 6.5, fx = { "bleed", 4, 0.3 }, w = 3 },
+			skill{ id = "Lunge", kind = "dash", mult = 1.5, wind = 0.5, rec = 0.6, cd = 9, minR = 7, maxR = 15, width = 5, reach = 4, w = 4 },
+			skill{ id = "Flurry", mult = 0.5, hits = 3, gap = 0.2, wind = 0.3, rec = 0.5, cd = 10, maxR = 5, arc = 70, reach = 6.5, below = 0.5, w = 4 },
+		},
 		drops = { { kind = "Gold", id = "gold", chance = 0.6, min = 2, max = 5 }, { kind = "Material", id = "rusty_iron", chance = 0.4, min = 1, max = 1 }, { kind = "Material", id = "goblin_ear", chance = 0.5, min = 1, max = 1 }, { kind = "Ingredient", id = "potato", chance = 0.2, min = 1, max = 2 }, { kind = "Ingredient", id = "onion", chance = 0.2, min = 1, max = 2 }, { kind = "Ingredient", id = "carrot", chance = 0.2, min = 1, max = 2 }, { kind = "Ingredient", id = "apple", chance = 0.2, min = 1, max = 2 }, { kind = "Consumable", id = "recipe_scrap", chance = 0.08, min = 1, max = 1 } },
 		greybox = { size = Vector3.new(1.8, 3, 1.8), color = Color3.fromRGB(110, 150, 70), shape = "Block" },
 	},
@@ -125,6 +150,12 @@ local list: { Def } = {
 		id = "goblin_scrapper", name = "Goblin Scrapper", asset = "Monsters.GoblinScrapper", level = 8,
 		hp = 100, attack = 15, defense = 6, crit = 0.06, dodge = 0.04, speed = 12, aggro = 28, leash = 80, interval = 1.7, xp = 30,
 		family = "Humanoid", traits = { "Rabble" }, group = { 2, 3 },
+		skills = {
+			skill{ id = "Bonk", mult = 1.0, wind = 0.35, rec = 0.5, cd = 0, maxR = 5, arc = 70, reach = 6.5, w = 5 },
+			skill{ id = "Smash", mult = 1.6, wind = 0.6, rec = 0.7, cd = 7, maxR = 5, arc = 50, reach = 6.5, w = 3 },
+			skill{ id = "Sweep", mult = 1.1, wind = 0.45, rec = 0.55, cd = 5, maxR = 5, arc = 150, reach = 7, w = 3 },
+			skill{ id = "Pound", mult = 0.9, wind = 0.5, rec = 0.7, cd = 10, maxR = 5, arc = 360, reach = 6.5, below = 0.6, w = 4 },
+		},
 		drops = { { kind = "Gold", id = "gold", chance = 0.75, min = 5, max = 12 }, { kind = "Material", id = "rusty_iron", chance = 0.5, min = 1, max = 1 }, { kind = "Material", id = "goblin_ear", chance = 0.5, min = 1, max = 1 }, { kind = "Ingredient", id = "carrot", chance = 0.2, min = 1, max = 2 }, { kind = "Ingredient", id = "onion", chance = 0.2, min = 1, max = 2 }, { kind = "Ingredient", id = "apple", chance = 0.2, min = 1, max = 2 }, { kind = "Consumable", id = "recipe_scrap", chance = 0.1, min = 1, max = 1 } },
 		greybox = { size = Vector3.new(1.8, 3, 1.8), color = Color3.fromRGB(110, 150, 70), shape = "Block" },
 	},
@@ -132,6 +163,12 @@ local list: { Def } = {
 		id = "goblin_slinger", name = "Goblin Slinger", asset = "Monsters.GoblinSlinger", level = 10,
 		hp = 98, attack = 18, defense = 5, crit = 0.12, dodge = 0.08, speed = 11, aggro = 34, leash = 90, interval = 2, xp = 38,
 		family = "Humanoid", traits = { "Rabble", "Ranged" }, group = { 2, 3 },
+		stand = 20,
+		skills = {
+			skill{ id = "Shot", kind = "shot", mult = 1.0, wind = 0.4, rec = 0.5, cd = 0, minR = 6, maxR = 26, width = 2.5, reach = 30, w = 5 },
+			skill{ id = "TwinShot", kind = "shot", mult = 0.7, hits = 2, gap = 0.35, wind = 0.4, rec = 0.5, cd = 6, minR = 6, maxR = 26, width = 2.5, reach = 30, w = 3 },
+			skill{ id = "Lash", mult = 0.8, wind = 0.3, rec = 0.5, cd = 0, maxR = 6, arc = 80, reach = 6.5, w = 4 },
+		},
 		drops = { { kind = "Gold", id = "gold", chance = 0.75, min = 7, max = 15 }, { kind = "Material", id = "rusty_iron", chance = 0.4, min = 1, max = 1 }, { kind = "Material", id = "goblin_ear", chance = 0.45, min = 1, max = 1 }, { kind = "Ingredient", id = "potato", chance = 0.2, min = 1, max = 2 }, { kind = "Consumable", id = "recipe_scrap", chance = 0.1, min = 1, max = 1 } },
 		greybox = { size = Vector3.new(1.8, 3, 1.8), color = Color3.fromRGB(110, 150, 70), shape = "Block" },
 	},
@@ -139,6 +176,11 @@ local list: { Def } = {
 		id = "goblin_sneak", name = "Goblin Sneak", asset = "Monsters.GoblinSneak", level = 11,
 		hp = 105, attack = 20, defense = 6, crit = 0.18, dodge = 0.22, speed = 15, aggro = 30, leash = 90, interval = 1.4, xp = 44,
 		family = "Humanoid", traits = { "Ambush" },
+		skills = {
+			skill{ id = "Jab", mult = 0.9, wind = 0.2, rec = 0.35, cd = 0, maxR = 5, arc = 50, reach = 6.2, w = 5 },
+			skill{ id = "DoubleSlice", mult = 0.65, hits = 2, gap = 0.2, wind = 0.25, rec = 0.45, cd = 4, maxR = 5, arc = 100, reach = 6.5, w = 4 },
+			skill{ id = "Backstab", kind = "dash", mult = 1.6, wind = 0.35, rec = 0.5, cd = 9, minR = 7, maxR = 18, width = 4, reach = 4, fx = { "bleed", 3, 0.25 }, w = 4 },
+		},
 		drops = { { kind = "Gold", id = "gold", chance = 0.8, min = 8, max = 18 }, { kind = "Material", id = "rusty_iron", chance = 0.4, min = 1, max = 1 }, { kind = "Material", id = "goblin_ear", chance = 0.45, min = 1, max = 1 }, { kind = "Consumable", id = "recipe_scrap", chance = 0.12, min = 1, max = 1 } },
 		greybox = { size = Vector3.new(1.8, 3, 1.8), color = Color3.fromRGB(110, 150, 70), shape = "Block" },
 	},
@@ -160,6 +202,12 @@ local list: { Def } = {
 		id = "goblin_bomber", name = "Goblin Bomber", asset = "Monsters.GoblinBomber", level = 13,
 		hp = 120, attack = 17, defense = 5, crit = 0.05, dodge = 0.04, speed = 14, aggro = 26, leash = 80, interval = 2, xp = 48,
 		family = "Humanoid", traits = { "Blast" },
+		stand = 16,
+		skills = {
+			skill{ id = "Lob", kind = "blast", mult = 1.2, wind = 0.7, rec = 0.6, cd = 0, minR = 6, maxR = 22, reach = 5, w = 5 },
+			skill{ id = "Barrage", kind = "blast", mult = 0.6, hits = 3, gap = 0.45, wind = 0.7, rec = 0.6, cd = 10, minR = 6, maxR = 22, reach = 4, w = 3 },
+			skill{ id = "Whack", mult = 0.8, wind = 0.35, rec = 0.5, cd = 0, maxR = 6, arc = 90, reach = 6.5, w = 4 },
+		},
 		drops = { { kind = "Gold", id = "gold", chance = 0.8, min = 9, max = 20 }, { kind = "Material", id = "rusty_iron", chance = 0.5, min = 1, max = 2 }, { kind = "Material", id = "goblin_ear", chance = 0.4, min = 1, max = 1 }, { kind = "Consumable", id = "recipe_scrap", chance = 0.12, min = 1, max = 1 } },
 		greybox = { size = Vector3.new(1.8, 3, 1.8), color = Color3.fromRGB(110, 150, 70), shape = "Block" },
 	},
@@ -167,6 +215,12 @@ local list: { Def } = {
 		id = "goblin_shaman", name = "Goblin Shaman", asset = "Monsters.GoblinShaman", level = 14,
 		hp = 130, attack = 22, defense = 6, crit = 0.06, dodge = 0.06, speed = 10, aggro = 32, leash = 90, interval = 2.2, xp = 56,
 		family = "Humanoid", traits = { "Hex", "Mend Ally" },
+		stand = 18,
+		skills = {
+			skill{ id = "HexBolt", kind = "blast", mult = 1.0, wind = 0.6, rec = 0.5, cd = 0, minR = 6, maxR = 24, reach = 3.5, fx = { "slow", 3 }, w = 5 },
+			skill{ id = "CrowStrike", kind = "shot", mult = 0.9, wind = 0.45, rec = 0.5, cd = 5, minR = 6, maxR = 24, width = 3, reach = 28, w = 3 },
+			skill{ id = "StaffBash", mult = 0.9, wind = 0.4, rec = 0.5, cd = 0, maxR = 6, arc = 90, reach = 6.5, w = 4 },
+		},
 		drops = { { kind = "Gold", id = "gold", chance = 0.8, min = 10, max = 22 }, { kind = "Material", id = "goblin_ear", chance = 0.5, min = 1, max = 1 }, { kind = "Ingredient", id = "thyme", chance = 0.3, min = 1, max = 2 }, { kind = "Ingredient", id = "wild_garlic", chance = 0.3, min = 1, max = 2 }, { kind = "Consumable", id = "recipe_scrap", chance = 0.12, min = 1, max = 1 } },
 		greybox = { size = Vector3.new(1.8, 3, 1.8), color = Color3.fromRGB(110, 150, 70), shape = "Block" },
 	},
@@ -380,8 +434,14 @@ local list: { Def } = {
 		script = {
 			{ t = "hp", at = 0.5, act = "summon", kind = "goblin_scout", n = 2 },
 		},
+		skills = {
+			skill{ id = "Chop", mult = 1.0, wind = 0.55, rec = 0.6, cd = 0, maxR = 12, arc = 70, reach = 75, w = 5 },
+			skill{ id = "Cleave", mult = 1.1, wind = 0.65, rec = 0.7, cd = 5, maxR = 12, arc = 160, reach = 70, w = 3 },
+			skill{ id = "Rush", kind = "dash", mult = 1.4, wind = 0.6, rec = 0.8, cd = 11, minR = 9, maxR = 26, width = 9, reach = 40, w = 4 },
+			skill{ id = "Stomp", mult = 1.0, wind = 0.7, rec = 0.8, cd = 14, maxR = 12, arc = 360, reach = 65, below = 0.5, w = 4 },
+		},
 		drops = { { kind = "Gold", id = "gold", chance = 1, min = 40, max = 60 }, { kind = "Material", id = "goblin_ear", chance = 1, min = 1, max = 2 }, { kind = "Material", id = "rusty_iron", chance = 0.8, min = 2, max = 4 }, { kind = "Ingredient", id = "potato", chance = 0.9, min = 3, max = 5 }, { kind = "Ingredient", id = "onion", chance = 0.7, min = 2, max = 3 }, { kind = "Ingredient", id = "carrot", chance = 0.7, min = 2, max = 3 }, { kind = "Ingredient", id = "apple", chance = 0.7, min = 2, max = 4 }, { kind = "Consumable", id = "recipe_scrap", chance = 1, min = 1, max = 1 } },
-		greybox = { size = Vector3.new(4, 7.2, 4), color = Color3.fromRGB(200, 90, 60), shape = "Block" },
+		greybox = { size = Vector3.new(12, 28, 12), color = Color3.fromRGB(200, 90, 60), shape = "Block" },
 	},
 	{
 		id = "jellyking_plop", name = "Jellyking Plop", asset = "Bosses.JellykingPlop", level = 8,
@@ -392,7 +452,7 @@ local list: { Def } = {
 			{ t = "hp", at = 0.4, act = "summon", kind = "slimelet", n = 2 },
 		},
 		drops = { { kind = "Ingredient", id = "slime_gel", chance = 1, min = 5, max = 8 }, { kind = "Material", id = "slime_core", chance = 1, min = 2, max = 2 }, { kind = "Ingredient", id = "bramble_berry", chance = 0.6, min = 3, max = 5 }, { kind = "Consumable", id = "recipe_scrap", chance = 1, min = 1, max = 1 } },
-		greybox = { size = Vector3.new(4, 7.2, 4), color = Color3.fromRGB(200, 90, 60), shape = "Block" },
+		greybox = { size = Vector3.new(12, 28, 12), color = Color3.fromRGB(200, 90, 60), shape = "Block" },
 	},
 	{
 		id = "old_red", name = "Old Red, the Great Fox", asset = "Bosses.OldRed", level = 8,
@@ -404,7 +464,7 @@ local list: { Def } = {
 			{ t = "hp", at = 0.33, act = "untarget", dur = 3, nextMult = 1.8 },
 		},
 		drops = { { kind = "Material", id = "fox_pelt", chance = 1, min = 2, max = 2 }, { kind = "Ingredient", id = "rabbit", chance = 1, min = 2, max = 3 }, { kind = "Ingredient", id = "wood_pigeon", chance = 0.6, min = 2, max = 2 }, { kind = "Ingredient", id = "thyme", chance = 0.5, min = 2, max = 3 }, { kind = "Consumable", id = "recipe_scrap", chance = 1, min = 1, max = 1 } },
-		greybox = { size = Vector3.new(4, 7.2, 4), color = Color3.fromRGB(200, 90, 60), shape = "Block" },
+		greybox = { size = Vector3.new(12, 28, 12), color = Color3.fromRGB(200, 90, 60), shape = "Block" },
 	},
 	{
 		id = "queen_vespa", name = "Queen Vespa", asset = "Bosses.QueenVespa", level = 15,
@@ -416,7 +476,7 @@ local list: { Def } = {
 			{ t = "hp", at = 0.4, act = "enrage", atk = 0, int = 0.75 },
 		},
 		drops = { { kind = "Ingredient", id = "royal_jelly", chance = 1, min = 1, max = 2 }, { kind = "Ingredient", id = "honey", chance = 1, min = 3, max = 5 }, { kind = "Material", id = "wasp_stinger", chance = 1, min = 3, max = 3 }, { kind = "Consumable", id = "recipe_scrap", chance = 1, min = 2, max = 2 } },
-		greybox = { size = Vector3.new(4, 7.2, 4), color = Color3.fromRGB(120, 60, 140), shape = "Block" },
+		greybox = { size = Vector3.new(12, 28, 12), color = Color3.fromRGB(120, 60, 140), shape = "Block" },
 	},
 	{
 		id = "ashfang", name = "Ashfang, the Pack Lord", asset = "Bosses.Ashfang", level = 16,
@@ -431,7 +491,7 @@ local list: { Def } = {
 			{ t = "hp", at = 0.25, act = "summon", kind = "wolf", n = 1 },
 		},
 		drops = { { kind = "Material", id = "wolf_pelt", chance = 1, min = 2, max = 2 }, { kind = "Material", id = "wolf_fang", chance = 1, min = 3, max = 3 }, { kind = "Material", id = "ashfang_pelt", chance = 1, min = 1, max = 1 }, { kind = "Ingredient", id = "deer", chance = 0.3, min = 1, max = 1 }, { kind = "Consumable", id = "recipe_scrap", chance = 1, min = 2, max = 2 } },
-		greybox = { size = Vector3.new(4, 7.2, 4), color = Color3.fromRGB(120, 60, 140), shape = "Block" },
+		greybox = { size = Vector3.new(12, 28, 12), color = Color3.fromRGB(120, 60, 140), shape = "Block" },
 	},
 	{
 		id = "skarg", name = "Skarg Eyegouger, Goblin Warchief", asset = "Bosses.Skarg", level = 15,
@@ -441,8 +501,14 @@ local list: { Def } = {
 			{ t = "every", s = 12, act = "buff", who = "goblin_", atk = 0.15, dur = 6, r = 25 },
 			{ t = "every", s = 15, act = "bomb", mult = 1.2 },
 		},
+		skills = {
+			skill{ id = "Chop", mult = 1.0, wind = 0.6, rec = 0.6, cd = 0, maxR = 12, arc = 60, reach = 75, w = 5 },
+			skill{ id = "CrossCleave", mult = 0.8, hits = 2, gap = 0.35, wind = 0.55, rec = 0.7, cd = 6, maxR = 12, arc = 120, reach = 70, w = 3 },
+			skill{ id = "Whirlwind", mult = 0.6, hits = 3, gap = 0.4, wind = 0.5, rec = 0.8, cd = 12, maxR = 12, arc = 360, reach = 70, w = 3 },
+			skill{ id = "Charge", kind = "dash", mult = 1.4, wind = 0.6, rec = 0.8, cd = 12, minR = 9, maxR = 26, width = 9, reach = 40, w = 4 },
+		},
 		drops = { { kind = "Gold", id = "gold", chance = 1, min = 120, max = 180 }, { kind = "Material", id = "goblin_ear", chance = 1, min = 3, max = 3 }, { kind = "Material", id = "rusty_iron", chance = 1, min = 6, max = 6 }, { kind = "Ingredient", id = "honey", chance = 0.4, min = 1, max = 2 }, { kind = "Ingredient", id = "wild_garlic", chance = 0.6, min = 2, max = 3 }, { kind = "Consumable", id = "recipe_scrap", chance = 1, min = 2, max = 2 } },
-		greybox = { size = Vector3.new(4, 7.2, 4), color = Color3.fromRGB(120, 60, 140), shape = "Block" },
+		greybox = { size = Vector3.new(12, 28, 12), color = Color3.fromRGB(120, 60, 140), shape = "Block" },
 	},
 	{
 		id = "silkmother_vyra", name = "Silkmother Vyra", asset = "Bosses.SilkmotherVyra", level = 17,
@@ -455,7 +521,7 @@ local list: { Def } = {
 			{ t = "hp", at = 0.33, act = "summon", kind = "spiderling", n = 3 },
 		},
 		drops = { { kind = "Material", id = "spider_silk", chance = 1, min = 4, max = 6 }, { kind = "Ingredient", id = "chanterelle", chance = 0.5, min = 2, max = 3 }, { kind = "Ingredient", id = "cep", chance = 0.4, min = 1, max = 2 }, { kind = "Consumable", id = "recipe_scrap", chance = 1, min = 2, max = 2 } },
-		greybox = { size = Vector3.new(4, 7.2, 4), color = Color3.fromRGB(120, 60, 140), shape = "Block" },
+		greybox = { size = Vector3.new(12, 28, 12), color = Color3.fromRGB(120, 60, 140), shape = "Block" },
 	},
 	{
 		id = "old_tusk", name = "Old Tusk, King of the Thornbacks", asset = "Bosses.OldTusk", level = 16,
@@ -466,7 +532,7 @@ local list: { Def } = {
 			{ t = "hp", at = 0.5, act = "strike", mult = 2, fx = { "stagger", 2 } },
 		},
 		drops = { { kind = "Ingredient", id = "thornback_haunch", chance = 1, min = 3, max = 4 }, { kind = "Material", id = "boar_tusk", chance = 1, min = 2, max = 2 }, { kind = "Ingredient", id = "golden_boar", chance = 0.7, min = 1, max = 1 }, { kind = "Ingredient", id = "apple", chance = 0.5, min = 2, max = 3 }, { kind = "Consumable", id = "recipe_scrap", chance = 1, min = 2, max = 2 } },
-		greybox = { size = Vector3.new(4, 7.2, 4), color = Color3.fromRGB(120, 60, 140), shape = "Block" },
+		greybox = { size = Vector3.new(12, 28, 12), color = Color3.fromRGB(120, 60, 140), shape = "Block" },
 	},
 	{
 		id = "redhand_rafe", name = "Redhand Rafe, Bandit Captain", asset = "Bosses.RedhandRafe", level = 12,
@@ -477,7 +543,7 @@ local list: { Def } = {
 			{ t = "hp", at = 0.5, act = "pulse", dmg = 0, r = 9999, fx = { "slow", 4 } },
 		},
 		drops = { { kind = "Gold", id = "gold", chance = 1, min = 100, max = 160 }, { kind = "Material", id = "outlaw_badge", chance = 1, min = 1, max = 1 }, { kind = "Material", id = "rusty_iron", chance = 1, min = 5, max = 5 }, { kind = "Ingredient", id = "deer", chance = 0.6, min = 1, max = 2 }, { kind = "Ingredient", id = "honey", chance = 0.8, min = 2, max = 3 }, { kind = "Consumable", id = "recipe_scrap", chance = 1, min = 2, max = 2 } },
-		greybox = { size = Vector3.new(4, 7.2, 4), color = Color3.fromRGB(60, 100, 160), shape = "Block" },
+		greybox = { size = Vector3.new(12, 28, 12), color = Color3.fromRGB(60, 100, 160), shape = "Block" },
 	},
 	{
 		id = "mudclaw", name = "Mudclaw, the Crab King", asset = "Bosses.Mudclaw", level = 14,
@@ -490,7 +556,7 @@ local list: { Def } = {
 			{ t = "hp", at = 0.5, act = "summon", kind = "river_crab", n = 2 },
 		},
 		drops = { { kind = "Ingredient", id = "river_crab", chance = 1, min = 3, max = 5 }, { kind = "Ingredient", id = "king_crab_claw", chance = 1, min = 1, max = 2 }, { kind = "Material", id = "crab_shell", chance = 1, min = 4, max = 4 }, { kind = "Ingredient", id = "crayfish", chance = 0.6, min = 3, max = 5 }, { kind = "Consumable", id = "recipe_scrap", chance = 1, min = 2, max = 2 } },
-		greybox = { size = Vector3.new(4, 7.2, 4), color = Color3.fromRGB(60, 100, 160), shape = "Block" },
+		greybox = { size = Vector3.new(12, 28, 12), color = Color3.fromRGB(60, 100, 160), shape = "Block" },
 	},
 	{
 		id = "gar", name = "Gar, the Razorfin Tyrant", asset = "Bosses.Gar", level = 16,
@@ -502,7 +568,7 @@ local list: { Def } = {
 			{ t = "hp", at = 0.5, act = "untarget", dur = 4, nextMult = 1.6 },
 		},
 		drops = { { kind = "Ingredient", id = "trout", chance = 1, min = 3, max = 4 }, { kind = "Ingredient", id = "river_perch", chance = 1, min = 2, max = 3 }, { kind = "Ingredient", id = "pike_roe", chance = 1, min = 1, max = 2 }, { kind = "Material", id = "pike_fin", chance = 1, min = 3, max = 3 }, { kind = "Consumable", id = "recipe_scrap", chance = 1, min = 2, max = 2 } },
-		greybox = { size = Vector3.new(4, 7.2, 4), color = Color3.fromRGB(60, 100, 160), shape = "Block" },
+		greybox = { size = Vector3.new(12, 28, 12), color = Color3.fromRGB(60, 100, 160), shape = "Block" },
 	},
 	{
 		id = "brakka", name = "Brakka Skullsplitter, Orc Chieftain", asset = "Bosses.Brakka", level = 24,
@@ -515,7 +581,7 @@ local list: { Def } = {
 			{ t = "hp", at = 0.3, act = "enrage", atk = 0.3, int = 0.8 },
 		},
 		drops = { { kind = "Gold", id = "gold", chance = 1, min = 300, max = 450 }, { kind = "Material", id = "orc_tusk", chance = 1, min = 3, max = 3 }, { kind = "Material", id = "orc_hide", chance = 1, min = 2, max = 2 }, { kind = "Material", id = "chieftain_blade", chance = 1, min = 1, max = 1 }, { kind = "Ingredient", id = "boar_belly", chance = 1, min = 2, max = 2 }, { kind = "Ingredient", id = "boar_chop", chance = 1, min = 2, max = 2 }, { kind = "Ingredient", id = "golden_boar", chance = 0.4, min = 1, max = 1 }, { kind = "Consumable", id = "recipe_scrap", chance = 1, min = 2, max = 2 } },
-		greybox = { size = Vector3.new(4, 7.2, 4), color = Color3.fromRGB(150, 40, 60), shape = "Block" },
+		greybox = { size = Vector3.new(12, 28, 12), color = Color3.fromRGB(150, 40, 60), shape = "Block" },
 	},
 	{
 		id = "sir_aldric", name = "Sir Aldric, the Hollow Knight", asset = "Bosses.SirAldric", level = 27,
@@ -528,7 +594,7 @@ local list: { Def } = {
 			{ t = "hp", at = 0.6, act = "summon", kind = "barrow_skeleton", n = 2 },
 		},
 		drops = { { kind = "Material", id = "grave_plate", chance = 1, min = 3, max = 3 }, { kind = "Material", id = "bone_dust", chance = 1, min = 4, max = 4 }, { kind = "Material", id = "hollow_crest", chance = 1, min = 1, max = 1 }, { kind = "Ingredient", id = "moonleaf", chance = 0.4, min = 1, max = 1 }, { kind = "Consumable", id = "recipe_scrap", chance = 1, min = 2, max = 2 } },
-		greybox = { size = Vector3.new(4, 7.2, 4), color = Color3.fromRGB(150, 40, 60), shape = "Block" },
+		greybox = { size = Vector3.new(12, 28, 12), color = Color3.fromRGB(150, 40, 60), shape = "Block" },
 	},
 	{
 		id = "lanternbearer", name = "The Lanternbearer", asset = "Bosses.Lanternbearer", level = 23,
@@ -540,7 +606,7 @@ local list: { Def } = {
 			{ t = "hp", at = 0.5, act = "summon", kind = "grove_wisp", n = 2 },
 		},
 		drops = { { kind = "Ingredient", id = "wisp_nectar", chance = 1, min = 3, max = 4 }, { kind = "Material", id = "wisp_dust", chance = 1, min = 4, max = 4 }, { kind = "Material", id = "lantern_core", chance = 1, min = 1, max = 1 }, { kind = "Ingredient", id = "moonleaf", chance = 0.5, min = 1, max = 2 }, { kind = "Consumable", id = "recipe_scrap", chance = 1, min = 2, max = 2 } },
-		greybox = { size = Vector3.new(4, 7.2, 4), color = Color3.fromRGB(150, 40, 60), shape = "Block" },
+		greybox = { size = Vector3.new(12, 28, 12), color = Color3.fromRGB(150, 40, 60), shape = "Block" },
 	},
 	{
 		id = "grogg", name = "Grogg, the Moss Troll", asset = "Bosses.Grogg", level = 26,
@@ -552,7 +618,7 @@ local list: { Def } = {
 			{ t = "hp", at = 0.3, act = "enrage", atk = 0.3, int = 0.8 },
 		},
 		drops = { { kind = "Ingredient", id = "troll_haunch", chance = 1, min = 2, max = 3 }, { kind = "Material", id = "troll_hide", chance = 1, min = 2, max = 2 }, { kind = "Material", id = "gnarl_heartwood", chance = 1, min = 2, max = 2 }, { kind = "Ingredient", id = "bear_haunch", chance = 0.5, min = 1, max = 2 }, { kind = "Ingredient", id = "ironbark", chance = 0.6, min = 2, max = 3 }, { kind = "Consumable", id = "recipe_scrap", chance = 1, min = 2, max = 2 } },
-		greybox = { size = Vector3.new(4, 7.2, 4), color = Color3.fromRGB(150, 40, 60), shape = "Block" },
+		greybox = { size = Vector3.new(12, 28, 12), color = Color3.fromRGB(150, 40, 60), shape = "Block" },
 	},
 	{
 		id = "skarn", name = "Skarn, the Barrow Warden", asset = "Bosses.Skarn", level = 29,
@@ -564,7 +630,7 @@ local list: { Def } = {
 			{ t = "every", s = 8, act = "pulse", dmg = 0.3, r = 12, fx = { "poison", 4 } },
 		},
 		drops = { { kind = "Material", id = "bone_dust", chance = 1, min = 6, max = 6 }, { kind = "Material", id = "warden_sigil", chance = 1, min = 1, max = 1 }, { kind = "Ingredient", id = "truffle", chance = 1, min = 1, max = 2 }, { kind = "Material", id = "wraith_ectoplasm", chance = 1, min = 2, max = 2 }, { kind = "Ingredient", id = "moonleaf", chance = 0.8, min = 2, max = 2 }, { kind = "Consumable", id = "recipe_scrap", chance = 1, min = 2, max = 2 } },
-		greybox = { size = Vector3.new(4, 7.2, 4), color = Color3.fromRGB(150, 40, 60), shape = "Block" },
+		greybox = { size = Vector3.new(12, 28, 12), color = Color3.fromRGB(150, 40, 60), shape = "Block" },
 	},
 	{
 		id = "mother_briar", name = "Mother Briar, the Thorn Queen", asset = "Bosses.MotherBriar", level = 14,
@@ -583,7 +649,7 @@ local list: { Def } = {
 			top3 = { { kind = "Ingredient", id = "briar_syrup", chance = 1, min = 3, max = 3 } },
 		},
 		drops = {  },
-		greybox = { size = Vector3.new(9, 16.2, 9), color = Color3.fromRGB(200, 90, 60), shape = "Block" },
+		greybox = { size = Vector3.new(24, 45, 24), color = Color3.fromRGB(200, 90, 60), shape = "Block" },
 	},
 	{
 		id = "hollowhorn", name = "Hollowhorn, the Wild Hunt Stag", asset = "Bosses.Hollowhorn", level = 22,
@@ -603,7 +669,7 @@ local list: { Def } = {
 			top3 = { { kind = "Ingredient", id = "hollowhorn_loin", chance = 1, min = 2, max = 2 }, { kind = "Material", id = "spectral_antler", chance = 1, min = 2, max = 2 } },
 		},
 		drops = {  },
-		greybox = { size = Vector3.new(9, 16.2, 9), color = Color3.fromRGB(120, 60, 140), shape = "Block" },
+		greybox = { size = Vector3.new(24, 45, 24), color = Color3.fromRGB(120, 60, 140), shape = "Block" },
 	},
 	{
 		id = "old_snapjaw", name = "Old Snapjaw, the River Titan", asset = "Bosses.OldSnapjaw", level = 22,
@@ -624,7 +690,7 @@ local list: { Def } = {
 			top3 = { { kind = "Ingredient", id = "titan_egg", chance = 1, min = 2, max = 2 }, { kind = "Ingredient", id = "snapjaw_meat", chance = 1, min = 2, max = 2 } },
 		},
 		drops = {  },
-		greybox = { size = Vector3.new(9, 16.2, 9), color = Color3.fromRGB(60, 100, 160), shape = "Block" },
+		greybox = { size = Vector3.new(24, 45, 24), color = Color3.fromRGB(60, 100, 160), shape = "Block" },
 	},
 	{
 		id = "thornfather", name = "Thornfather, the Elder Treant", asset = "Bosses.Thornfather", level = 32,
@@ -645,7 +711,7 @@ local list: { Def } = {
 			top3 = { { kind = "Ingredient", id = "elder_sap", chance = 1, min = 3, max = 3 }, { kind = "Ingredient", id = "truffle", chance = 1, min = 2, max = 2 } },
 		},
 		drops = {  },
-		greybox = { size = Vector3.new(9, 16.2, 9), color = Color3.fromRGB(150, 40, 60), shape = "Block" },
+		greybox = { size = Vector3.new(24, 45, 24), color = Color3.fromRGB(150, 40, 60), shape = "Block" },
 	},
 	{
 		id = "gorgrim_ironjaw", name = "Gorgrim Ironjaw, the Orc Warlord", asset = "Bosses.GorgrimIronjaw", level = 38,
@@ -665,7 +731,7 @@ local list: { Def } = {
 			top3 = { { kind = "Ingredient", id = "orc_grog", chance = 1, min = 3, max = 3 }, { kind = "Ingredient", id = "golden_boar", chance = 1, min = 2, max = 2 } },
 		},
 		drops = {  },
-		greybox = { size = Vector3.new(9, 16.2, 9), color = Color3.fromRGB(150, 40, 60), shape = "Block" },
+		greybox = { size = Vector3.new(24, 45, 24), color = Color3.fromRGB(150, 40, 60), shape = "Block" },
 	},
 	{
 		id = "slimelet", name = "Slimelet", asset = "Monsters.Slime", level = 2, hp = 22, attack = 4, defense = 1, crit = 0.02, dodge = 0.02, speed = 7, aggro = 22, leash = 70, interval = 2.2, xp = 0,
@@ -751,5 +817,11 @@ local trophies: { [string]: string } = {
 local byId: { [string]: Def } = {}
 for _, m in list do
 	byId[m.id] = m
+	if m.boss then
+		m.radius = math.max(m.greybox.size.X, m.greybox.size.Z) / 2
+	end
 end
-return { list = list, byId = byId, materials = materials, trophies = trophies }
+-- Skill damage lands this many seconds after the windup the client animates: snapshots (4 Hz) and the glide delay what players see.
+local CAST_PAD = 0.25
+
+return { list = list, byId = byId, materials = materials, trophies = trophies, CAST_PAD = CAST_PAD }

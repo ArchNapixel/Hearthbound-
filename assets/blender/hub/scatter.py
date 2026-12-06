@@ -16,8 +16,6 @@ from vale.terrain import seg_dist
 CLEAR = 8  # studs off paths, doorways, lots, spawn
 TREES = 130  # tree budget on the edges. Phone knob.
 UNDERGROWTH = 1.0  # bushes / flowers / grass multiplier. Phone knob.
-HOUSE_R = 17  # backdrop house footprint radius
-HOUSE_CHIMNEY = {"Hub_House_A": (6, 5, 31.4), "Hub_House_B": (-10, 0, 17.6), "Hub_House_C": (8, 2, 29)}
 
 
 def local(px, py, rot, lx, ly):
@@ -53,6 +51,7 @@ class Scatter:
         self.market = xy(ms["center"])
         self.rect(self.market[0] - 45, self.market[1] - 35, self.market[0] + 45, self.market[1] + 35)
         self.rect(self.market[0] + 44, self.market[1] - 6, self.market[0] + 56, self.market[1] + 6)  # "Market" sign
+        self.rect(-34, -34, 34, 34)  # the willow and its roots
         spx, spy = H.spawn
         self.rect(spx - 6 - CLEAR, spy - 6 - CLEAR, spx + 6 + CLEAR, spy + 6 + CLEAR)
 
@@ -192,42 +191,6 @@ def nearest_road_dir(H, x, y):
     return (1 if dx > 0 else -1, 0) if abs(dx) > abs(dy) else (0, 1 if dy > 0 else -1)
 
 
-def houses(s):
-    """Backdrop houses filling the district edges, each facing its nearest road, with a garden: a fence
-    or hedge in front, a woodpile at one side, flowers."""
-    H, rng = s.H, s.rng
-    cands = []
-    for gx in range(int(H.x0) + 30, int(H.x1) - 29, 36):
-        for gy in range(int(H.y0) + 30, int(H.y1) - 29, 36):
-            x, y = gx + rng.uniform(-8, 8), gy + rng.uniform(-8, 8)
-            if s.free(x, y, HOUSE_R, clear=10) and H.edge_dist(x, y) > EDGE_BAND + HOUSE_R:
-                cands.append((H.road_dist(x, y), x, y))
-    kinds = ["Hub_House_A", "Hub_House_B", "Hub_House_C"]
-    placed = 0
-    for _, x, y in sorted(cands):
-        if placed >= 22 or not s.free(x, y, HOUSE_R, clear=10):
-            continue
-        fx, fy = nearest_road_dir(H, x, y)
-        rot = facing_rot(fx, fy)
-        kind = kinds[placed % 3]
-        s.put(kind, x, y, rot, r=HOUSE_R)
-        lx, ly, lz = HOUSE_CHIMNEY[kind]
-        mx, my = local(x, y, rot, lx, ly)
-        s.put("marker_smoke", mx, my, z=lz + 1)
-        # garden pieces sit just outside the house's keep-out circle (HOUSE_R)
-        gx, gy = local(x, y, rot, rng.choice([-7, 7]), -23)
-        if s.free(gx, gy, 4.5, clear=3):
-            s.put(rng.choice(["fence_wood", "hedge"]), gx, gy, rot, r=4.5)
-        wx, wy = local(x, y, rot, rng.choice([-1, 1]) * 21, 2)
-        if s.free(wx, wy, 3, clear=3):
-            s.put(rng.choice(["woodpile", "barrel", "planter"]), wx, wy, rot + math.pi / 2, r=3)
-        for k in range(3):
-            fx2, fy2 = local(x, y, rot, rng.uniform(-10, 10), -rng.uniform(19, 22))
-            if s.free(fx2, fy2, 1.5, clear=2):
-                s.put(rng.choice(["flower_patch", "bush_flower", "flower_patch"]), fx2, fy2, rng.uniform(0, math.tau), rng.uniform(0.8, 1.2))
-        placed += 1
-
-
 def trees(s):
     """Orchard rows of apple trees in the open south, oaks round the edges, pines along the map rim."""
     H, rng = s.H, s.rng
@@ -285,14 +248,16 @@ def markers(s):
 
 
 def place(H):
+    from hub import town
     s = Scatter(H)
     square(s)
     market(s)
     buildings(s)
     tavern_street(s)
+    town.place(s)
     lamps(s)
-    houses(s)
     trees(s)
     undergrowth(s)
     markers(s)
+    place.last = s
     return s.out

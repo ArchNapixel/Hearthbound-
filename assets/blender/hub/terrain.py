@@ -18,6 +18,15 @@ def xy(p):
     return p[0], -p[2]
 
 
+# Town lanes (Roblox x, z pairs). Art only: flat cobble streets for the backdrop town to face. They join the
+# layout's roads, so ground, lamp posts, clearance and the walkable check treat them as roads. Gameplay
+# (anchors, plots, the real roads) is untouched.
+LANE_W = 14
+LANES = [((-290, -110), (290, -110)), ((-290, -175), (-24, -175)), ((24, -175), (290, -175)),
+         ((-110, -175), (-110, -10)), ((110, -175), (110, -10)),
+         ((-255, -175), (-255, 440)), ((255, -175), (255, 440)), ((-255, 440), (255, 440))]
+
+
 class Hub:
     def __init__(self, data):
         H = self.H = data["hub"]
@@ -31,6 +40,8 @@ class Hub:
             L = math.hypot(bx - ax, by - ay)
             ux, uy = (bx - ax) / L, (by - ay) / L
             self.roads.append(((ax - ux * w / 2, ay - uy * w / 2), (bx + ux * w / 2, by + uy * w / 2), w))
+        for (ax, az), (bx, bz) in LANES:
+            self.roads.append((xy((ax, 0, az)), xy((bx, 0, bz)), LANE_W))
         self.square = (*xy(H["square"]["center"]), H["square"]["size"][0] / 2, H["square"]["size"][1] / 2)
         s = H["plotSize"] / 2
         self.lots = [(*xy(p["center"]), s, DIRS[p["facing"]]) for p in H["plots"]]

@@ -30,6 +30,7 @@ import render  # noqa: E402
 import creatures  # noqa: E402
 from hub import build_hub  # noqa: E402
 from hub import landmarks as hub_landmarks  # noqa: E402
+from hub import scatter  # noqa: E402
 from tavern import build_tavern  # noqa: E402
 from tavern import kit as tavern_kit  # noqa: E402
 from tavern import interior as tavern_interior  # noqa: E402
@@ -264,6 +265,8 @@ def build_hub_target(coll):
             wx, wy = x + lx * math.cos(rot) - ly * math.sin(rot), y + lx * math.sin(rot) + ly * math.cos(rot)
             art["colliders"].append([idx[name], hub_landmarks.SHAPES[shape], round(wx, 2), lz, round(-wy, 2), sx, sy, sz,
                                      round(math.degrees(rot) % 360, 1), tilt])
+    for name, shape, x, zc, y, sx, sy, sz in scatter.place.last.colliders:  # houses and skyline landmarks (hub/town.py)
+        art["colliders"].append([idx[name], shape, round(x, 2), zc, round(-y, 2), round(sx, 2), round(sy, 2), round(sz, 2), 0.0, 0])
     path = os.path.join(export.ROOT, "src", "server", "Data", "HubArt.json")
     with open(path, "w", encoding="utf-8") as f:
         json.dump(art, f, separators=(",", ":"))

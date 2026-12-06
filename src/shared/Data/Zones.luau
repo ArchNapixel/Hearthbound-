@@ -36,7 +36,7 @@ local list: { Zone } = {
 			{ kind = "Forage", loot = "field_roots", count = 12, respawn = 90, model = "RootPatch" },
 			{ kind = "Forage", loot = "hazel_thicket", count = 10, respawn = 100, model = "HazelBush" },
 		},
-		monsters = { cap = 6, kinds = { "dustwing_moth", "dustwing_moth", "dustwing_moth", "slime", "slime", "slime", "field_fox", "field_fox", "bramble_slime", "bramble_slime", "goblin_scout", "goblin_scout", "bandit_cutpurse", "meadow_beetle" } },
+		monsters = { cap = 14, kinds = { "dustwing_moth", "dustwing_moth", "dustwing_moth", "slime", "slime", "slime", "field_fox", "field_fox", "bramble_slime", "bramble_slime", "goblin_scout", "goblin_scout", "bandit_cutpurse", "meadow_beetle", "goblin_scrapper", "goblin_slinger", "goblin_sneak", "goblin_bomber", "goblin_shaman" } },
 	},
 	{
 		id = "Whisperwood", name = "Whisperwood", tier = 2, levels = { 8, 18 }, safe = false, dispatchable = true,

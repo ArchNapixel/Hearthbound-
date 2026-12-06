@@ -146,6 +146,10 @@ def emit(d):
     out.append("\t\t" + ", ".join(extra) + ",")
     if d.get("script"):
         out.append("\t\tscript = {\n" + "".join(f"\t\t\t{r},\n" for r in d["script"]) + "\t\t},")
+    if d.get("stand"):
+        out.append(f'\t\tstand = {d["stand"]},')
+    if d.get("skills"):
+        out.append("\t\tskills = {\n" + "".join(f"\t\t\tskill{r},\n" for r in d["skills"]) + "\t\t},")  # skill{...}: Monsters.luau's per-literal type check
     if d.get("rewards"):
         out.append("\t\trewards = {\n" + "".join(f"\t\t\t{k} = {lua_drops(v)},\n" for k, v in d["rewards"].items()) + "\t\t},")
     out.append(f'\t\tdrops = {lua_drops(d["drops"])},')
@@ -232,6 +236,55 @@ TROPHY_NAMES = {
     "mother_briars_bloom": "Mother Briar's Bloom", "hollowhorns_crown": "Hollowhorn's Crown", "old_snapjaws_shell": "Old Snapjaw's Shell",
     "thornfathers_heartwood": "Thornfather's Heartwood", "gorgrims_iron_jaw": "Gorgrim's Iron Jaw",
 }
+# Regular-monster skills: Lua table text, vocabulary in src/shared/Data/Monsters.luau (Skill type). Damage = attack x mult.
+SKILLS = {
+    "goblin_scout": [
+        '{ id = "Stab", mult = 1.0, wind = 0.25, rec = 0.45, cd = 0, maxR = 5, arc = 55, reach = 6.5, w = 5 }',
+        '{ id = "Slash", mult = 1.3, wind = 0.4, rec = 0.5, cd = 4, maxR = 5, arc = 130, reach = 7, w = 3 }',
+        '{ id = "Puncture", mult = 0.9, wind = 0.35, rec = 0.5, cd = 7, maxR = 5, arc = 40, reach = 6.5, fx = { "bleed", 4, 0.3 }, w = 3 }',
+        '{ id = "Lunge", kind = "dash", mult = 1.5, wind = 0.5, rec = 0.6, cd = 9, minR = 7, maxR = 15, width = 5, reach = 4, w = 4 }',
+        '{ id = "Flurry", mult = 0.5, hits = 3, gap = 0.2, wind = 0.3, rec = 0.5, cd = 10, maxR = 5, arc = 70, reach = 6.5, below = 0.5, w = 4 }',
+    ],
+    "goblin_scrapper": [
+        '{ id = "Bonk", mult = 1.0, wind = 0.35, rec = 0.5, cd = 0, maxR = 5, arc = 70, reach = 6.5, w = 5 }',
+        '{ id = "Smash", mult = 1.6, wind = 0.6, rec = 0.7, cd = 7, maxR = 5, arc = 50, reach = 6.5, w = 3 }',
+        '{ id = "Sweep", mult = 1.1, wind = 0.45, rec = 0.55, cd = 5, maxR = 5, arc = 150, reach = 7, w = 3 }',
+        '{ id = "Pound", mult = 0.9, wind = 0.5, rec = 0.7, cd = 10, maxR = 5, arc = 360, reach = 6.5, below = 0.6, w = 4 }',
+    ],
+    "goblin_slinger": [
+        '{ id = "Shot", kind = "shot", mult = 1.0, wind = 0.4, rec = 0.5, cd = 0, minR = 6, maxR = 26, width = 2.5, reach = 30, w = 5 }',
+        '{ id = "TwinShot", kind = "shot", mult = 0.7, hits = 2, gap = 0.35, wind = 0.4, rec = 0.5, cd = 6, minR = 6, maxR = 26, width = 2.5, reach = 30, w = 3 }',
+        '{ id = "Lash", mult = 0.8, wind = 0.3, rec = 0.5, cd = 0, maxR = 6, arc = 80, reach = 6.5, w = 4 }',
+    ],
+    "goblin_sneak": [
+        '{ id = "Jab", mult = 0.9, wind = 0.2, rec = 0.35, cd = 0, maxR = 5, arc = 50, reach = 6.2, w = 5 }',
+        '{ id = "DoubleSlice", mult = 0.65, hits = 2, gap = 0.2, wind = 0.25, rec = 0.45, cd = 4, maxR = 5, arc = 100, reach = 6.5, w = 4 }',
+        '{ id = "Backstab", kind = "dash", mult = 1.6, wind = 0.35, rec = 0.5, cd = 9, minR = 7, maxR = 18, width = 4, reach = 4, fx = { "bleed", 3, 0.25 }, w = 4 }',
+    ],
+    "goblin_bomber": [
+        '{ id = "Lob", kind = "blast", mult = 1.2, wind = 0.7, rec = 0.6, cd = 0, minR = 6, maxR = 22, reach = 5, w = 5 }',
+        '{ id = "Barrage", kind = "blast", mult = 0.6, hits = 3, gap = 0.45, wind = 0.7, rec = 0.6, cd = 10, minR = 6, maxR = 22, reach = 4, w = 3 }',
+        '{ id = "Whack", mult = 0.8, wind = 0.35, rec = 0.5, cd = 0, maxR = 6, arc = 90, reach = 6.5, w = 4 }',
+    ],
+    "goblin_shaman": [
+        '{ id = "HexBolt", kind = "blast", mult = 1.0, wind = 0.6, rec = 0.5, cd = 0, minR = 6, maxR = 24, reach = 3.5, fx = { "slow", 3 }, w = 5 }',
+        '{ id = "CrowStrike", kind = "shot", mult = 0.9, wind = 0.45, rec = 0.5, cd = 5, minR = 6, maxR = 24, width = 3, reach = 28, w = 3 }',
+        '{ id = "StaffBash", mult = 0.9, wind = 0.4, rec = 0.5, cd = 0, maxR = 6, arc = 90, reach = 6.5, w = 4 }',
+    ],
+    "snaggletooth": [
+        '{ id = "Chop", mult = 1.0, wind = 0.55, rec = 0.6, cd = 0, maxR = 12, arc = 70, reach = 75, w = 5 }',
+        '{ id = "Cleave", mult = 1.1, wind = 0.65, rec = 0.7, cd = 5, maxR = 12, arc = 160, reach = 70, w = 3 }',
+        '{ id = "Rush", kind = "dash", mult = 1.4, wind = 0.6, rec = 0.8, cd = 11, minR = 9, maxR = 26, width = 9, reach = 40, w = 4 }',
+        '{ id = "Stomp", mult = 1.0, wind = 0.7, rec = 0.8, cd = 14, maxR = 12, arc = 360, reach = 65, below = 0.5, w = 4 }',
+    ],
+    "skarg": [
+        '{ id = "Chop", mult = 1.0, wind = 0.6, rec = 0.6, cd = 0, maxR = 12, arc = 60, reach = 75, w = 5 }',
+        '{ id = "CrossCleave", mult = 0.8, hits = 2, gap = 0.35, wind = 0.55, rec = 0.7, cd = 6, maxR = 12, arc = 120, reach = 70, w = 3 }',
+        '{ id = "Whirlwind", mult = 0.6, hits = 3, gap = 0.4, wind = 0.5, rec = 0.8, cd = 12, maxR = 12, arc = 360, reach = 70, w = 3 }',
+        '{ id = "Charge", kind = "dash", mult = 1.4, wind = 0.6, rec = 0.8, cd = 12, minR = 9, maxR = 26, width = 9, reach = 40, w = 4 }',
+    ],
+}
+STAND = {"goblin_slinger": 20, "goblin_bomber": 16, "goblin_shaman": 18}  # ranged: stop chasing at this distance
 # Boss rules: Lua table text. Vocabulary is documented in src/shared/Expedition/Traits.luau.
 SCRIPT = {
     "snaggletooth": ['{ t = "hp", at = 0.5, act = "summon", kind = "goblin_scout", n = 2 }'],
@@ -277,11 +330,11 @@ for world, hdr in ((False, "| # | Boss | Zone | Lv |"), (True, "| # | World boss
         zone = WORLD_ZONE.get(bid) or ZONES[r[2]]
         lv, hp, atk, df, crit, dodge, spd, aggro = r[3:11]
         leash, itv, xp = (99999, r[11], r[12]) if world else (r[11], r[12], r[13])
-        big = 9 if world else 4
+        wide, tall = (24, 45) if world else (12, 28)  # 5x-10x a ~5 stud player
         bosses.append(dict(id=bid, name=name, asset="Bosses." + pascal(bid), level=int(lv), hp=hp, atk=atk, **{"def": df}, crit=crit, dodge=dodge,
                            speed=spd, aggro=aggro, leash=leash, int=itv, xp=xp, family="Boss", boss="world" if world else "mini", lair=lair, trophy=trophy,
                            escort=ESCORT.get(bid), script=SCRIPT[bid], drops=[], zone=zone,
-                           grey=f'{{ size = Vector3.new({big}, {big * 1.8}, {big}), color = Color3.fromRGB({ZCOL[zone][0]}, {ZCOL[zone][1]}, {ZCOL[zone][2]}), shape = "Block" }}'))
+                           grey=f'{{ size = Vector3.new({wide}, {tall}, {wide}), color = Color3.fromRGB({ZCOL[zone][0]}, {ZCOL[zone][1]}, {ZCOL[zone][2]}), shape = "Block" }}'))
 assert len(bosses) == 21, len(bosses)
 def find(short):
     short = short.replace("*", "").strip()
@@ -295,6 +348,11 @@ for r in table_rows("| # | Boss | Participation"):
     top = [("Ingredient" if m[1] in ING else "Material", m[1], 1.0, int(m[2]), int(m[2])) for m in (re.search(r"`(\w+)` \+(\d+)", p) for p in r[4].split("·")) if m]
     b["rewards"] = {"participation": parse_drops(r[2]), "contributor": parse_drops(r[3]), "top3": top}
 defs += bosses
+for d in defs:
+    if d["id"] in SKILLS:
+        d["skills"] = SKILLS[d["id"]]
+    if d["id"] in STAND:
+        d["stand"] = STAND[d["id"]]
 
 # ---------------------------------------------------------------- materials (display names)
 used = {"slime_core", "wolf_pelt", "wolf_fang", "wasp_stinger", "crab_shell", "wisp_dust", "bear_pelt"}
@@ -315,6 +373,9 @@ for line in doc.splitlines():
             kinds += [{"meadow_slime": "slime", "grey_wolf": "wolf"}.get(snake(nm), snake(nm))] * int(w)
         caps[ZONES[m[1]]] = (int(m[2]), kinds)
 assert len(caps) == 4
+# Testing: every goblin roams the Meadow Edge (the doc puts the others in Whisperwood); drop this to follow the doc again
+caps["MeadowEdge"][1].extend(f"goblin_{g}" for g in ("scrapper", "slinger", "sneak", "bomber", "shaman"))
+caps["MeadowEdge"] = (14, caps["MeadowEdge"][1])  # x3 in MonsterService = 42 roaming at once, in groups
 ids = {d["id"] for d in defs} | {"slime", "wolf", "giant_wasp", "river_crab", "grove_wisp", "mossback_bear", "slimelet"}
 for z, (_, kinds) in caps.items():
     for k in kinds:

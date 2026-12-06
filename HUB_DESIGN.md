@@ -187,3 +187,31 @@ As for the Vale, stop after each **STOP** step so you can check the result in Bl
 - **The Library gets a corner tower**, so it reads from the square as the "old" building.
 - **Two awning variants** instead of a tint script, so no code is needed.
 - **Later phases** can add hub pieces when they're built, not now. Examples: a P7 bounty board beside the notice board, or P10 cosmetics.
+
+
+# Part 2: the bustling town (redesign, 2026-12-06)
+
+**Why:** the hub's districts sit in a mostly empty 640×820 meadow (22 backdrop houses). The goal is a jam-packed adventurers' town: street after street of tightly built houses and shops, with life in every lane.
+
+**Fixed, as in Part 1:** anchors, the real roads, the 6 plot lots, the spawn pad, the doorways and the three enterable buildings don't move. The vibrant palette stays. Ground stays flat at y = 0 everywhere walkable.
+
+## What changes
+
+1. **Lanes (art-only streets).** `LANES` in `hub/terrain.py`: 8 flat cobble streets (14 wide) forming blocks round the square, the Waygate road and the market/civic side, plus an outer ring west, east and south of the tavern street. They join `H.roads`, so ground, lamps, clearance and `check_walkable` handle them.
+2. **Block fill instead of scattered houses.** Houses stand in continuous rows on both sides of every lane (about 18 studs apart, 2 deep, front doors on the lane, party walls touching), about 150 buildings instead of 22. The three enterable buildings and the market keep their spots.
+3. **A house kit, not three houses.** About 16 modelled variants (narrow townhouses of 2 to 3 storeys, jettied tenement, cottage, shop-house with awning, bakery, inn with a hanging sign, apothecary, tailor, stables, warehouse with a hoist, long hall) in 4 wall colours and 4 roofs each, plus chimneys, window boxes, shutters and door steps built in. Budget: 2.5k triangles each, instanced, so the hub stays phone-friendly.
+4. **Landmarks for skyline and wayfinding:** clock tower, chapel with spire, windmill on the hill, watchtower, a second fountain or well-square in the south.
+5. **Street life props (about 14 new):** laundry lines between houses, hanging shop signs, hand carts, stacked crates and barrels at shop fronts, rain barrels, dovecote, drying racks, window flower boxes, signposts, street bunting over lanes, hay wagon, ladders, cat on a wall.
+6. **Collision:** backdrop houses become solid. `HubArt.json` `colliders` gets an invisible box per house, so players can't walk through walls (today art never collides).
+7. **Knobs:** `HOUSE_DENSITY` and `TREES` in `hub/scatter.py` for phones.
+
+## Steps (a STOP after each, as in Part 1)
+
+1. **Lanes + block plan.** Lanes in the ground; top-down render with block footprints. *Lanes done 2026-12-06.* *Willow done 2026-12-06: `hub/willow.py` builds `Hub_Willow` (hollow trunk, 4 doorways, respawn room, roots) and `Hub_Willow_Crown` (canopy + fronds); `WorldLayout.Hub.willow` is the centre, `spawn` is inside it at (0,1,0), the fountain moved south to (0,0,490). Collision is the greybox pillars (4 cylinders), kept invisible when the art loads.* **STOP**
+2. **House kit.** 16 variants and a contact sheet. *Done 2026-12-06: `hub/houses.py` (generic builder + 13 specs D to P, registered as `Hub_House_D`..`P`; A, B, C stay in landmarks.py). Colours are one scheme per variant (palette meshes can't be recoloured in Roblox). Back walls have no windows (party walls).* **STOP**
+3. **Skyline landmarks.** Clock tower, chapel, windmill, watchtower. *Done 2026-12-06: `hub/skyline.py`, registered as `Hub_ClockTower`, `Hub_Chapel`, `Hub_Windmill`, `Hub_Watchtower` (1.1k to 1.9k tris each). Not placed yet: positions are chosen in step 5 with the block fill.* **STOP**
+4. **Street props.** The ~14 new props and a contact sheet. *Done 2026-12-06: 14 files in `props/` (laundry_line, hand_cart, rain_barrel, dovecote, drying_rack, hay_wagon, ladder_wall, low_wall_cat, water_trough, hitching_post, street_brazier, chicken_coop, shop_signpost, town_flagpole), registered under Assets.Hub.*
+5. **Block fill scatter.** Rows, party walls, lane dressing, clearances, `colliders`; writes `HubArt.json`. *Done 2026-12-06: `hub/town.py` (rows of houses along every road at 4 studs setback, skyline landmarks searched near target spots, stoop/back-yard dressing, laundry lines across lanes, flagpoles on the square, fountain plaza). 274 houses (`HOUSE_DENSITY` knob), one invisible box collider each plus the landmarks; the old 22-house scatter is gone.*
+6. **HubBuilder hookup + Studio test.** Quick-import list, collider placement, doorways and prompts still reachable. **STOP**
+7. **Optional later:** ambient townsfolk walking the lanes (not started: needs NPC models). Chimney smoke and forge/brazier embers *done 2026-12-06*: `ArtPlacer.marker` adds a ParticleEmitter to each `marker_smoke` / `marker_embers` attachment (every 3rd house has smoke). Windows are `_Glow` Neon, so they already shine at night.
+

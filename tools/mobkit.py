@@ -14,7 +14,7 @@ from mathutils import Matrix, Vector
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
 ROBLOX_TRI_LIMIT = 20000  # per MeshPart via the 3D importer (devforum/creator hub, checked 2026-12)
-BUDGET = {"mob": (500, 15000), "mini": (500, 15000), "world": (500, 20000)}
+BUDGET = {"mob": (500, 20000), "mini": (500, 20000), "world": (500, 20000)}  # user: every mob type up to 20k (= Roblox limit)
 PLAYER_H = 5.0
 
 
@@ -84,10 +84,19 @@ def cone(name, base, tip, r, seg=6, role="body", smooth=False):
     return limb(name, base, tip, r, 0, seg, role, smooth)
 
 
-def limb(name, a, b, r0, r1, seg=8, role="body", smooth=True):
-    """Tapered capped cylinder from point a to b (capsule-ish limbs, horns, spikes when r1 = 0)."""
+def limb(name, a, b, r0, r1, seg=8, role="body", smooth=True, rounded=False):
+    """Tapered capped cylinder from point a to b (capsule-ish limbs, horns, spikes when r1 = 0).
+    rounded=True: hemispherical ends (a true capsule) instead of flat caps, for smooth-shaded limbs."""
     a, b = Vector(a), Vector(b)
     d = b - a
+    if rounded:
+        k = max(3, seg // 4)
+        prof = [(r0 * math.sin(math.pi / 2 * i / k), -r0 * math.cos(math.pi / 2 * i / k)) for i in range(k + 1)]
+        prof += [(r1 * math.cos(math.pi / 2 * i / k), d.length + r1 * math.sin(math.pi / 2 * i / k)) for i in range(k + 1)]
+        ob = lathe(name, prof, seg, role, smooth=smooth)
+        rot = Vector((0, 0, 1)).rotation_difference(d.normalized()).to_matrix().to_4x4()
+        ob.data.transform(Matrix.Translation(a) @ rot)
+        return ob
     prof = [(0, 0), (r0, 0), (r1, d.length)] + ([(0, d.length)] if r1 > 0 else [])
     if r1 <= 0:
         prof[-1] = (0, d.length)
@@ -95,6 +104,43 @@ def limb(name, a, b, r0, r1, seg=8, role="body", smooth=True):
     rot = Vector((0, 0, 1)).rotation_difference(d.normalized()).to_matrix().to_4x4()
     ob.data.transform(Matrix.Translation(a) @ rot)
     return ob
+
+
+def blade(name, a, b, w0, w1, thick, normal=(0, 1, 0), role="body", seg=4, smooth=False, widths=None):
+    """Flat tapered prism from a to b: ears, knife blades, leaves, rag tatters. Width w0 -> w1 (0 = point)
+    lies across the face whose normal is `normal`; `thick` studs through it at the base. seg=4 is a diamond section;
+    seg 8+ with smooth=True gives a rounded leaf. widths: [(t 0..1, width)] in between, for a bulging leaf outline."""
+    a, b = Vector(a), Vector(b)
+    d = b - a
+    mid = [(w / 2, t * d.length) for t, w in (widths or [])]
+    prof = ([(0, 0), (w0 / 2, 0)] + mid + ([(w1 / 2, d.length), (0, d.length)] if w1 > 0 else [(0, d.length)]))
+    ob = lathe(name, prof, seg, role, smooth=smooth)
+    ob.data.transform(Matrix.Diagonal((1, thick / w0, 1, 1)))
+    ax = d.normalized()
+    wid = ax.cross(Vector(normal)).normalized()
+    th = ax.cross(wid)  # right-handed (wid, th, ax): a mirrored basis turns the part inside out
+    m = Matrix((wid, th, ax)).transposed().to_4x4()
+    ob.data.transform(Matrix.Translation(a) @ m)
+    return ob
+
+
+def slab(name, outline, thick, origin=(0, 0, 0), u=(1, 0, 0), v=(0, 0, 1), role="body", smooth=False):
+    """Extrude a flat 2D outline [(x, y)] (a simple polygon, may be concave) laid in the (u, v) plane at origin:
+    axe heads, cleavers, cut-out plates. thick: one value, or one per outline point (taper a blade to its edge)."""
+    u = Vector(u).normalized()
+    v = (Vector(v) - u * u.dot(Vector(v))).normalized()
+    n, o = u.cross(v), Vector(origin)
+    ts = thick if isinstance(thick, (list, tuple)) else [thick] * len(outline)
+    bm = bmesh.new()
+    f = [bm.verts.new(o + u * x + v * y + n * t / 2) for (x, y), t in zip(outline, ts)]
+    b = [bm.verts.new(o + u * x + v * y - n * t / 2) for (x, y), t in zip(outline, ts)]
+    bm.faces.new(f)
+    bm.faces.new(list(reversed(b)))
+    for i in range(len(f)):
+        j = (i + 1) % len(f)
+        bm.faces.new((b[i], b[j], f[j], f[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _obj(name, bm, role, smooth)
 
 
 def place(ob, loc, facing):
@@ -116,17 +162,24 @@ def box(name, loc, size, rot=(0, 0, 0), role="body"):
 
 # ------------------------------------------------------------------------------------------------ assembly
 
-def build(asset_id, parts, mirror=True, bevel=0, subsurf=0):
-    """Join parts into one object named asset_id. mirror: keep +X half and add a Mirror modifier (clip + merge).
-    bevel: percent of edge length (light = 4-8), edges sharper than 40° only. Weighted Normals are added as modifiers; export applies them."""
-    assert subsurf <= 1, "subdivision at most level 1"
+def _join(parts):
     bpy.ops.object.select_all(action="DESELECT")
     for p in parts:
         p.select_set(True)
     bpy.context.view_layer.objects.active = parts[0]
     if len(parts) > 1:
         bpy.ops.object.join()
-    ob = bpy.context.view_layer.objects.active
+    return bpy.context.view_layer.objects.active
+
+
+def build(asset_id, parts, mirror=True, bevel=0, subsurf=0, asym=(), sharp_angle=None):
+    """Join parts into one object named asset_id. mirror: keep +X half and add a Mirror modifier (clip + merge).
+    asym: one-sided parts (a dagger in one hand): the mirror is applied first, then these are joined as they are;
+    the body stays centred on x = 0. bevel: percent of edge length (light = 4-8), edges sharper than 40° only.
+    Weighted Normals are added as modifiers; export applies them. sharp_angle: edges sharper than this (degrees) are
+    marked sharp so smooth-shaded parts keep crisp caps and rims (smooth by angle)."""
+    assert subsurf <= 1, "subdivision at most level 1"
+    ob = _join(parts)
     ob.name = ob.data.name = asset_id
     bm = bmesh.new()
     bm.from_mesh(ob.data)
@@ -134,6 +187,25 @@ def build(asset_id, parts, mirror=True, bevel=0, subsurf=0):
         bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 0),
                                plane_no=(1, 0, 0), clear_inner=True)
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+        if asym:
+            geom = bmesh.ops.duplicate(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:])["geom"]
+            vs = [g for g in geom if isinstance(g, bmesh.types.BMVert)]
+            bmesh.ops.scale(bm, vec=(-1, 1, 1), verts=vs)
+            bmesh.ops.reverse_faces(bm, faces=[g for g in geom if isinstance(g, bmesh.types.BMFace)])
+            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)  # weld the seam on x = 0
+            mirror = False
+            ob["sym_x"] = True  # feet() keeps x = 0 at the body's centre, not the bbox centre
+    bm.to_mesh(ob.data)
+    bm.free()
+    if asym:
+        ob = _join([ob] + list(asym))
+        ob.name = ob.data.name = asset_id
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    if sharp_angle:
+        for e in bm.edges:
+            if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(sharp_angle):
+                e.smooth = False
     if bevel > 0:
         # Weight only edges sharper than 40° that don't touch a spike tip (all-triangle fan of 5+ edges):
         # angle-limited bevels slide far down sharp tips (0.05 width cut 0.4 studs off a cone).
@@ -167,7 +239,7 @@ def feet(ob):
     vs = [ev.matrix_world @ v.co for v in ev.data.vertices]
     lo = Vector((min(v[i] for v in vs) for i in range(3)))
     hi = Vector((max(v[i] for v in vs) for i in range(3)))
-    shift = Vector(((lo.x + hi.x) / 2 if not ob.modifiers.get("Mirror") else 0, (lo.y + hi.y) / 2, lo.z))
+    shift = Vector(((lo.x + hi.x) / 2 if not (ob.modifiers.get("Mirror") or ob.get("sym_x")) else 0, (lo.y + hi.y) / 2, lo.z))
     ob.data.transform(Matrix.Translation(-shift))
     ob.location = (0, 0, 0)
     ob.rotation_euler = (0, 0, 0)
@@ -223,8 +295,10 @@ def role_verts(ob, roles):
     return {v for p in ob.data.polygons if p.material_index in idx for v in p.vertices}
 
 
-def rig(ob, bones, pins=None, weight_fn=None):
-    """pins: {bone: set(vertex idx)} get weight 1.0 on that bone (rigid parts such as eyes, so they don't smear into the body)."""
+def rig(ob, bones, pins=None, weight_fn=None, pin_only=None):
+    """pins: {bone: set(vertex idx)} get weight 1.0 on that bone (rigid parts such as eyes, so they don't smear into the body).
+    pin_only: bones that drive only their pinned verts (default: every pinned bone, the slime face rig). Pass set() when a
+    pinned bone (a hand holding a dagger) should also skin the body around it."""
     pinned = {v: b for b, vs in (pins or {}).items() for v in vs}
     """One skinned mesh: an armature from [(name, head, tail, parent or None)] and smooth weights by distance to each
     bone segment (top 2 influences; Roblox allows 4). Weights go on the half mesh; the Mirror modifier copies them.
@@ -240,7 +314,8 @@ def rig(ob, bones, pins=None, weight_fn=None):
         if parent:
             b.parent = arm.edit_bones[parent]
     bpy.ops.object.mode_set(mode="OBJECT")
-    segs = [(n, Vector(h), Vector(t)) for n, h, t, _ in bones if n not in (pins or {})]  # pinned bones only drive their own verts
+    only = set(pins or {}) if pin_only is None else set(pin_only)
+    segs = [(n, Vector(h), Vector(t)) for n, h, t, _ in bones if n not in only]  # pin-only bones drive just their own verts
     groups = {n: ob.vertex_groups.new(name=n) for n, _, _, _ in bones}
     for v in ob.data.vertices:
         if v.index in pinned:
@@ -315,8 +390,9 @@ def _setup(ob):
 VIEWS = {"front": (0, -1, 0), "side": (1, 0, 0), "top": (0, 0, 1), "threequarter": (1, -1, 0.7)}
 
 
-def render_views(ob, outdir, colour=False):
-    """4 clay views (front, side, top, 3/4), same camera rig every time. colour=True adds threequarter_colour.png."""
+def render_views(ob, outdir, colour=False, close=False):
+    """4 clay views (front, side, top, 3/4), same camera rig every time. colour=True adds threequarter_colour.png.
+    close=True adds front_close.png and threequarter_close.png framed on the mob alone (for small mobs' faces)."""
     os.makedirs(outdir, exist_ok=True)
     cam = _setup(ob)
     w, h, d = dims(ob)
@@ -338,6 +414,21 @@ def render_views(ob, outdir, colour=False):
         sc.render.filepath = os.path.join(outdir, name + ".png")
         bpy.ops.render.render(write_still=True)
         out.append(sc.render.filepath)
+    if close:
+        pole = bpy.data.objects.get("_pole")
+        pole.hide_render = True
+        cam.data.ortho_scale = max(w, h, d) * 1.15
+        mid = Vector((0, 0, h / 2))
+        for name, direc in (("front_close", VIEWS["front"]), ("threequarter_close", (1, -1, 0.35))):
+            for clay in (True, False) if colour else (True,):
+                sc.view_layers[0].material_override = _clay() if clay else None
+                dv = Vector(direc).normalized()
+                cam.location = mid + dv * 40
+                cam.rotation_euler = (-dv).to_track_quat("-Z", "Y").to_euler()
+                sc.render.filepath = os.path.join(outdir, name + ("" if clay else "_colour") + ".png")
+                bpy.ops.render.render(write_still=True)
+                out.append(sc.render.filepath)
+        pole.hide_render = False
     sc.view_layers[0].material_override = None
     return out
 
@@ -399,10 +490,11 @@ def validate(ob, asset_id, tier="mob", size=None, fbx_path=None):
     lo, hi = BUDGET[tier]
     check(lo <= tris <= hi and tris <= ROBLOX_TRI_LIMIT, f"triangles {tris} (budget {lo}-{hi}, Roblox {ROBLOX_TRI_LIMIT})")
     zs = [v.co.z for v in bm.verts]
-    xs = [v.co.x for v in bm.verts]
     ys = [v.co.y for v in bm.verts]
-    check(abs(min(zs)) < 1e-3 and abs((min(xs) + max(xs)) / 2) < 0.05 and abs((min(ys) + max(ys)) / 2) < 0.05,
-          f"origin at feet (min z {min(zs):.3f}, centre x {(min(xs)+max(xs))/2:.3f} y {(min(ys)+max(ys))/2:.3f})")
+    base = [v.co.x for v in bm.verts if v.co.z < 0.05 * max(zs)]  # x centre of the feet: a one-sided prop doesn't move it
+    cx = (min(base) + max(base)) / 2
+    check(abs(min(zs)) < 1e-3 and abs(cx) < 0.05 and abs((min(ys) + max(ys)) / 2) < 0.05,
+          f"origin at feet (min z {min(zs):.3f}, feet centre x {cx:.3f}, centre y {(min(ys)+max(ys))/2:.3f})")
     check(tuple(ob.location) == (0, 0, 0) and tuple(ob.rotation_euler) == (0, 0, 0) and tuple(ob.scale) == (1, 1, 1),
           "transforms applied")
     w, h, d = dims(ob)

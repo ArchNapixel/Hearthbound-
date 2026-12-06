@@ -683,14 +683,15 @@ local function tickFight(party: Party, p: Pawn, now: number)
 		return
 	end
 	local d = flatDist(p.pos, m.pos)
-	if d > Combat.MELEE_RANGE - 1 then
+	local range = Combat.MELEE_RANGE + (m.def.radius or 0) -- stand at a boss's edge, not its centre
+	if d > range - 1 then
 		setDirect(p, m.pos)
 	else
 		stopMoving(p)
 	end
 	local fx = p.fx
 	local clock = os.clock()
-	if d <= Combat.MELEE_RANGE and now >= p.nextAttack and not (fx and (fx.stagger or 0) > clock) then
+	if d <= range and now >= p.nextAttack and not (fx and (fx.stagger or 0) > clock) then
 		p.nextAttack = now + p.interval * (if fx and (fx.slow or 0) > clock then 1.5 else 1)
 		local _, _, mdef = Traits.mods(m, clock)
 		local hit = Combat.roll(roll, p.derived, { defense = mdef, dodge = m.def.dodge })

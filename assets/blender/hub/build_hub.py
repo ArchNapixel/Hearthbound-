@@ -46,8 +46,10 @@ def summary(out):
 
 # Step 4: hub-only props (one file each in props/) and the backdrop houses. Shown on the contact sheet.
 PROPS = ["lamp_post", "bench", "barrel", "crate_stack", "sack_pile", "produce_cart", "planter", "well",
-         "notice_board", "banner_pole", "bunting", "woodpile", "hedge", "fence_wood"]
-HOUSES = ["Hub_House_A", "Hub_House_B", "Hub_House_C"]
+         "notice_board", "banner_pole", "bunting", "woodpile", "hedge", "fence_wood",
+         "laundry_line", "hand_cart", "rain_barrel", "dovecote", "drying_rack", "hay_wagon", "ladder_wall", "low_wall_cat",
+         "water_trough", "hitching_post", "street_brazier", "chicken_coop", "shop_signpost", "town_flagpole"]
+HOUSES = ["Hub_House_" + k for k in "ABCDEFGHIJKLMNOP"]
 
 
 def anchors(coll, data):

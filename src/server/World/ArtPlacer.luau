@@ -116,6 +116,27 @@ function ArtPlacer.marker(host: BasePart, asset: string, pos: Vector3)
 	a.Name = string.sub(asset, 8) -- drop "marker_"
 	a.Position = pos - host.Position
 	a.Parent = host
+	local e = Instance.new("ParticleEmitter")
+	e.LightEmission = 0
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Shape = Enum.ParticleEmitterShape.Disc
+	if a.Name == "smoke" then -- chimney smoke: slow grey puffs that grow and fade
+		e.Color = ColorSequence.new(Color3.fromRGB(200, 198, 195))
+		e.Rate, e.Lifetime, e.Speed = 1.5, NumberRange.new(5, 7), NumberRange.new(2.5, 3.5)
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 5) })
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1) })
+		e.Acceleration = Vector3.new(1.5, 0, 0) -- a light breeze
+	elseif a.Name == "embers" then -- forge / brazier sparks
+		e.Color = ColorSequence.new(Color3.fromRGB(255, 150, 60))
+		e.LightEmission = 1
+		e.Rate, e.Lifetime, e.Speed = 5, NumberRange.new(1.5, 3), NumberRange.new(3, 6)
+		e.Size = NumberSequence.new(0.3, 0)
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) })
+	else
+		e:Destroy()
+		return
+	end
+	e.Parent = a
 end
 
 return ArtPlacer

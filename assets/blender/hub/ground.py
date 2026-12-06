@@ -92,10 +92,10 @@ def overlays(H):
     out = []
     for i, ((ax, ay), (bx, by), w) in enumerate(H.roads):
         L = math.dist((ax, ay), (bx, by))
-        out += cobbles((ax + bx) / 2, (ay + by) / 2, (bx - ax) / L, (by - ay) / L, L, w, ROAD_Z + ROAD_STEP * i, i + 1)
+        out += cobbles((ax + bx) / 2, (ay + by) / 2, (bx - ax) / L, (by - ay) / L, L, w, ROAD_Z + min(ROAD_STEP * i, 0.1), i + 1)
     cx, cy, hx, hy = H.square
     out += cobbles(cx, cy, 1, 0, hx * 2, hy * 2, SQUARE_Z, 99)
-    (fx, fy), fr = H.fountain
+    (fx, fy), fr = (0.0, 0.0), 14  # rings round the willow
     for r0, r1, col in ((fr + 2, fr + 5, "sq_terracotta"), (fr + 5, fr + 6, "sq_cream"), (fr + 18, fr + 21, "sq_gold"),
                         (fr + 21, fr + 22, "sq_cream"), (fr + 34, fr + 38, "sq_terracotta")):
         out += ring((fx, fy), r0, r1, RING_Z, col)

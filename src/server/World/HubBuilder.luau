@@ -22,6 +22,7 @@ local ValeArt: any = require(script.Parent.Parent.Data.ValeArt) -- the signpost 
 
 local COBBLE = Color3.fromRGB(150, 145, 135)
 local STONE = Color3.fromRGB(125, 125, 130)
+local BARK = Color3.fromRGB(98, 70, 48)
 local WOOD = Color3.fromRGB(120, 85, 55)
 local BUILDING_ART = { GuildHall = "Hub_GuildHall", Library = "Hub_Library", Blacksmith = "Hub_Blacksmith" }
 
@@ -120,6 +121,26 @@ function HubBuilder.build(): Model
 		if water then
 			AssetLoader.Fade(water, 0.35)
 		end
+	end
+
+	-- The Emberhollow Willow: hollow trunk in the middle of the square, the respawn room (Layout.spawn is inside it).
+	-- Greybox = four bark pillars between the four doorways (they stay as the invisible collision once the art loads).
+	local w = Layout.willow
+	local willow = Greybox.asset(hub, "Props.Willow", CFrame.new(w.center + Vector3.new(0, 45, 0)), Vector3.new(w.radius * 2, 90, w.radius * 2), function()
+		local m = Greybox.model(hub, "Willow")
+		local pillarR = (w.radius + w.hollow) / 2 -- ring the pillars sit on
+		for k = 0, 3 do
+			local a = math.rad(45 + 90 * k)
+			local at = w.center + Vector3.new(math.cos(a) * pillarR, 20, math.sin(a) * pillarR)
+			Greybox.part(m, "WillowPillar", Vector3.new(40, 11, 11), CFrame.new(at) * CFrame.Angles(0, 0, math.rad(90)), BARK, Enum.Material.Wood, Enum.PartType.Cylinder)
+		end
+		Greybox.part(m, "WillowTrunk", Vector3.new(62, 34, 34), CFrame.new(w.center + Vector3.new(0, 58, 0)) * CFrame.Angles(0, 0, math.rad(90)), BARK, Enum.Material.Wood, Enum.PartType.Cylinder)
+		Greybox.part(m, "WillowCrown", Vector3.new(80, 36, 80), CFrame.new(w.center + Vector3.new(0, 96, 0)), Color3.fromRGB(96, 150, 70), Enum.Material.Grass, Enum.PartType.Ball)
+		return m
+	end)
+	if #landmark("Hub_Willow") > 0 then
+		landmark("Hub_Willow_Crown")
+		hide(willow)
 	end
 
 	-- Town menu board (signature dishes are written onto it later, P9). The anchor marks its text surface.
