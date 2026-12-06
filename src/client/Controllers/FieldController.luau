@@ -6,6 +6,7 @@
 -- Hits flash the model and float a damage number. MapController reads positions from here.
 -- Tavern customers (P6) come from the Diners snapshot and use the same models-and-glide path.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -17,6 +18,8 @@ local Customers = require(ReplicatedStorage.Shared.Data.Customers)
 
 local PERIOD = 0.25 -- server snapshot interval
 local DRAW_RANGE = 700 -- models farther than this from the camera are not re-pivoted
+local MONSTER_RENDER = 70 -- monsters (model + name + HP bar) show only within this many studs of your character
+local MONSTER_RENDER_HYST = 6 -- a shown monster stays until it is this much farther, so edge cases don't flicker
 
 type Entity = {
 	model: Model,
@@ -31,6 +34,7 @@ type Entity = {
 	data: any, -- last snapshot entry
 	isPawn: boolean,
 	isDiner: boolean,
+	shown: boolean?, -- monsters: currently parented under the field folder (within render distance)
 }
 
 local FieldController = {}
@@ -54,7 +58,7 @@ local function billboard(host: Instance, height: number): (TextLabel, Frame)
 	local bb = Instance.new("BillboardGui")
 	bb.Size = UDim2.fromOffset(200, 54)
 	bb.StudsOffsetWorldSpace = Vector3.new(0, height + 1.5, 0)
-	bb.MaxDistance = 160
+	bb.MaxDistance = 160 -- monsters are hidden past MONSTER_RENDER anyway (see draw)
 	bb.AlwaysOnTop = false
 	local l = Instance.new("TextLabel")
 	l.Size = UDim2.new(1, 0, 0, 40)
@@ -262,6 +266,12 @@ function FieldController.Start()
 		end
 	end)
 
+	local function playerPos(camPos: Vector3): Vector3
+		local char = Players.LocalPlayer.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		return if root and root:IsA("BasePart") then root.Position else camPos
+	end
+
 	local function draw(e: Entity, now: number, camPos: Vector3)
 		local a = math.clamp((now - e.t0) / PERIOD, 0, 1)
 		e.pos = e.from:Lerp(e.to, a)
@@ -275,6 +285,14 @@ function FieldController.Start()
 				cf *= CFrame.Angles(math.rad(-80), 0, 0) -- lying on the ground
 			end
 			e.model:PivotTo(cf)
+		end
+		if not e.isPawn and not e.isDiner then -- monsters: render distance from the player
+			local d = (e.pos - playerPos(camPos)).Magnitude
+			local show = d <= MONSTER_RENDER + (if e.shown then MONSTER_RENDER_HYST else 0)
+			if show ~= e.shown then
+				e.shown = show
+				e.model.Parent = if show then folder else nil
+			end
 		end
 	end
 

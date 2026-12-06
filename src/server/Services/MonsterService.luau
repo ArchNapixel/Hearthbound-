@@ -5,9 +5,12 @@
 -- AnimationController) and interpolate the positions ExpeditionService streams in its 4 Hz Field
 -- snapshot. ExpeditionService drives this module from that loop (Tick) and handles hits on
 -- adventurers through the OnHit hook, so this module never requires ExpeditionService.
--- Monsters spawn only near parties (per-zone caps in Data/Zones), despawn when no party is near,
+-- Monsters spawn near parties and near players walking the Vale (per-zone caps in Data/Zones), despawn
+-- when neither is near, and attack both: adventurer pawns (hits go to ExpeditionService through OnHit)
+-- and player characters (hits go straight to the Humanoid, see deliverHit).
 -- chase within their aggro radius, and walk home (healing fully) when pulled past their leash.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Monsters = require(ReplicatedStorage.Shared.Data.Monsters)
@@ -75,6 +78,63 @@ for _, l in Layout.lairs do
 end
 local lairBoss: { [string]: { m: Monster?, respawnAt: number } } = {}
 local LAIR_RESPAWN = 30 -- seconds after a lair boss dies (no real timers yet)
+
+-- Player characters as monster targets: one table per player, kept between ticks so m.target stays valid.
+local PLAYER_DEFENSE, PLAYER_DODGE = 0, 0.05 -- ponytail: flat numbers, tie to player gear if players ever get stats
+local SLOW_SPEED = 0.6 -- WalkSpeed multiplier while slowed
+local playerTargets: { [Player]: any } = {}
+
+local function refreshPlayerTargets(): { any }
+	local out = {}
+	for _, plr in Players:GetPlayers() do
+		local char = plr.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if root and root:IsA("BasePart") and hum and ValeBuilder.zoneAt(root.Position) then
+			local t = playerTargets[plr]
+			if not t or t.hum ~= hum then -- new character after a respawn: old monster targets drop
+				t = { player = plr, hum = hum, derived = { defense = PLAYER_DEFENSE, dodge = PLAYER_DODGE } }
+				playerTargets[plr] = t
+			end
+			t.pos, t.hp, t.maxHp, t.out = root.Position, hum.Health, hum.MaxHealth, hum.Health <= 0
+			table.insert(out, t)
+		else
+			playerTargets[plr] = nil
+		end
+	end
+	return out
+end
+
+local function deliverHit(t: any, hit: Combat.Hit, m: any)
+	if t.player then
+		if not hit.dodged then
+			t.hum:TakeDamage(hit.damage)
+			t.hp = t.hum.Health
+		end
+	else
+		MonsterService.OnHit(t, hit, m)
+	end
+end
+
+-- Players only feel "slow" (WalkSpeed); poison, bleed and stagger are adventurer-only for now.
+local function deliverFx(t: any, fx: { any })
+	if not t.player then
+		MonsterService.OnFx(t, fx)
+	elseif fx[1] == "slow" then
+		local hum = t.hum
+		if not hum:GetAttribute("BaseWalkSpeed") then
+			hum:SetAttribute("BaseWalkSpeed", hum.WalkSpeed)
+		end
+		local untilT = os.clock() + fx[2]
+		hum:SetAttribute("SlowUntil", math.max(hum:GetAttribute("SlowUntil") or 0, untilT))
+		hum.WalkSpeed = hum:GetAttribute("BaseWalkSpeed") * SLOW_SPEED
+		task.delay(fx[2], function()
+			if hum.Parent and os.clock() >= (hum:GetAttribute("SlowUntil") or 0) - 0.01 then
+				hum.WalkSpeed = hum:GetAttribute("BaseWalkSpeed")
+			end
+		end)
+	end
+end
 
 local function flatDist(a: Vector3, b: Vector3): number
 	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
@@ -212,7 +272,7 @@ local function moveToward(m: Monster, goal: Vector3, speed: number, dt: number, 
 end
 
 local function hurt(m: Monster, t: any, dmg: number)
-	MonsterService.OnHit(t, { dodged = false, crit = false, damage = math.max(1, math.floor(dmg + 0.5)) }, m)
+	deliverHit(t, { dodged = false, crit = false, damage = math.max(1, math.floor(dmg + 0.5)) }, m)
 end
 
 local function pulseDamage(m: Monster, t: any, mult: number): number
@@ -220,7 +280,10 @@ local function pulseDamage(m: Monster, t: any, mult: number): number
 	return Combat.mitigate(atk * mult, t.derived.defense)
 end
 
+-- Targets within r of the monster. "Raid-wide" pulses use r = 9999; they still only reach targets the monster
+-- could be fighting (3x aggro, the distance at which it drops a target), never players across the map.
 local function pawnsNear(m: Monster, r: number): { any }
+	r = math.min(r, m.def.aggro * 3)
 	local out = {}
 	for _, t in currentPawns do
 		if targetable(t) and flatDist(t.pos, m.pos) <= r then
@@ -258,20 +321,20 @@ local function runActs(m: Monster, acts: { any }, now: number)
 					hurt(m, t, pulseDamage(m, t, dmg))
 				end
 				if ev.fx then
-					MonsterService.OnFx(t, ev.fx)
+					deliverFx(t, ev.fx)
 				end
 			end
 			if a == "blast" then
 				monsters[m.id] = nil
-				MonsterService.OnDeath(m, m.target)
+				MonsterService.OnDeath(m, if m.target and not m.target.player then m.target else nil)
 			end
 		elseif a == "hex" then
 			local pool = pawnsNear(m, 9999)
 			for _ = 1, math.min(ev.n or 1, #pool) do
 				local t = table.remove(pool, rng:NextInteger(1, #pool))
-				MonsterService.OnFx(t, ev.fx)
+				deliverFx(t, ev.fx)
 				if ev.fx2 then
-					MonsterService.OnFx(t, ev.fx2)
+					deliverFx(t, ev.fx2)
 				end
 			end
 		elseif a == "bomb" then
@@ -289,7 +352,7 @@ local function runActs(m: Monster, acts: { any }, now: number)
 			if t and targetable(t) then
 				hurt(m, t, pulseDamage(m, t, ev.mult or 1.5))
 				if ev.fx then
-					MonsterService.OnFx(t, ev.fx)
+					deliverFx(t, ev.fx)
 				end
 			end
 		elseif a == "buff" then
@@ -314,7 +377,10 @@ end
 
 local function tickMonster(m: Monster, pawns: { any }, dt: number, now: number)
 	local def = m.def
-	runActs(m, Traits.tick(m, now, dt), now)
+	local acts = Traits.tick(m, now, dt)
+	if m.target then -- boss pulses, bombs and summons only happen in a fight
+		runActs(m, acts, now)
+	end
 	if m.st.deadUntil then
 		return -- an undead waiting to rise again
 	end
@@ -370,7 +436,7 @@ local function tickMonster(m: Monster, pawns: { any }, dt: number, now: number)
 					tgt = { defense = tgt.defense * (1 - ignore), dodge = tgt.dodge }
 				end
 				local hit = Combat.roll(roll, { attack = atk * mult, crit = def.crit }, tgt)
-				MonsterService.OnHit(t, hit, m)
+				deliverHit(t, hit, m)
 				if not hit.dodged then
 					local fx, heal = Traits.afterHit(m, roll, hit.damage)
 					if i == 1 then
@@ -379,7 +445,7 @@ local function tickMonster(m: Monster, pawns: { any }, dt: number, now: number)
 						end
 					end
 					for _, f in fx do
-						MonsterService.OnFx(t, f)
+						deliverFx(t, f)
 					end
 					m.hp = math.min(def.hp, m.hp + heal)
 				end
@@ -580,16 +646,26 @@ function MonsterService.Tick(dt: number, pawns: { any }, now: number)
 		end
 	end
 
-	-- Spawning: only in zones that have standing adventurers in them.
-	local byZone: { [string]: { any } } = {}
+	-- Spawn anchors: standing adventurers and player characters. Spawning only happens in zones that hold one.
+	local anchors: { { pos: Vector3 } } = {}
 	for _, t in pawns do
 		if targetable(t) then
-			local z = ValeBuilder.zoneAt(t.pos)
-			if z then
-				local l = byZone[z] or {}
-				byZone[z] = l
-				table.insert(l, t)
-			end
+			table.insert(anchors, t)
+		end
+	end
+	local players = refreshPlayerTargets()
+	for _, t in players do
+		if targetable(t) then
+			table.insert(anchors, t)
+		end
+	end
+	local byZone: { [string]: { any } } = {}
+	for _, t in anchors do
+		local z = ValeBuilder.zoneAt(t.pos)
+		if z then
+			local l = byZone[z] or {}
+			byZone[z] = l
+			table.insert(l, t)
 		end
 	end
 	local alive: { [string]: number } = {}
@@ -605,7 +681,7 @@ function MonsterService.Tick(dt: number, pawns: { any }, now: number)
 			nextSpawn[zoneId] = now + SPAWN_GAP
 			local def = Monsters.byId[cfg.kinds[rng:NextInteger(1, #cfg.kinds)]]
 			local near = list[rng:NextInteger(1, #list)]
-			local p = def and spotNear(near.pos, zoneId, pawns, def.aggro + 5)
+			local p = def and spotNear(near.pos, zoneId, anchors, def.aggro + 5)
 			if def and p then
 				local n = if def.group then rng:NextInteger(def.group[1], def.group[2]) else 1
 				n = math.min(n, cfg.cap - (alive[zoneId] or 0))
@@ -616,7 +692,9 @@ function MonsterService.Tick(dt: number, pawns: { any }, now: number)
 		end
 	end
 
-	currentPawns = pawns
+	local targets = table.clone(pawns)
+	table.move(players, 1, #players, #targets + 1, targets)
+	currentPawns = targets
 	tickLairs(now)
 	-- Per-monster context for the trait engine: nearby orcs / kin, and adds each boss has out.
 	local list: { Monster } = {}
@@ -652,12 +730,12 @@ function MonsterService.Tick(dt: number, pawns: { any }, now: number)
 		if not monsters[id] then
 			continue
 		end
-		tickMonster(m, pawns, dt, now)
-		-- Despawn when no adventurer has been near for a while.
+		tickMonster(m, targets, dt, now)
+		-- Despawn when no adventurer or player has been near for a while.
 		local near = m.target ~= nil or m.fixed == true
 		if not near then
-			for _, t in pawns do
-				if targetable(t) and flatDist(t.pos, m.pos) <= DESPAWN_RANGE then
+			for _, t in anchors do
+				if flatDist(t.pos, m.pos) <= DESPAWN_RANGE then
 					near = true
 					break
 				end
