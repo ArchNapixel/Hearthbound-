@@ -45,7 +45,8 @@ export type Monster = {
 
 export type Pack = { id: string, pos: Vector3, bag: { any }, owner: string, expiresAt: number, model: Instance }
 
-local SPAWN_GAP = 6 -- seconds between spawns in one zone
+local SPAWN_MULT = 3 -- multiplies each zone's cap and divides the gap between spawns
+local SPAWN_GAP = 6 / SPAWN_MULT -- seconds between spawns in one zone
 local SPAWN_MIN, SPAWN_MAX = 45, 85 -- spawn distance from a random adventurer
 local ARRIVAL_SAFE = 120 -- nothing spawns this close to the arrival arch
 local DESPAWN_RANGE = 220
@@ -677,14 +678,15 @@ function MonsterService.Tick(dt: number, pawns: { any }, now: number)
 	for zoneId, list in byZone do
 		local zone = Zones.byId[zoneId]
 		local cfg = zone and zone.monsters
-		if cfg and #cfg.kinds > 0 and (alive[zoneId] or 0) < cfg.cap and now >= (nextSpawn[zoneId] or 0) then
+		local cap = if cfg then cfg.cap * SPAWN_MULT else 0
+		if cfg and #cfg.kinds > 0 and (alive[zoneId] or 0) < cap and now >= (nextSpawn[zoneId] or 0) then
 			nextSpawn[zoneId] = now + SPAWN_GAP
 			local def = Monsters.byId[cfg.kinds[rng:NextInteger(1, #cfg.kinds)]]
 			local near = list[rng:NextInteger(1, #list)]
 			local p = def and spotNear(near.pos, zoneId, anchors, def.aggro + 5)
 			if def and p then
 				local n = if def.group then rng:NextInteger(def.group[1], def.group[2]) else 1
-				n = math.min(n, cfg.cap - (alive[zoneId] or 0))
+				n = math.min(n, cap - (alive[zoneId] or 0))
 				for i = 1, n do
 					spawnAt(def, zoneId, if i == 1 then p else p + Vector3.new(rng:NextNumber(-6, 6), 0, rng:NextNumber(-6, 6)))
 				end
