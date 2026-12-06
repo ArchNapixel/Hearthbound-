@@ -18,6 +18,7 @@ local FOCUS = {
 	{ id = "Hunt", label = "Hunt" },
 	{ id = "Fish", label = "Fish" },
 	{ id = "Chop", label = "Chop wood" },
+	{ id = "Lair", label = "Hunt a boss" },
 }
 
 local ExpeditionController = {}
@@ -81,7 +82,7 @@ function ExpeditionController.Start()
 		local fr = row(130)
 		Make.text(fr, "<b>Focus</b>  (what they look for first; they gather anything else when it runs out)", UDim2.new(1, -24, 0, 32), UDim2.fromOffset(12, 6), 22, T.gold)
 		for i, f in FOCUS do
-			Make.button(fr, f.label, UDim2.fromOffset(220, 64), UDim2.fromOffset(12 + (i - 1) * 232, 50), function()
+			Make.button(fr, f.label, UDim2.fromOffset(200, 64), UDim2.fromOffset(12 + (i - 1) * 212, 50), function()
 				focus = f.id
 				render()
 			end, if focus == f.id then T.button else T.buttonAlt)

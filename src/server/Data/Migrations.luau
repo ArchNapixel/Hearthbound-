@@ -4,7 +4,7 @@
 
 local Migrations = {}
 
-Migrations.CURRENT = 4
+Migrations.CURRENT = 5
 
 local Steps: { [number]: (any, () -> string) -> () } = {
 	-- v0 -> v1: initial schema; DataService's Reconcile fills every field.
@@ -52,6 +52,9 @@ local Steps: { [number]: (any, () -> string) -> () } = {
 				end
 			end
 		end
+	end,
+	[5] = function(data, _uid)
+		data.trophies = data.trophies or {}
 	end,
 }
 Migrations.Steps = Steps

@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Monsters = require(ReplicatedStorage.Shared.Data.Monsters)
 local Zones = require(ReplicatedStorage.Shared.Data.Zones)
 local Combat = require(ReplicatedStorage.Shared.Expedition.Combat)
+local Traits = require(ReplicatedStorage.Shared.Expedition.Traits)
 local Layout = require(ReplicatedStorage.Shared.Data.WorldLayout).Vale
 local Greybox = require(script.Parent.Parent.World.Greybox)
 local AssetLoader = require(script.Parent.Parent.World.AssetLoader)
@@ -31,6 +32,12 @@ export type Monster = {
 	wanderAt: number,
 	lonelySince: number,
 	leashing: boolean,
+	st: Traits.State,
+	fixed: boolean?, -- lair bosses, escorts, world bosses: never despawn, don't count toward the zone cap
+	summoned: boolean?, -- an add called by a boss: gives no loot or XP
+	owner: string?, -- the boss that called it
+	lair: string?, -- the boss whose escort this is
+	wb: { pending: number, dmgBy: { [number]: number } }?, -- world boss: damage not yet sent to the shared pool, damage per player
 }
 
 export type Pack = { id: string, pos: Vector3, bag: { any }, owner: string, expiresAt: number, model: Instance }
@@ -53,6 +60,21 @@ end
 
 -- Set by ExpeditionService: a monster's attack resolved against an adventurer pawn.
 MonsterService.OnHit = function(_target: any, _hit: Combat.Hit, _monster: Monster) end
+-- Set by ExpeditionService: a status ({ "slow", 3 }) landing on an adventurer pawn.
+MonsterService.OnFx = function(_target: any, _fx: { any }) end
+-- Set by ExpeditionService: a monster that dies by its own hand (Blast) still pays out to the pawn fighting it.
+MonsterService.OnDeath = function(_monster: Monster, _pawn: any?) end
+-- Set by WorldBossService: runs once per Tick.
+MonsterService.OnTick = function(_now: number) end
+
+local currentPawns: { any } = {}
+local tickLairs: (number) -> ()
+local lairById: { [string]: { zone: string, pos: Vector3 } } = {}
+for _, l in Layout.lairs do
+	lairById[l.id] = l
+end
+local lairBoss: { [string]: { m: Monster?, respawnAt: number } } = {}
+local LAIR_RESPAWN = 30 -- seconds after a lair boss dies (no real timers yet)
 
 local function flatDist(a: Vector3, b: Vector3): number
 	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
@@ -136,6 +158,7 @@ local function spawnAt(def: Monsters.Def, zone: string, pos: Vector3): Monster
 		wanderAt = 0,
 		lonelySince = os.clock(),
 		leashing = false,
+		st = Traits.newState(),
 	}
 	monsters[m.id] = m
 	return m
@@ -188,8 +211,113 @@ local function moveToward(m: Monster, goal: Vector3, speed: number, dt: number, 
 	end
 end
 
+local function hurt(m: Monster, t: any, dmg: number)
+	MonsterService.OnHit(t, { dodged = false, crit = false, damage = math.max(1, math.floor(dmg + 0.5)) }, m)
+end
+
+local function pulseDamage(m: Monster, t: any, mult: number): number
+	local atk = Traits.mods(m, os.clock())
+	return Combat.mitigate(atk * mult, t.derived.defense)
+end
+
+local function pawnsNear(m: Monster, r: number): { any }
+	local out = {}
+	for _, t in currentPawns do
+		if targetable(t) and flatDist(t.pos, m.pos) <= r then
+			table.insert(out, t)
+		end
+	end
+	return out
+end
+
+local function removeAdds(ownerId: string)
+	for id, o in monsters do
+		if o.owner == ownerId then
+			monsters[id] = nil
+		end
+	end
+end
+
+-- Carries out the acts the trait engine returns (summons, area hits, buffs...).
+local function runActs(m: Monster, acts: { any }, now: number)
+	for _, ev in acts do
+		local a = ev.act
+		if a == "summon" then
+			local d = Monsters.byId[ev.kind]
+			if d then
+				for _ = 1, ev.n or 1 do
+					local ang = roll() * math.pi * 2
+					local s = spawnAt(d, m.zone, m.pos + Vector3.new(math.cos(ang), 0, math.sin(ang)) * (5 + roll() * 5))
+					s.summoned, s.owner, s.target = true, m.id, m.target
+				end
+			end
+		elseif a == "pulse" or a == "puff" or a == "blast" then
+			local dmg = if a == "blast" then ev.mult else ev.dmg
+			for _, t in pawnsNear(m, ev.r or 8) do
+				if (dmg or 0) > 0 then
+					hurt(m, t, pulseDamage(m, t, dmg))
+				end
+				if ev.fx then
+					MonsterService.OnFx(t, ev.fx)
+				end
+			end
+			if a == "blast" then
+				monsters[m.id] = nil
+				MonsterService.OnDeath(m, m.target)
+			end
+		elseif a == "hex" then
+			local pool = pawnsNear(m, 9999)
+			for _ = 1, math.min(ev.n or 1, #pool) do
+				local t = table.remove(pool, rng:NextInteger(1, #pool))
+				MonsterService.OnFx(t, ev.fx)
+				if ev.fx2 then
+					MonsterService.OnFx(t, ev.fx2)
+				end
+			end
+		elseif a == "bomb" then
+			local best, bestF = nil, 2
+			for _, t in pawnsNear(m, 9999) do
+				if t.hp / t.maxHp < bestF then
+					best, bestF = t, t.hp / t.maxHp
+				end
+			end
+			if best then
+				hurt(m, best, pulseDamage(m, best, ev.mult or 1.2))
+			end
+		elseif a == "strike" then
+			local t = m.target
+			if t and targetable(t) then
+				hurt(m, t, pulseDamage(m, t, ev.mult or 1.5))
+				if ev.fx then
+					MonsterService.OnFx(t, ev.fx)
+				end
+			end
+		elseif a == "buff" then
+			for _, o in monsters do
+				if string.sub(o.def.id, 1, #ev.who) == ev.who and flatDist(o.pos, m.pos) <= (ev.r or 20) then
+					o.st.atkBuff, o.st.atkBuffUntil = ev.atk, now + (ev.dur or 6)
+				end
+			end
+		elseif a == "healAlly" then
+			local best, bestF = nil, 0.999
+			for _, o in monsters do
+				if o ~= m and flatDist(o.pos, m.pos) <= (ev.r or 12) and o.hp / o.def.hp < bestF then
+					best, bestF = o, o.hp / o.def.hp
+				end
+			end
+			if best then
+				best.hp = math.min(best.def.hp, best.hp + best.def.hp * (ev.frac or 0.1))
+			end
+		end
+	end
+end
+
 local function tickMonster(m: Monster, pawns: { any }, dt: number, now: number)
 	local def = m.def
+	runActs(m, Traits.tick(m, now, dt), now)
+	if m.st.deadUntil then
+		return -- an undead waiting to rise again
+	end
 	if m.target and (not targetable(m.target) or flatDist(m.pos, m.target.pos) > def.aggro * 3) then
 		m.target = nil
 	end
@@ -202,6 +330,8 @@ local function tickMonster(m: Monster, pawns: { any }, dt: number, now: number)
 		if flatDist(m.pos, m.home) < 2 then
 			m.leashing = false
 			m.hp = def.hp
+			m.st = Traits.newState() -- a reset boss starts its phases over
+			removeAdds(m.id)
 		end
 		return
 	end
@@ -226,9 +356,34 @@ local function tickMonster(m: Monster, pawns: { any }, dt: number, now: number)
 		if d > Combat.MELEE_RANGE - 1 then
 			moveToward(m, t.pos, def.speed, dt, Combat.MELEE_RANGE - 1.5)
 		end
-		if d <= Combat.MELEE_RANGE and now >= m.nextAttack then
-			m.nextAttack = now + def.interval
-			MonsterService.OnHit(t, Combat.roll(roll, def, t.derived), m)
+		if d <= Combat.MELEE_RANGE and now >= m.nextAttack and not Traits.untargetable(m, now) then
+			local atk, interval = Traits.mods(m, now)
+			m.nextAttack = now + interval
+			local mult, free, startFx = Traits.beforeAttack(m)
+			local ignore = Traits.spectral(m)
+			for i = 1, 1 + free do
+				if not targetable(t) then
+					break
+				end
+				local tgt = t.derived
+				if ignore > 0 then
+					tgt = { defense = tgt.defense * (1 - ignore), dodge = tgt.dodge }
+				end
+				local hit = Combat.roll(roll, { attack = atk * mult, crit = def.crit }, tgt)
+				MonsterService.OnHit(t, hit, m)
+				if not hit.dodged then
+					local fx, heal = Traits.afterHit(m, roll, hit.damage)
+					if i == 1 then
+						for _, f in startFx do
+							table.insert(fx, f)
+						end
+					end
+					for _, f in fx do
+						MonsterService.OnFx(t, f)
+					end
+					m.hp = math.min(def.hp, m.hp + heal)
+				end
+			end
 		end
 	else
 		if now >= m.wanderAt then
@@ -248,8 +403,33 @@ function MonsterService.Damage(m: Monster, damage: number, attacker: any): boole
 	if not monsters[m.id] then
 		return false
 	end
+	local now = os.clock()
+	damage = Traits.incoming(m, damage, now)
+	if damage <= 0 then
+		return false
+	end
 	m.hp -= damage
+	local wb = m.wb
+	if wb then
+		local uid = attacker and attacker.party and attacker.party.player.UserId
+		if uid then
+			wb.dmgBy[uid] = (wb.dmgBy[uid] or 0) + damage
+		end
+		wb.pending += damage
+		m.hp = math.max(1, m.hp) -- only the shared pool can kill a world boss
+	end
+	local reflect, acts = Traits.afterDamaged(m, damage, now)
+	if reflect >= 1 and targetable(attacker) then
+		hurt(m, attacker, reflect)
+	end
+	runActs(m, acts, now)
 	if m.hp <= 0 then
+		local rises, deathActs = Traits.onDeath(m, now)
+		if rises then
+			m.hp = 1
+			return false
+		end
+		runActs(m, deathActs, now)
 		monsters[m.id] = nil
 		return true
 	end
@@ -272,7 +452,7 @@ end
 function MonsterService.InRange(pos: Vector3, r: number): { Monster }
 	local out = {}
 	for _, m in monsters do
-		if not m.leashing and flatDist(m.pos, pos) <= r then
+		if not m.leashing and flatDist(m.pos, pos) <= r and not Traits.untargetable(m, os.clock()) then
 			table.insert(out, m)
 		end
 	end
@@ -357,6 +537,40 @@ function MonsterService.RemovePack(pack: Pack)
 	end
 end
 
+-- Mini bosses stand at their lair with their escort; 30 s after one dies it comes back.
+tickLairs = function(now: number)
+	for _, def in Monsters.list do
+		if def.boss == "mini" and def.lair then
+			local s = lairBoss[def.id] or { m = nil, respawnAt = 0 }
+			lairBoss[def.id] = s
+			if s.m and not monsters[s.m.id] then
+				removeAdds(s.m.id)
+				for id, o in monsters do
+					if o.lair == def.id then
+						monsters[id] = nil
+					end
+				end
+				s.m, s.respawnAt = nil, now + LAIR_RESPAWN
+			end
+			local lair = lairById[def.lair]
+			if not s.m and now >= s.respawnAt and lair then
+				local b = spawnAt(def, lair.zone, lair.pos)
+				b.fixed, b.lair = true, def.id
+				s.m = b
+				local escort = def.escort or {}
+				for i, kind in escort do
+					local ed = Monsters.byId[kind]
+					if ed then
+						local ang = i / #escort * math.pi * 2
+						local e = spawnAt(ed, lair.zone, lair.pos + Vector3.new(math.cos(ang), 0, math.sin(ang)) * 10)
+						e.fixed, e.lair = true, def.id
+					end
+				end
+			end
+		end
+	end
+end
+
 -- ===================== Tick (called by ExpeditionService at 4 Hz) =====================
 
 function MonsterService.Tick(dt: number, pawns: { any }, now: number)
@@ -380,7 +594,9 @@ function MonsterService.Tick(dt: number, pawns: { any }, now: number)
 	end
 	local alive: { [string]: number } = {}
 	for _, m in monsters do
-		alive[m.zone] = (alive[m.zone] or 0) + 1
+		if not m.fixed and not m.summoned then
+			alive[m.zone] = (alive[m.zone] or 0) + 1
+		end
 	end
 	for zoneId, list in byZone do
 		local zone = Zones.byId[zoneId]
@@ -391,15 +607,54 @@ function MonsterService.Tick(dt: number, pawns: { any }, now: number)
 			local near = list[rng:NextInteger(1, #list)]
 			local p = def and spotNear(near.pos, zoneId, pawns, def.aggro + 5)
 			if def and p then
-				spawnAt(def, zoneId, p)
+				local n = if def.group then rng:NextInteger(def.group[1], def.group[2]) else 1
+				n = math.min(n, cfg.cap - (alive[zoneId] or 0))
+				for i = 1, n do
+					spawnAt(def, zoneId, if i == 1 then p else p + Vector3.new(rng:NextNumber(-6, 6), 0, rng:NextNumber(-6, 6)))
+				end
 			end
 		end
 	end
 
-	for id, m in monsters do
+	currentPawns = pawns
+	tickLairs(now)
+	-- Per-monster context for the trait engine: nearby orcs / kin, and adds each boss has out.
+	local list: { Monster } = {}
+	for _, m in monsters do
+		m.st.allies, m.st.kin, m.st.owned = 0, 0, {}
+		table.insert(list, m)
+	end
+	for i, a in list do
+		if a.summoned and a.owner then
+			local boss = monsters[a.owner]
+			if boss then
+				boss.st.owned[a.def.id] = (boss.st.owned[a.def.id] or 0) + 1
+			else
+				monsters[a.id] = nil
+			end
+		end
+		for j = i + 1, #list do
+			local b = list[j]
+			if flatDist(a.pos, b.pos) <= 20 then
+				if a.def.id == b.def.id then
+					a.st.kin += 1
+					b.st.kin += 1
+				end
+				if string.sub(a.def.id, 1, 4) == "orc_" and string.sub(b.def.id, 1, 4) == "orc_" then
+					a.st.allies += 1
+					b.st.allies += 1
+				end
+			end
+		end
+	end
+	for _, m in list do
+		local id = m.id
+		if not monsters[id] then
+			continue
+		end
 		tickMonster(m, pawns, dt, now)
 		-- Despawn when no adventurer has been near for a while.
-		local near = m.target ~= nil
+		local near = m.target ~= nil or m.fixed == true
 		if not near then
 			for _, t in pawns do
 				if targetable(t) and flatDist(t.pos, m.pos) <= DESPAWN_RANGE then
@@ -414,6 +669,33 @@ function MonsterService.Tick(dt: number, pawns: { any }, now: number)
 			monsters[id] = nil
 		end
 	end
+	MonsterService.OnTick(now)
+end
+
+-- The nearest living boss in a zone (the "Hunt a boss" focus), or nil.
+function MonsterService.BossIn(zone: string, from: Vector3): Monster?
+	local best, bestD = nil, math.huge
+	for _, m in monsters do
+		if m.def.boss and m.zone == zone and not m.leashing and not Traits.untargetable(m, os.clock()) then
+			local d = flatDist(m.pos, from)
+			if d < bestD then
+				best, bestD = m, d
+			end
+		end
+	end
+	return best
+end
+
+-- A monster that stays put and never despawns (world bosses). Returns it.
+function MonsterService.SpawnFixed(def: Monsters.Def, zone: string, pos: Vector3): Monster
+	local m = spawnAt(def, zone, pos)
+	m.fixed = true
+	return m
+end
+
+function MonsterService.Remove(m: Monster)
+	monsters[m.id] = nil
+	removeAdds(m.id)
 end
 
 function MonsterService.Init()

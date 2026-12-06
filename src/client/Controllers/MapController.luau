@@ -30,7 +30,7 @@ local KIND_COLOR: { [string]: Color3 } = {
 	Fish = Color3.fromRGB(110, 180, 240),
 	Chop = Color3.fromRGB(160, 110, 70),
 }
-local FOCUS = { { "Forage", "Forage" }, { "Hunt", "Hunt" }, { "Fish", "Fish" }, { "Chop", "Chop wood" } }
+local FOCUS = { { "Forage", "Forage" }, { "Hunt", "Hunt" }, { "Fish", "Fish" }, { "Chop", "Chop wood" }, { "Lair", "Hunt a boss" } }
 local STANCE = {
 	{ "Aggressive", "Aggressive", "Hunts monsters it sees." },
 	{ "Defensive", "Defensive", "Fights back and protects allies." },

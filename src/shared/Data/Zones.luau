@@ -36,7 +36,7 @@ local list: { Zone } = {
 			{ kind = "Forage", loot = "field_roots", count = 12, respawn = 90, model = "RootPatch" },
 			{ kind = "Forage", loot = "hazel_thicket", count = 10, respawn = 100, model = "HazelBush" },
 		},
-		monsters = { cap = 4, kinds = { "slime" } },
+		monsters = { cap = 6, kinds = { "dustwing_moth", "dustwing_moth", "dustwing_moth", "slime", "slime", "slime", "field_fox", "field_fox", "bramble_slime", "bramble_slime", "goblin_scout", "goblin_scout", "bandit_cutpurse", "meadow_beetle" } },
 	},
 	{
 		id = "Whisperwood", name = "Whisperwood", tier = 2, levels = { 8, 18 }, safe = false, dispatchable = true,
@@ -50,7 +50,7 @@ local list: { Zone } = {
 			{ kind = "Hunt", loot = "pheasant_brush", count = 8, respawn = 160, model = "PheasantBrush" },
 			{ kind = "Forage", loot = "blackthorn", count = 12, respawn = 100, model = "Blackthorn" },
 		},
-		monsters = { cap = 6, kinds = { "wolf", "giant_wasp" } },
+		monsters = { cap = 9, kinds = { "giant_wasp", "giant_wasp", "wolf", "wolf", "moss_slime", "moss_slime", "sporeling", "sporeling", "goblin_scrapper", "goblin_scrapper", "barkshell_beetle", "thornback_boar", "hollow_owl", "goblin_slinger", "goblin_sneak", "dusk_bat", "giant_spider", "goblin_bomber", "goblin_shaman", "sapling_treant" } },
 	},
 	{
 		id = "Riverbend", name = "Riverbend", tier = 2, levels = { 8, 18 }, safe = false, dispatchable = true,
@@ -60,7 +60,7 @@ local list: { Zone } = {
 			{ kind = "Fish", loot = "fishing_spot", count = 4, respawn = 90, placement = "fishing", model = "Dock" },
 			{ kind = "Forage", loot = "watercress_bed", count = 12, respawn = 80, placement = "river", model = "Cress" },
 		},
-		monsters = { cap = 4, kinds = { "river_crab" } },
+		monsters = { cap = 6, kinds = { "river_otter", "river_otter", "river_crab", "river_crab", "brook_slime", "brook_slime", "bandit_poacher", "bandit_poacher", "riverbend_dragonfly", "riverbed_terrapin", "bandit_thug", "razorfin_pike" } },
 	},
 	{
 		id = "OldGrove", name = "Old Grove", tier = 3, levels = { 18, 30 }, safe = false, dispatchable = true,
@@ -73,7 +73,7 @@ local list: { Zone } = {
 			{ kind = "Forage", loot = "moonleaf_glade", count = 10, respawn = 150, model = "MoonleafGlade" },
 			{ kind = "Chop", loot = "ironbark_tree", count = 10, respawn = 200, model = "IronbarkTree" },
 		},
-		monsters = { cap = 5, kinds = { "grove_wisp", "mossback_bear" } },
+		monsters = { cap = 8, kinds = { "grove_wisp", "grove_wisp", "spore_slime", "spore_slime", "orc_grunt", "orc_grunt", "barrow_skeleton", "barrow_skeleton", "mossback_bear", "elder_tortoise", "orc_raider", "orc_berserker", "hollow_wraith", "orc_warcaller", "gnarlroot_treant", "dire_wolf", "gravebound_knight", "orc_brute" } },
 	},
 }
 

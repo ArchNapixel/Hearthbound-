@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Dishes = require(ReplicatedStorage.Shared.Data.Dishes)
 local Library = require(ReplicatedStorage.Shared.Data.Library)
+local Monsters = require(ReplicatedStorage.Shared.Data.Monsters)
 local Make = require(script.Parent.Parent.UI.Make)
 local UI = require(script.Parent.UIController)
 local State = require(script.Parent.StateController)
@@ -19,8 +20,8 @@ local JournalController = {}
 function JournalController.Start()
 	local _, body = UI.Window("Recipe Journal", Vector2.new(1400, 940))
 	local window = body.Parent :: Frame
-	local summary = Make.text(body, "", UDim2.new(1, 0, 0, 40), nil, 24, T.dim)
-	local list = Make.list(body, UDim2.new(1, 0, 1, -50), UDim2.fromOffset(0, 50))
+	local summary = Make.text(body, "", UDim2.new(1, 0, 0, 70), nil, 24, T.dim)
+	local list = Make.list(body, UDim2.new(1, 0, 1, -80), UDim2.fromOffset(0, 80))
 
 	local function render()
 		Make.clear(list)
@@ -52,10 +53,16 @@ function JournalController.Start()
 				end
 			end
 		end
+		local names = {}
+		for id, n in State.Get("trophies") or {} do
+			table.insert(names, (Monsters.trophies[id] or id) .. (if n > 1 then ` x{n}` else ""))
+		end
+		table.sort(names)
 		summary.Text = `Discovered {found} of {#Dishes.list} known dishes of the Vale. Clues come from near-misses, the Old Library, monster recipe scraps and customer requests.`
+			.. (if #names > 0 then "\nTrophy Hall: " .. table.concat(names, ", ") else "")
 	end
 	UI.Register("Journal", { frame = window, onOpen = render })
-	for _, k in { "journal", "hints" } do
+	for _, k in { "journal", "hints", "trophies" } do
 		State.On(k, function()
 			if UI.Current() == "Journal" then
 				render()

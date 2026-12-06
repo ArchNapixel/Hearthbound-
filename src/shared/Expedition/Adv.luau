@@ -10,7 +10,7 @@ Adv.SKILLS = { "Hunting", "Foraging", "Fishing", "Woodcutting" }
 Adv.SLOTS = { "Weapon", "OffHand", "Head", "Body", "Legs", "Boots", "Accessory1", "Accessory2", "Tool" }
 Adv.MAX_LEVEL = 30
 Adv.MAX_SKILL = 20
-Adv.FOCUS_SKILL = { Hunt = "Hunting", Forage = "Foraging", Fish = "Fishing", Chop = "Woodcutting" }
+Adv.FOCUS_SKILL = { Hunt = "Hunting", Forage = "Foraging", Fish = "Fishing", Chop = "Woodcutting", Lair = "Hunting" }
 Adv.STAT_MODS = { STR = true, AGI = true, END = true, PER = true, FIN = true }
 
 -- points: total starting stat points; traits: trait count range; fee/wage in gold (wage per tavern day).

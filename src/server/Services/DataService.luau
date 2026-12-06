@@ -45,6 +45,7 @@ local function template(): PlayerProfile
 		expedition = nil,
 		gearBag = {},
 		materials = {},
+		trophies = {},
 		consumables = {},
 		scouted = {},
 		recruitSeed = 0,
@@ -97,6 +98,9 @@ local Replicated: { [string]: (PlayerProfile) -> any } = {
 	end,
 	materials = function(d)
 		return d.materials
+	end,
+	trophies = function(d)
+		return d.trophies
 	end,
 	roster = function(d)
 		return d.roster

@@ -31,6 +31,7 @@ local GuildService = require(script.Parent.GuildService)
 local PlotService = require(script.Parent.PlotService)
 local WorldService = require(script.Parent.WorldService)
 local MonsterService = require(script.Parent.MonsterService)
+local Traits = require(ReplicatedStorage.Shared.Expedition.Traits)
 local AssetLoader = require(script.Parent.Parent.World.AssetLoader)
 local Greybox = require(script.Parent.Parent.World.Greybox)
 local ValeBuilder = require(script.Parent.Parent.World.ValeBuilder)
@@ -71,6 +72,8 @@ type Pawn = {
 	rescuer: Pawn?,
 	reviveEnd: number,
 	pack: MonsterService.Pack?,
+	fx: { [string]: number }?, -- status end times (os.clock): slow, stagger, poison, bleed
+	fxDmg: number?, -- fractional damage-over-time not yet applied
 }
 
 type Party = {
@@ -422,6 +425,10 @@ local function deposit(player: Player, data: Profile, exp: Types.PartyExpedition
 	for k, v in exp.materials do
 		data.materials[k] = (data.materials[k] or 0) + v
 	end
+	if (exp.gold or 0) > 0 then
+		data.gold += exp.gold :: number
+		DataService.Replicate(player, "gold")
+	end
 	for _, d in exp.rations do
 		table.insert(data.dishes, d)
 	end
@@ -520,6 +527,7 @@ local function wipe(party: Party)
 	end
 	local kept, dropped = Combat.splitBag(party.exp.bag, Combat.LOST_PACK_SHARE)
 	party.exp.bag = kept
+	party.exp.gold = math.floor((party.exp.gold or 0) * (1 - Combat.LOST_PACK_SHARE))
 	MonsterService.DropPack(sum / math.max(1, count), dropped, party.player.Name)
 	notify(party.player, "Your party was wiped out! Everyone comes home injured, and a Lost Pack was left in the Vale (5 min).", "bad")
 	finish(party, "wiped out by monsters")
@@ -596,10 +604,16 @@ end
 local function onKill(party: Party, p: Pawn, m: Monster)
 	local def = m.def
 	log(party, `{p.adv.name} defeated a {def.name}!`)
+	if m.summoned then
+		return -- adds called by a boss: no loot, no XP (stops farming them)
+	end
 	local scrolls = false
 	for _, d in Combat.rollDrops(roll, def.drops) do
-		if d.kind == "Ingredient" then
-			local fit = addToBag(party, d.id, math.clamp(1 + math.floor(def.level / 5), 1, 5), d.n)
+		if d.kind == "Gold" then
+			party.exp.gold = (party.exp.gold or 0) + d.n
+			log(party, `  drop: {d.n} gold`)
+		elseif d.kind == "Ingredient" then
+			local fit = addToBag(party, d.id, math.clamp(1 + math.floor(def.level / 5) + (if def.boss then 1 else 0), 1, 5), d.n)
 			local ing = Ingredients.byId[d.id]
 			if fit > 0 then
 				log(party, `  drop: {fit}x {if ing then ing.name else d.id}`)
@@ -615,6 +629,15 @@ local function onKill(party: Party, p: Pawn, m: Monster)
 			scrolls = true
 			local c = Consumables.byId[d.id]
 			log(party, `  drop: {d.n}x {if c then c.name else d.id}`)
+		end
+	end
+	if def.trophy then
+		local trophies = party.data.trophies
+		if not trophies[def.trophy] or roll() < 0.1 then
+			trophies[def.trophy] = (trophies[def.trophy] or 0) + 1
+			DataService.Replicate(party.player, "trophies")
+			log(party, `  trophy: {Monsters.trophies[def.trophy] or def.trophy}!`)
+			notify(party.player, `Trophy won: {Monsters.trophies[def.trophy] or def.trophy}`, "good")
 		end
 	end
 	if scrolls then
@@ -665,9 +688,12 @@ local function tickFight(party: Party, p: Pawn, now: number)
 	else
 		stopMoving(p)
 	end
-	if d <= Combat.MELEE_RANGE and now >= p.nextAttack then
-		p.nextAttack = now + p.interval
-		local hit = Combat.roll(roll, p.derived, m.def)
+	local fx = p.fx
+	local clock = os.clock()
+	if d <= Combat.MELEE_RANGE and now >= p.nextAttack and not (fx and (fx.stagger or 0) > clock) then
+		p.nextAttack = now + p.interval * (if fx and (fx.slow or 0) > clock then 1.5 else 1)
+		local _, _, mdef = Traits.mods(m, clock)
+		local hit = Combat.roll(roll, p.derived, { defense = mdef, dodge = m.def.dodge })
 		party.exp.lastCombatAt = os.time()
 		pushHit(m.id, hit)
 		if not hit.dodged and MonsterService.Damage(m, hit.damage, p) then
@@ -885,6 +911,23 @@ local function tickPawn(party: Party, p: Pawn, now: number, dt: number)
 	end
 	local starving = a.hunger >= 90
 	a.morale = math.max(1, a.morale - (1 / 60) * dt * p.derived.moraleDecay * (if starving then 3 else 1))
+	local fx = p.fx
+	if fx then
+		local clock = os.clock()
+		for kind, rate in { poison = 0.015, bleed = 0.02 } do
+			if (fx[kind] or 0) > clock then
+				p.fxDmg = (p.fxDmg or 0) + p.maxHp * rate * dt
+			end
+		end
+		if (p.fxDmg or 0) >= 1 then
+			local dmg = math.floor(p.fxDmg :: number)
+			p.fxDmg = (p.fxDmg :: number) - dmg
+			onPawnHit(p, { dodged = false, crit = false, damage = dmg }, nil)
+			if p.out or p.state == "Downed" then
+				return
+			end
+		end
+	end
 	if now - p.hitAt > REGEN_DELAY and p.hp < p.maxHp then
 		p.hp = math.min(p.maxHp, p.hp + p.maxHp * 0.01 * dt)
 	end
@@ -957,6 +1000,16 @@ local function tickPawn(party: Party, p: Pawn, now: number, dt: number)
 			log(party, `{a.name} is exhausted and heads back.`)
 			requestPath(p, WorldService.Vale.arrival)
 			return
+		end
+		if party.exp.focus == "Lair" then
+			local boss = MonsterService.BossIn(party.exp.zone, party.anchor or p.pos)
+			if boss then
+				dropTasks(p)
+				p.fight = boss
+				setState(p, "Fight")
+				log(party, `{a.name} heads for {boss.def.name}.`)
+				return
+			end
 		end
 		local pack = if party.capacity - bagWeight(party.exp) > 0.5 then MonsterService.PackNear(p.pos, p.perception) else nil
 		if pack and not packTaken(party, pack) then
@@ -1051,7 +1104,7 @@ local function moveParty(party: Party, dt: number)
 	for _, p in party.pawns do
 		local path = p.path
 		if path and standing(p) then
-			local step = p.derived.moveSpeed * dt * (if p.state == "Flee" then 1.2 else 1)
+			local step = p.derived.moveSpeed * dt * (if p.state == "Flee" then 1.2 else 1) * (if p.fx and (p.fx.slow or 0) > os.clock() then 0.6 else 1)
 			while step > 0 and path do
 				local target = path[p.wp]
 				local delta = target - p.pos
@@ -1422,6 +1475,18 @@ local function fieldSnapshot(): any
 end
 
 function ExpeditionService.Init()
+	MonsterService.OnFx = function(p: any, fx: { any })
+		local pawn = p :: Pawn
+		pawn.fx = pawn.fx or {}
+		local fxs = pawn.fx :: { [string]: number }
+		fxs[fx[1]] = math.max(fxs[fx[1]] or 0, os.clock() + fx[2])
+	end
+	MonsterService.OnDeath = function(m: any, p: any)
+		local pawn = p :: Pawn?
+		if pawn and not pawn.party.finished then
+			onKill(pawn.party, pawn, m)
+		end
+	end
 	Net.On("Dispatch", dispatch)
 	Net.On("Recall", function(player)
 		ExpeditionService.Recall(player)

@@ -208,6 +208,45 @@ Design in `INTERIOR_DESIGN.md`, placement in `src/shared/Data/TavernLayout.luau`
 - [ ] `Monsters.GroveWisp`: Old Grove, small floating glowing wisp, ~2.5 studs, AnimationController-ready
 - [ ] `Monsters.MossbackBear`: Old Grove, big bear with moss on its back, ~5×5×8
 - [ ] `Monsters.ThornbackBoar`
+- [ ] `Monsters.GoblinScout`: Goblin Scout, Humanoid, Lv 4, about 1.8, 3, 1.8 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.BanditCutpurse`: Bandit Cutpurse, Humanoid, Lv 5, about 2.2, 3.6, 2.2 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.Sporeling`: Sporeling, Plant, Lv 8, about 3.4, 6.5, 3.4 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.GoblinScrapper`: Goblin Scrapper, Humanoid, Lv 8, about 1.8, 3, 1.8 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.GoblinSlinger`: Goblin Slinger, Humanoid, Lv 10, about 1.8, 3, 1.8 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.GoblinSneak`: Goblin Sneak, Humanoid, Lv 11, about 1.8, 3, 1.8 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.DuskBat`: Dusk Bat, Flyer, Lv 11, about 2.6, 2, 2.6 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.GiantSpider`: Giant Spider, Beast, Lv 13, about 2.8, 3, 5.5 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.GoblinBomber`: Goblin Bomber, Humanoid, Lv 13, about 1.8, 3, 1.8 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.GoblinShaman`: Goblin Shaman, Humanoid, Lv 14, about 1.8, 3, 1.8 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.SaplingTreant`: Sapling Treant, Plant, Lv 15, about 3.4, 6.5, 3.4 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.BanditPoacher`: Bandit Poacher, Humanoid, Lv 9, about 2.2, 3.6, 2.2 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.BanditThug`: Bandit Thug, Humanoid, Lv 12, about 2.2, 3.6, 2.2 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.RazorfinPike`: Razorfin Pike, Beast, Lv 14, about 2.8, 3, 5.5 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.OrcGrunt`: Orc Grunt, Humanoid, Lv 18, about 3.2, 5.2, 3.2 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.BarrowSkeleton`: Barrow Skeleton, Undead, Lv 19, about 2.4, 4.2, 2.4 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.OrcRaider`: Orc Raider, Humanoid, Lv 20, about 3.2, 5.2, 3.2 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.OrcBerserker`: Orc Berserker, Humanoid, Lv 22, about 3.2, 5.2, 3.2 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.HollowWraith`: Hollow Wraith, Undead, Lv 23, about 2.4, 4.2, 2.4 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.OrcWarcaller`: Orc Warcaller, Humanoid, Lv 24, about 3.2, 5.2, 3.2 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.GnarlrootTreant`: Gnarlroot Treant, Plant, Lv 24, about 3.4, 6.5, 3.4 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.DireWolf`: Dire Wolf, Beast, Lv 24, about 2.8, 3, 5.5 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.GraveboundKnight`: Gravebound Knight, Undead, Lv 26, about 2.4, 4.2, 2.4 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.OrcBrute`: Orc Brute, Humanoid, Lv 27, about 3.2, 5.2, 3.2 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.DustwingMoth`: Dustwing Moth, Flyer, Lv 1, about 2.6, 2, 2.6 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.FieldFox`: Field Fox, Beast, Lv 3, about 2.8, 3, 5.5 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.BrambleSlime`: Bramble Slime, Slime, Lv 5, about 4, 3, 4 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.MeadowBeetle`: Meadow Beetle, Shell, Lv 6, about 5, 2.2, 4 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.MossSlime`: Moss Slime, Slime, Lv 10, about 4, 3, 4 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.BarkshellBeetle`: Barkshell Beetle, Shell, Lv 12, about 5, 2.2, 4 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.HollowOwl`: Hollow Owl, Flyer, Lv 16, about 2.6, 2, 2.6 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.RiverOtter`: River Otter, Beast, Lv 9, about 2.8, 3, 5.5 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.BrookSlime`: Brook Slime, Slime, Lv 12, about 4, 3, 4 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.RiverbendDragonfly`: Riverbend Dragonfly, Flyer, Lv 13, about 2.6, 2, 2.6 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.RiverbedTerrapin`: Riverbed Terrapin, Shell, Lv 16, about 5, 2.2, 4 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.SporeSlime`: Spore Slime, Slime, Lv 22, about 4, 3, 4 studs; AnimationController-ready (idle, walk, attack, hit, death)
+- [ ] `Monsters.ElderTortoise`: Elder Tortoise, Shell, Lv 28, about 5, 2.2, 4 studs; AnimationController-ready (idle, walk, attack, hit, death)
+
+Suggested shortcut: one base rig per family with variants (goblins x6, bandits x4, orcs x5, slimes x6, beetles/tortoise/terrapin, wolves, treants x3, undead x3). Each monster still needs its own registry entry; point several at the same mesh until variants exist.
 
 ## Food
 
@@ -254,3 +293,102 @@ One `Whole` model per ingredient (other cuts fall back to it, scaled down). Unte
 - [ ] `Food.ironbark.Whole`: Ironbark Wood
 
 Optional per-cut models (`Chunk`, `Fillet`, `Slice`, `Dice`, `Mince`): add an item here when one is wanted.
+
+## Bosses
+
+Mini bosses are about 1.6x a regular monster, world bosses about 3x or more. AnimationController-ready; a lair or world boss gets a taller, readable silhouette.
+
+- [ ] `Bosses.Snaggletooth`: Snaggletooth, Goblin Chief (mini boss, Lv 7)
+- [ ] `Bosses.JellykingPlop`: Jellyking Plop (mini boss, Lv 8)
+- [ ] `Bosses.OldRed`: Old Red, the Great Fox (mini boss, Lv 8)
+- [ ] `Bosses.QueenVespa`: Queen Vespa (mini boss, Lv 15)
+- [ ] `Bosses.Ashfang`: Ashfang, the Pack Lord (mini boss, Lv 16)
+- [ ] `Bosses.Skarg`: Skarg Eyegouger, Goblin Warchief (mini boss, Lv 15)
+- [ ] `Bosses.SilkmotherVyra`: Silkmother Vyra (mini boss, Lv 17)
+- [ ] `Bosses.OldTusk`: Old Tusk, King of the Thornbacks (mini boss, Lv 16)
+- [ ] `Bosses.RedhandRafe`: Redhand Rafe, Bandit Captain (mini boss, Lv 12)
+- [ ] `Bosses.Mudclaw`: Mudclaw, the Crab King (mini boss, Lv 14)
+- [ ] `Bosses.Gar`: Gar, the Razorfin Tyrant (mini boss, Lv 16)
+- [ ] `Bosses.Brakka`: Brakka Skullsplitter, Orc Chieftain (mini boss, Lv 24)
+- [ ] `Bosses.SirAldric`: Sir Aldric, the Hollow Knight (mini boss, Lv 27)
+- [ ] `Bosses.Lanternbearer`: The Lanternbearer (mini boss, Lv 23)
+- [ ] `Bosses.Grogg`: Grogg, the Moss Troll (mini boss, Lv 26)
+- [ ] `Bosses.Skarn`: Skarn, the Barrow Warden (mini boss, Lv 29)
+- [ ] `Bosses.MotherBriar`: Mother Briar, the Thorn Queen (world boss, Lv 14)
+- [ ] `Bosses.Hollowhorn`: Hollowhorn, the Wild Hunt Stag (world boss, Lv 22)
+- [ ] `Bosses.OldSnapjaw`: Old Snapjaw, the River Titan (world boss, Lv 22)
+- [ ] `Bosses.Thornfather`: Thornfather, the Elder Treant (world boss, Lv 32)
+- [ ] `Bosses.GorgrimIronjaw`: Gorgrim Ironjaw, the Orc Warlord (world boss, Lv 38)
+
+## Lairs
+
+Boss sites placed from `WorldLayout.Vale.lairs`. About 30 studs wide footprint; the boss stands at the centre.
+
+- [ ] `Lairs.GoblinBurrow`: Goblin Burrow (MeadowEdge), home of snaggletooth
+- [ ] `Lairs.JellyPond`: Jelly Pond (MeadowEdge), home of jellyking plop
+- [ ] `Lairs.OldRedsDen`: Old Red's Den (MeadowEdge), home of old red
+- [ ] `Lairs.BriarHeart`: The Briar Heart (MeadowEdge), home of mother briar
+- [ ] `Lairs.WaspHollow`: Wasp Hollow (Whisperwood), home of queen vespa
+- [ ] `Lairs.AshfangsRidge`: Ashfang's Ridge (Whisperwood), home of ashfang
+- [ ] `Lairs.SkargsHollow`: Skarg's Hollow (Whisperwood), home of skarg
+- [ ] `Lairs.WebbedGlade`: The Webbed Glade (Whisperwood), home of silkmother vyra
+- [ ] `Lairs.ThornbackWallow`: The Thornback Wallow (Whisperwood), home of old tusk
+- [ ] `Lairs.HollowhornsMoonglade`: Hollowhorn's Moonglade (Whisperwood), home of hollowhorn
+- [ ] `Lairs.RedhandCamp`: Redhand Camp (Riverbend), home of redhand rafe
+- [ ] `Lairs.MudclawShallows`: Mudclaw Shallows (Riverbend), home of mudclaw
+- [ ] `Lairs.GarsPool`: Gar's Pool (Riverbend), home of gar
+- [ ] `Lairs.SnapjawsDeep`: Snapjaw's Deep (Riverbend), home of old snapjaw
+- [ ] `Lairs.OrcPalisade`: The Orc Palisade (OldGrove), home of brakka
+- [ ] `Lairs.RuinedChapel`: The Ruined Chapel (OldGrove), home of sir aldric
+- [ ] `Lairs.LanternGlade`: Lantern Glade (OldGrove), home of lanternbearer
+- [ ] `Lairs.MossBridge`: Moss Bridge (OldGrove), home of grogg
+- [ ] `Lairs.BarrowHill`: Barrow Hill (OldGrove), home of skarn
+- [ ] `Lairs.ThornfathersHeart`: Thornfather's Heart (OldGrove), home of thornfather
+- [ ] `Lairs.IronjawWarCamp`: The Ironjaw War Camp (OldGrove), home of gorgrim ironjaw
+
+## Trophies
+
+Small tavern decoration, about 1 stud, one per boss.
+
+- [ ] `Trophies.SnaggletoothsTooth`: Snaggletooth's Tooth
+- [ ] `Trophies.JellyCrown`: Jelly Crown
+- [ ] `Trophies.OldRedsBrush`: Old Red's Brush
+- [ ] `Trophies.QueenVespasComb`: Queen Vespa's Comb
+- [ ] `Trophies.AshfangsHide`: Ashfang's Hide
+- [ ] `Trophies.WarchiefsBanner`: Warchief's Banner
+- [ ] `Trophies.SilkenCocoon`: Silken Cocoon
+- [ ] `Trophies.OldTusksTusk`: Old Tusk's Tusk
+- [ ] `Trophies.RafesRedGlove`: Rafe's Red Glove
+- [ ] `Trophies.CrabKingsClaw`: Crab King's Claw
+- [ ] `Trophies.GarsFin`: Gar's Fin
+- [ ] `Trophies.BrakkasSkullsplitter`: Brakka's Skullsplitter
+- [ ] `Trophies.AldricsHelm`: Aldric's Helm
+- [ ] `Trophies.EverburningLantern`: Everburning Lantern
+- [ ] `Trophies.GroggsClub`: Grogg's Club
+- [ ] `Trophies.SkarnsSkull`: Skarn's Skull
+- [ ] `Trophies.MotherBriarsBloom`: Mother Briar's Bloom
+- [ ] `Trophies.HollowhornsCrown`: Hollowhorn's Crown
+- [ ] `Trophies.OldSnapjawsShell`: Old Snapjaw's Shell
+- [ ] `Trophies.ThornfathersHeartwood`: Thornfather's Heartwood
+- [ ] `Trophies.GorgrimsIronJaw`: Gorgrim's Iron Jaw
+
+## Wildlife
+
+Cosmetic only: tiny, low-poly, a simple loop animation. Cannot be attacked or gathered.
+
+- [ ] `Wildlife.Butterflies`: Meadow Edge
+- [ ] `Wildlife.Bumblebees`: Meadow Edge
+- [ ] `Wildlife.Songbirds`: Meadow Edge
+- [ ] `Wildlife.FieldMice`: Meadow Edge
+- [ ] `Wildlife.Grasshoppers`: Meadow Edge
+- [ ] `Wildlife.Squirrels`: Whisperwood
+- [ ] `Wildlife.Woodpeckers`: Whisperwood
+- [ ] `Wildlife.Fireflies`: Whisperwood
+- [ ] `Wildlife.Frogs`: Riverbend
+- [ ] `Wildlife.Herons`: Riverbend
+- [ ] `Wildlife.Ducks`: Riverbend
+- [ ] `Wildlife.Damselflies`: Riverbend
+- [ ] `Wildlife.Ravens`: Old Grove
+- [ ] `Wildlife.Moths`: Old Grove
+- [ ] `Wildlife.GlowFungus`: Old Grove
+- [ ] `Wildlife.ColdFireflies`: Old Grove

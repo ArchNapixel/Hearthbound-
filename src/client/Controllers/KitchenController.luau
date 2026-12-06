@@ -430,12 +430,13 @@ function KitchenController.Start()
 				Net.Send("KitchenFat", v.id, "butter")
 			end)
 		elseif v.kind == "Pot" then
-			utilBtn("Fill Water", function()
-				Net.Send("KitchenFill", v.id, "water")
-			end)
-			utilBtn("Fill Milk", function()
-				Net.Send("KitchenFill", v.id, "milk")
-			end)
+			for _, l in Ingredients.list do
+				if l.liquid then
+					utilBtn("Fill " .. l.name, function()
+						Net.Send("KitchenFill", v.id, l.id)
+					end)
+				end
+			end
 			utilBtn("Empty", function()
 				Net.Send("KitchenFill", v.id, "empty")
 			end)

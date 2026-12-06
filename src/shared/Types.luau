@@ -146,10 +146,11 @@ export type PartyExpedition = {
 	startedAt: number,
 	lastSimAt: number,
 	mode: "Live" | "Offline" | "Returning",
-	focus: string, -- Hunt | Forage | Fish | Chop
+	focus: string, -- Hunt | Forage | Fish | Chop | Lair
 	stance: string, -- Aggressive | Defensive | Evasive
 	bag: { IngredientStack },
 	materials: { [string]: number },
+	gold: number?, -- coins looted from humanoids and bosses; paid out when the party gets home
 	rations: { DishItem },
 	zone: string,
 	log: { string },
@@ -205,6 +206,7 @@ export type PlayerProfile = {
 	expedition: PartyExpedition?,
 	gearBag: { Gear },
 	materials: { [string]: number },
+	trophies: { [string]: number }, -- boss trophy id -> times won
 	consumables: { [string]: number },
 	scouted: { [string]: boolean },
 	recruitSeed: number,
