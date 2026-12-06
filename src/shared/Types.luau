@@ -41,7 +41,6 @@ export type DishComponentReq = {
 	method: Method, -- how this component must have been cooked
 	doneness: Doneness?, -- target doneness (nil = any non-burnt)
 	crust: number?, -- target surface browning 0..1.3 (nil = don't care)
-	tender: boolean?, -- tough cuts must have been tenderized
 	optional: boolean?,
 }
 

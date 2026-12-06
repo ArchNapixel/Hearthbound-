@@ -144,7 +144,6 @@ local function toPlated(c: Comp): Plated
 		method = Cook.dominantMethod(c),
 		stage = Cook.stage(c, def),
 		browning = c.browning,
-		tender = c.tender,
 		toughness = def.toughness,
 		consistency = c.consistency,
 		cut = c.cut,
@@ -187,7 +186,6 @@ local function brothPlated(k: Kitchen, v: Vessel): Plated?
 		method = method,
 		stage = "Done",
 		browning = 0,
-		tender = 1,
 		toughness = 0,
 		consistency = 1,
 		cut = "Whole",
@@ -220,11 +218,10 @@ local function snapshot(k: Kitchen)
 				loc = c.location,
 				cut = c.cut,
 				cons = math.floor(c.consistency * 100),
-				Ts = math.floor(c.Ts),
-				Tc = math.floor(c.Tc),
 				stage = Cook.stage(c, def),
+				pos = math.floor(Cook.donenessPos(c, def) * 1000) / 1000,
+				tough = def.toughness > 0.4 and c.tender < Cook.TENDER_AT,
 				brown = math.floor(c.browning * 100) / 100,
-				tender = math.floor(c.tender * 100),
 				washed = c.washed,
 				gutted = c.gutted,
 				ground = c.ground,
@@ -849,8 +846,8 @@ function KitchenService.Init()
 				remark = " Scorched on the outside."
 			elseif def.protein and si <= 2 and def.category ~= "Fish" then
 				remark = " The middle is still underdone."
-			elseif def.toughness > 0.4 and c.tender < 0.6 and si > 1 then
-				remark = " Still tough and chewy."
+			elseif def.toughness > 0.4 and c.tender < Cook.TENDER_AT and si > 1 then
+				remark = " Still tough. It needs longer in moist heat."
 			elseif si == 5 then
 				remark = " A bit overdone."
 			end

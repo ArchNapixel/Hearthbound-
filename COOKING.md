@@ -91,7 +91,7 @@ Cooking only works inside your own plot (`PlotService.InOwnPlot`). There's one k
 | Heat | `KitchenKnob(station, 0..1)` | |
 | Fat / liquid / wood | `KitchenFat`, `KitchenFill`, `KitchenWood` | Fat for the pan, water or milk for the pot, wood for the smoker |
 | Season | `KitchenSeason(target, id)` | One pinch. Seasoning an empty vessel goes to the next item added. |
-| Taste | `KitchenTaste` (Handle) | Returns vague text (`Cook.tasteText`) plus doneness remarks |
+| Taste | `KitchenTaste` (Handle) | Returns vague text (`Cook.tasteText`) plus doneness remarks (including "needs longer in moist heat" for an untenderised tough cut) |
 | Discard | `KitchenDiscard` | |
 | Serve | `KitchenPlate(entries)` | 1..6 entries (counter items or whole vessels), at most 8 parts in all. Graded as one dish. There's no arrangement or garnish step. |
 
@@ -142,6 +142,7 @@ An item's method is whichever it spent the most time in (`Cook.dominantMethod`).
 - **Vessel temperature:** an exact first-order lag toward `ambient + knob × (maxTemp − ambient)` with time constant `tau`. Adding food drops it by `foodDrop`. Pot water caps at 100 °C; boiling evaporates volume and concentrates the broth.
 - **Component surface `Ts`:** moves toward the medium temperature at `contactK`. A pan without fat is ×0.75. A wet surface is pinned at 100 °C until its water evaporates.
 - **Core `Tc`:** moves toward `Ts` at `KCORE / thickness²` (`KCORE = 0.0012`), where thickness = ingredient thickness × the cut factor.
+- **UI (no raw numbers):** the client gets `stage`, `pos` (`Cook.donenessPos`, 0..1 along six equal stage segments) and `tough`, never core/surface temperatures. Counter cards show a six-colour doneness bar with a marker; vessel heat shows as Cold / Warm / Hot / Very hot.
 - **Doneness:**
   - `Temp` model (proteins): from the **maximum** core temperature reached, so it's irreversible.
 
@@ -159,7 +160,7 @@ An item's method is whichever it spent the most time in (`Cook.dominantMethod`).
   - Sticking: a cold or dry pan with protein, texture ×0.7
   - Fat smoking above its smoke point
   - Dryness from overcooking meat
-  - Toughness: tough cuts need long moist heat for `tender`
+  - Toughness: a tough cut (toughness > 0.4) can't pass **Medium** until its internal `tender` reaches `Cook.TENDER_AT` (0.5), which takes long moist heat (dry heat is 0.35× as fast). `Cook.stage` applies this, so there's no separate tender score. Once tender, a cut that cooked in a Pot stays at Done instead of overcooking. Rabbit leg: about 7 min in a pot at knob 0.6.
   - Volatile aroma fading with heat (`keep`)
   - Fryer overcrowding causing oil absorption (`oilAbs`)
   - Carryover cooking while resting
@@ -176,7 +177,7 @@ An item's method is whichever it spent the most time in (`Cook.dominantMethod`).
 | quality | 0.20 | Ingredient quality: `q/5`, ×0.75 if unwashed, ×0.5 if ungutted |
 | doneness | 0.30 | Match to the required stage (and crust), × `(0.7 + 0.3 × average consistency)` |
 | flavor | 0.30 | RMS similarity to the dish's flavour target |
-| texture | 0.10 | Cut consistency; tender for tough cuts; ×0.7 stuck; minus oil soak (≤ 0.6) and dryness (≤ 0.5) |
+| texture | 0.10 | Cut consistency; ×0.7 stuck; minus oil soak (≤ 0.6) and dryness (≤ 0.5) |
 | temp | 0.10 | `Cook.tempScore`: 1 at the target, 0 at 25 °C too cold or 60 °C too hot (linear) |
 
 - **Grades:** S ≥ 92, A ≥ 82, B ≥ 68, C ≥ 52, D ≥ 36, F otherwise.

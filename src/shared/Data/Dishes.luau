@@ -10,7 +10,6 @@ export type Req = {
 	method: string,
 	doneness: string?,
 	crust: number?,
-	tender: boolean?,
 	optional: boolean?,
 }
 
@@ -67,7 +66,7 @@ local list: { Dish } = {
 		id = "rabbit_stew", name = "Rabbit & Root Stew", tier = 1, rusticName = "Chewy Rabbit Stew",
 		restorative = true,
 		components = {
-			{ ingredient = "rabbit_leg", method = "Simmer", doneness = "Done", tender = true },
+			{ ingredient = "rabbit_leg", method = "Simmer", doneness = "Done" },
 			{ category = "Root", method = "Simmer", doneness = "Done" },
 			{ category = "Allium", method = "Simmer", doneness = "Done" },
 			{ category = "Liquid", method = "Simmer" },
@@ -116,7 +115,7 @@ local list: { Dish } = {
 	{
 		id = "fried_rabbit", name = "Crisp Fried Rabbit", tier = 1, rusticName = "Greasy Fried Rabbit",
 		components = {
-			{ ingredient = "rabbit_leg", method = "Fry", doneness = "Done", crust = 0.9 },
+			{ ingredient = "rabbit_loin", method = "Fry", doneness = "Done", crust = 0.9 },
 			{ category = "Grain", method = "Fry" },
 		},
 		flavor = { salty = 4, fat = 6, umami = 4, aroma = 2 }, serveTemp = 60, basePrice = 38,
@@ -150,7 +149,7 @@ local list: { Dish } = {
 		id = "venison_braise", name = "Braised Venison Shank", tier = 2, rusticName = "Tough Venison Stew",
 		restorative = true,
 		components = {
-			{ ingredient = "venison_shank", method = "Simmer", doneness = "Done", tender = true },
+			{ ingredient = "venison_shank", method = "Simmer", doneness = "Done" },
 			{ category = "Root", method = "Simmer", doneness = "Done" },
 			{ category = "Allium", method = "Simmer", doneness = "Done" },
 			{ category = "Liquid", method = "Simmer" },
@@ -252,7 +251,7 @@ local list: { Dish } = {
 		id = "grove_stew", name = "Old Grove Feast Stew", tier = 3, rusticName = "Muddled Forest Stew",
 		restorative = true,
 		components = {
-			{ ingredient = "boar_belly", method = "Simmer", doneness = "Done", tender = true },
+			{ ingredient = "boar_belly", method = "Simmer", doneness = "Done" },
 			{ category = "Fungi", method = "Simmer", doneness = "Done" },
 			{ category = "Root", method = "Simmer", doneness = "Done" },
 			{ ingredient = "moonleaf", method = "Simmer" },
@@ -372,7 +371,7 @@ local list: { Dish } = {
 		id = "rabbit_pie", name = "Meadow Rabbit Pie", tier = 1, rusticName = "Soggy-Bottom Rabbit Pie",
 		restorative = true,
 		components = {
-			{ ingredient = "rabbit_leg", method = "Simmer", doneness = "Done", tender = true },
+			{ ingredient = "rabbit_leg", method = "Simmer", doneness = "Done" },
 			{ ingredient = "carrot", method = "Simmer", doneness = "Done" },
 			{ category = "Grain", method = "Bake", doneness = "Done", crust = 0.6 },
 			{ category = "Liquid", method = "Simmer" },
@@ -434,7 +433,7 @@ local list: { Dish } = {
 		id = "pheasant_casserole", name = "Pheasant Leg Casserole", tier = 2, rusticName = "Stringy Pheasant Stew",
 		restorative = true,
 		components = {
-			{ ingredient = "pheasant_leg", method = "Simmer", doneness = "Done", tender = true },
+			{ ingredient = "pheasant_leg", method = "Simmer", doneness = "Done" },
 			{ ingredient = "cep", method = "Simmer", doneness = "Done" },
 			{ category = "Allium", method = "Simmer", doneness = "Done" },
 			{ category = "Liquid", method = "Simmer" },
@@ -502,7 +501,7 @@ local list: { Dish } = {
 		id = "foresters_pie", name = "Forester's Venison Pie", tier = 2, rusticName = "Chewy Venison Pie",
 		restorative = true,
 		components = {
-			{ ingredient = "venison_shank", method = "Simmer", doneness = "Done", tender = true },
+			{ ingredient = "venison_shank", method = "Simmer", doneness = "Done" },
 			{ ingredient = "cep", method = "Simmer", doneness = "Done" },
 			{ category = "Grain", method = "Bake", doneness = "Done", crust = 0.6 },
 			{ category = "Liquid", method = "Simmer" },
@@ -645,7 +644,7 @@ local list: { Dish } = {
 		id = "boar_belly_apple", name = "Golden Boar Belly with Apple", tier = 3, rusticName = "Fatty Boar Soup",
 		restorative = true,
 		components = {
-			{ ingredient = "boar_belly", method = "Simmer", doneness = "Done", tender = true },
+			{ ingredient = "boar_belly", method = "Simmer", doneness = "Done" },
 			{ ingredient = "apple", method = "Simmer", doneness = "Done" },
 			{ category = "Liquid", method = "Simmer" },
 		},
@@ -656,7 +655,7 @@ local list: { Dish } = {
 		id = "mossback_braise", name = "Mossback Bear Pot Roast", tier = 3, rusticName = "Tough Bear Stew",
 		restorative = true,
 		components = {
-			{ ingredient = "bear_haunch", method = "Simmer", doneness = "Done", tender = true },
+			{ ingredient = "bear_haunch", method = "Simmer", doneness = "Done" },
 			{ category = "Root", method = "Simmer", doneness = "Done" },
 			{ category = "Allium", method = "Simmer", doneness = "Done" },
 			{ category = "Liquid", method = "Simmer" },
@@ -668,7 +667,7 @@ local list: { Dish } = {
 		id = "mossback_pie", name = "Mossback Haunch Pie", tier = 3, rusticName = "Jawbreaker Pie",
 		restorative = true,
 		components = {
-			{ ingredient = "bear_haunch", method = "Simmer", doneness = "Done", tender = true },
+			{ ingredient = "bear_haunch", method = "Simmer", doneness = "Done" },
 			{ category = "Grain", method = "Bake", doneness = "Done", crust = 0.6 },
 			{ category = "Liquid", method = "Simmer" },
 		},

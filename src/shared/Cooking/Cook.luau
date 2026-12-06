@@ -323,7 +323,7 @@ function Cook.stepComp(c: Comp, def: IngDef, v: Vessel?, dt: number)
 
 	-- Collagen in tough cuts melts above ~70C core, far faster in moist heat.
 	if def.toughness > 0.4 and c.Tc > 70 then
-		c.tender = math.min(1, c.tender + (c.Tc - 70) / 30 * 0.004 * dt * (if wet then 1 else 0.35) / def.toughness * 0.65)
+		c.tender = math.min(1, c.tender + (c.Tc - 70) / 30 * 0.004 * dt * (if wet then 1 else 0.35) / def.toughness * 1.5)
 	end
 
 	-- Heat drives off volatile aromatics (fresh herbs, added acid) - add them at the end.
@@ -337,12 +337,25 @@ function Cook.stepComp(c: Comp, def: IngDef, v: Vessel?, dt: number)
 	end
 end
 
+Cook.TENDER_AT = 0.5 -- tenderness a tough cut needs before it can pass Medium
+
 function Cook.stage(c: Comp, def: IngDef): string
 	if c.browning >= BURNT then
 		return "Burnt"
 	end
 	local d = def.doneness
 	local i = c.idx
+	-- Tough cuts stall at Medium until the collagen has melted (long, moist heat).
+	if def.toughness > 0.4 and i >= d.medium then
+		if c.tender < Cook.TENDER_AT then
+			return "Medium"
+		end
+		-- Once tender, a cut that cooked in liquid stays at Done instead of overcooking.
+		local m = Cook.dominantMethod(c)
+		if i >= d.over and (m == "Simmer" or m == "Boil") then
+			return "Done"
+		end
+	end
 	if def.cookModel == "Temp" and i < d.rare then
 		return "Raw"
 	elseif def.cookModel == "Dose" and i < d.rare then
@@ -355,6 +368,24 @@ function Cook.stage(c: Comp, def: IngDef): string
 		return "Done"
 	end
 	return "Overcooked"
+end
+
+-- Where the piece sits on the six-segment doneness bar, 0..1 (each stage is 1/6 of the bar).
+-- Burnt fills the bar. Tough cuts that haven't tenderised stay inside Medium.
+function Cook.donenessPos(c: Comp, def: IngDef): number
+	local stage = Cook.stage(c, def)
+	local si = Cook.stageIndex(stage)
+	if si == 6 then
+		return 1
+	end
+	local d = def.doneness
+	local lo = ({ Cook.AMBIENT, d.rare, d.medium, d.done, d.over })[si]
+	local hi = ({ d.rare, d.medium, d.done, d.over, d.over + (d.over - d.done) })[si]
+	local frac = if hi > lo then math.clamp((c.idx - lo) / (hi - lo), 0, 0.98) else 0
+	if stage == "Medium" and def.toughness > 0.4 and c.tender < Cook.TENDER_AT then
+		frac = math.min(frac, 0.9)
+	end
+	return (si - 1 + frac) / 6
 end
 
 function Cook.stageIndex(s: string): number
@@ -508,7 +539,6 @@ export type Plated = {
 	method: string,
 	stage: string,
 	browning: number,
-	tender: number,
 	toughness: number,
 	consistency: number,
 	cut: string,
@@ -524,7 +554,7 @@ export type Plated = {
 	value: number,
 }
 
-export type Req = { category: string?, ingredient: string?, method: string, doneness: string?, crust: number?, tender: boolean?, optional: boolean? }
+export type Req = { category: string?, ingredient: string?, method: string, doneness: string?, crust: number?, optional: boolean? }
 export type DishDef = { id: string, name: string, tier: number, rusticName: string, components: { Req }, flavor: Flavor, serveTemp: number, basePrice: number, hints: { string }, restorative: boolean? }
 
 local function identity(req: Req, p: Plated): number
@@ -596,13 +626,6 @@ function Cook.match(dish: DishDef, plated: { Plated }, dishFlavor: Flavor): Matc
 		if bestI > 0 then
 			local p = plated[bestI]
 			local ds = stageScore(req.doneness, p.stage)
-			if req.tender and p.tender < 1 then
-				ds *= 0.5 + 0.5 * p.tender
-				if p.tender < 0.8 and 0.5 < worstVal then
-					worstVal = 0.5
-					worstGap = "the meat needed far longer to soften."
-				end
-			end
 			donSum += ds
 			donN += 1
 			if ds < 0.6 and ds < worstVal and req.doneness then
@@ -707,9 +730,6 @@ function Cook.evaluate(dishes: { DishDef }, plated: { Plated }): Result
 		end
 		qSum += q
 		local tex = if p.cut == "Whole" then 1 else 0.4 + 0.6 * p.consistency
-		if p.toughness > 0.4 and p.method ~= "Raw" then
-			tex *= 0.4 + 0.6 * p.tender
-		end
 		if p.stuck then
 			tex *= 0.7
 		end

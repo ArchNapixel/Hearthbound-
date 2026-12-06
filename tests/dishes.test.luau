@@ -56,8 +56,8 @@ for _, d in Dishes do
 		elseif r.method == "Bake" and ROASTS[cat] then
 			fail(d, `{def.id} can't Bake (the oven roasts {cat})`)
 		end
-		if r.tender and not (def.toughness > 0.4 and POT[r.method]) then
-			fail(d, `tender on {def.id} (toughness {def.toughness}, {r.method})`)
+		if def.toughness > 0.4 and r.method ~= "Raw" and not POT[r.method] and (r.doneness or "Done") ~= "Rare" and (r.doneness or "Done") ~= "Medium" then
+			fail(d, `tough {def.id} (toughness {def.toughness}) can't pass Medium with {r.method}`)
 		end
 		if POT[r.method] or def.liquid then
 			pot = true
@@ -68,7 +68,7 @@ for _, d in Dishes do
 			table.insert(plated, {
 				ing = def.id, name = def.name, category = cat, method = r.method,
 				stage = if r.method == "Raw" then "Raw" else (r.doneness or "Done"),
-				browning = r.crust or 0, tender = 1, toughness = def.toughness, consistency = 1, cut = "Whole",
+				browning = r.crust or 0, toughness = def.toughness, consistency = 1, cut = "Whole",
 				q = 3, washed = true, gutted = true, stuck = false, oilAbs = 0, dry = 0, temp = d.serveTemp,
 				flavor = d.flavor, weight = 1, value = def.value,
 			})

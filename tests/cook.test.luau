@@ -10,7 +10,7 @@ local function plated(c, small)
 	local d = Ing[c.ing]
 	return {
 		ing = c.ing, name = d.name, category = d.category, method = Cook.dominantMethod(c), stage = Cook.stage(c, d),
-		browning = c.browning, tender = c.tender, toughness = d.toughness, consistency = c.consistency, cut = c.cut,
+		browning = c.browning, toughness = d.toughness, consistency = c.consistency, cut = c.cut,
 		q = c.q, washed = c.washed, gutted = c.gutted, stuck = c.stuck, oilAbs = c.oilAbs, dry = c.dry,
 		temp = 0.3 * c.Ts + 0.7 * c.Tc, flavor = Cook.compFlavor(c, d), weight = if small then 0.5 else 1, value = d.value,
 	}
@@ -81,7 +81,7 @@ do
 	print(("root stew: %ds to done, pot %.0fC boiling=%s"):format(t, pot.temp, tostring(pot.boiling)))
 	local plates = {}
 	for _, c in comps do table.insert(plates, plated(c)) end
-	local broth = { ing = "water", name = "Broth", category = "Liquid", method = "Simmer", stage = "Done", browning = 0, tender = 1, toughness = 0, consistency = 1, cut = "Whole", q = 3, washed = true, gutted = true, stuck = false, oilAbs = 0, dry = 0, temp = pot.temp, value = 0, weight = 1, flavor = {} }
+	local broth = { ing = "water", name = "Broth", category = "Liquid", method = "Simmer", stage = "Done", browning = 0, toughness = 0, consistency = 1, cut = "Whole", q = 3, washed = true, gutted = true, stuck = false, oilAbs = 0, dry = 0, temp = pot.temp, value = 0, weight = 1, flavor = {} }
 	for _, f in Cook.FLAVORS do broth.flavor[f] = (pot.liquid.amount[f] or 0) / pot.liquid.vol end
 	table.insert(plates, broth)
 	local r = Cook.evaluate(Dishes, plates)
@@ -125,5 +125,18 @@ do
 	assert(math.abs(q(a) - 0.6) < 1e-9, "unwashed x0.75")
 	local fish = Cook.newComp("f", Ing.trout, 5); fish.washed = true
 	assert(fish.gutted == false and math.abs(q(fish) - 0.5) < 1e-9, "ungutted x0.5")
+end
+do -- tough cuts stall at Medium until tender; the bar position follows
+	local leg = Cook.newComp("l", Ing.rabbit_leg, 3)
+	leg.idx = Ing.rabbit_leg.doneness.done + 1 -- core is hot enough for Done
+	assert(Cook.stage(leg, Ing.rabbit_leg) == "Medium", "untenderised leg stalls at Medium")
+	local p1 = Cook.donenessPos(leg, Ing.rabbit_leg)
+	assert(p1 > 2 / 6 and p1 < 3 / 6, "bar stays inside the Medium segment")
+	leg.tender = 1
+	assert(Cook.stage(leg, Ing.rabbit_leg) == "Done", "tender leg reaches Done")
+	assert(Cook.donenessPos(leg, Ing.rabbit_leg) >= 3 / 6, "bar moves on to Done")
+	local loin = Cook.newComp("n", Ing.rabbit_loin, 3)
+	loin.idx = Ing.rabbit_loin.doneness.done + 1
+	assert(Cook.stage(loin, Ing.rabbit_loin) == "Done", "lean cut is not capped")
 end
 print("cook tests passed")

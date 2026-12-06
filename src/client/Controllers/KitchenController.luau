@@ -35,6 +35,25 @@ local STAGE_COLOR: { [string]: Color3 } = {
 	Burnt = Color3.fromRGB(120, 110, 100),
 }
 
+local STAGES = { "Raw", "Rare", "Medium", "Done", "Overcooked", "Burnt" }
+
+-- Six coloured segments with a marker that slides along them.
+local function doneBar(parent: Instance, pos: UDim2): (number) -> ()
+	local back = Make.frame(parent, UDim2.new(1, -20, 0, 12), pos, Color3.fromRGB(30, 24, 20), 4)
+	for i, n in STAGES do
+		local seg = Make.frame(back, UDim2.new(1 / 6, -2, 1, -4), UDim2.new((i - 1) / 6, 1, 0, 2), STAGE_COLOR[n], 3)
+		seg.BackgroundTransparency = 0.45
+	end
+	local marker = Make.frame(back, UDim2.new(0, 4, 1, 4), UDim2.new(0, 0, 0, -2), Color3.fromRGB(255, 255, 255), 2)
+	return function(p: number)
+		marker.Position = UDim2.new(math.clamp(p, 0, 1), -2, 0, -2)
+	end
+end
+
+local function heatWord(t: number): string
+	return if t < 40 then "Cold" elseif t < 100 then "Warm" elseif t < 170 then "Hot" else "Very hot"
+end
+
 local function hex(c: Color3): string
 	return string.format("#%02x%02x%02x", math.floor(c.R * 255), math.floor(c.G * 255), math.floor(c.B * 255))
 end
@@ -303,7 +322,7 @@ function KitchenController.Start()
 	end)
 
 	-- ===== Counter cards (keyed, updated in place) =====
-	local counterCards: { [string]: { frame: TextButton, title: TextLabel, info: TextLabel, brown: (number, Color3?) -> () } } = {}
+	local counterCards: { [string]: { frame: TextButton, title: TextLabel, info: TextLabel, brown: (number, Color3?) -> (), done: (number) -> () } } = {}
 	local function renderCounter()
 		local present: { [string]: boolean } = {}
 		for i, c in snap.comps do
@@ -311,13 +330,14 @@ function KitchenController.Start()
 				present[c.id] = true
 				local card = counterCards[c.id]
 				if not card then
-					local f = Make.button(counterList, "", UDim2.new(1, -12, 0, 100), nil, function()
+					local f = Make.button(counterList, "", UDim2.new(1, -12, 0, 120), nil, function()
 						select("comp", c.id)
 					end, T.card)
 					local title = Make.text(f, "", UDim2.new(1, -16, 0, 30), UDim2.fromOffset(10, 4), 22)
 					local info = Make.text(f, "", UDim2.new(1, -16, 0, 44), UDim2.fromOffset(10, 34), 18, T.dim)
-					local brown = Make.bar(f, UDim2.new(1, -20, 0, 8), UDim2.fromOffset(10, 84), Color3.fromRGB(150, 90, 40))
-					card = { frame = f, title = title, info = info, brown = brown }
+					local brown = Make.bar(f, UDim2.new(1, -20, 0, 8), UDim2.fromOffset(10, 104), Color3.fromRGB(150, 90, 40))
+					local done = doneBar(f, UDim2.fromOffset(10, 84))
+					card = { frame = f, title = title, info = info, brown = brown, done = done }
 					counterCards[c.id] = card
 				end
 				local cc = card :: any
@@ -337,10 +357,11 @@ function KitchenController.Start()
 				if c.stuck then
 					table.insert(warn, "stuck")
 				end
-				if c.tender < 100 then
-					table.insert(warn, `tender {c.tender}%`)
+				if c.tough then
+					table.insert(warn, "tough: needs long, moist heat")
 				end
-				cc.info.Text = `Core {c.Tc}°C · Surface {c.Ts}°C · {c.method} · {Make.stars(c.q)}` .. (if #warn > 0 then `\n<font color="#e6806e">{table.concat(warn, ", ")}</font>` else "")
+				cc.done(c.pos)
+				cc.info.Text = `{c.method} · {Make.stars(c.q)}` .. (if #warn > 0 then `\n<font color="#e6806e">{table.concat(warn, ", ")}</font>` else "")
 				cc.brown(c.brown / 1.35)
 			end
 		end
@@ -484,7 +505,7 @@ function KitchenController.Start()
 				table.insert(status, `wood {v.wood}s`)
 			end
 			sc.title.Text = `<b>{v.name}</b> {v.count}/{v.capacity}` .. (if #status > 0 then `  <font color="#bfae91">{table.concat(status, " · ")}</font>` else "")
-			sc.temp.Text = `{v.temp}°C`
+			sc.temp.Text = heatWord(v.temp)
 			sc.setTemp(v.temp / 300, Color3.fromRGB(80, 80, 200):Lerp(Color3.fromRGB(255, 90, 30), math.clamp(v.temp / 250, 0, 1)))
 			local knob = dragging[v.id] or v.knob
 			if dragging[v.id] and math.abs(dragging[v.id] - v.knob) < 0.011 then
