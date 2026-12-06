@@ -31,6 +31,7 @@ export type Monster = {
 	hp: number,
 	target: any?, -- an ExpeditionService pawn
 	nextAttack: number,
+	atk: number, -- attacks made so far; streamed so clients can play the Attack animation
 	wander: Vector3?,
 	wanderAt: number,
 	lonelySince: number,
@@ -107,6 +108,7 @@ local function refreshPlayerTargets(): { any }
 end
 
 local function deliverHit(t: any, hit: Combat.Hit, m: any)
+	m.atk += 1
 	if t.player then
 		if not hit.dodged then
 			t.hum:TakeDamage(hit.damage)
@@ -215,6 +217,7 @@ local function spawnAt(def: Monsters.Def, zone: string, pos: Vector3): Monster
 		hp = def.hp,
 		target = nil,
 		nextAttack = 0,
+		atk = 0,
 		wander = nil,
 		wanderAt = 0,
 		lonelySince = os.clock(),
@@ -543,7 +546,7 @@ end
 function MonsterService.Snapshot(): { any }
 	local out = {}
 	for _, m in monsters do
-		table.insert(out, { k = m.id, kind = m.def.id, x = math.floor(m.pos.X * 10) / 10, z = math.floor(m.pos.Z * 10) / 10, hp = math.max(0, math.ceil(m.hp)), mh = m.def.hp })
+		table.insert(out, { k = m.id, kind = m.def.id, x = math.floor(m.pos.X * 10) / 10, z = math.floor(m.pos.Z * 10) / 10, hp = math.max(0, math.ceil(m.hp)), mh = m.def.hp, ak = m.atk })
 	end
 	return out
 end

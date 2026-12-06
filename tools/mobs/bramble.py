@@ -11,7 +11,7 @@ import mobkit as K
 import slime as S
 from mathutils import Vector
 
-P = dict(S.P, eye_z=2.35, eye_size=(0.32, 0.44))  # small round eyes above the collar
+P = dict(S.P2, eye_z=2.35, eye_size=(0.32, 0.44))  # small round eyes above the collar
 N = 8  # collar segments per half
 
 
@@ -67,15 +67,19 @@ PALETTE = {"body": "#2F8A47", "eye": "#0A0A0A", "vine": "#6B4A32", "thorn": "#8A
 
 def bramble(rnd, final=False):
     K.reset()
-    parts = [S.body(P), S.eyes(P)] + collar() + berries()  # tendrils() dropped: unreadable at the 1500-tri budget
+    parts = [S.drippy_body(P), S.eyes(P)] + collar() + berries()  # tendrils() dropped: unreadable at the 1500-tri budget
     ob = K.build("Monsters.BrambleSlime", parts)
     print("dims", K.dims(ob))
     fbx_dir = os.path.join(K.ROOT, "assets", "out", "fbx", "Monsters")
+    ao = None
     if final:
+        pins = {"Eyes": K.role_verts(ob, {"eye"})}  # no mouth: the collar and berries sit there
         K.apply_palette(ob, PALETTE, fbx_dir)
-        K.rig(ob, S.BONES)
+        ao = K.rig(ob, S.bones2(P["eye_z"]), pins, S.skin)
     K.render_views(ob, K.run_dir("bramble", rnd), colour=final)
     K.validate(ob, "Monsters.BrambleSlime", size=(4, 3, 4), fbx_path=os.path.join(fbx_dir, "BrambleSlime.fbx") if final else None)
+    if ao:
+        S.animate(ob, ao, rnd, name="bramble", eye_z=P["eye_z"], export=False)
 
 
 if __name__ == "__main__":

@@ -14,7 +14,7 @@ from mathutils import Matrix, Vector
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
 ROBLOX_TRI_LIMIT = 20000  # per MeshPart via the 3D importer (devforum/creator hub, checked 2026-12)
-BUDGET = {"mob": (500, 1500), "mini": (500, 2500), "world": (500, 5000)}
+BUDGET = {"mob": (500, 15000), "mini": (500, 15000), "world": (500, 20000)}
 PLAYER_H = 5.0
 
 
@@ -217,7 +217,15 @@ def apply_palette(ob, palette, out_dir):
     return img.filepath_raw
 
 
-def rig(ob, bones):
+def role_verts(ob, roles):
+    """Vertex indices of every face whose material slot is one of `roles` (call before apply_palette, which clears slots)."""
+    idx = {i for i, s in enumerate(ob.material_slots) if s.material.name in roles}
+    return {v for p in ob.data.polygons if p.material_index in idx for v in p.vertices}
+
+
+def rig(ob, bones, pins=None, weight_fn=None):
+    """pins: {bone: set(vertex idx)} get weight 1.0 on that bone (rigid parts such as eyes, so they don't smear into the body)."""
+    pinned = {v: b for b, vs in (pins or {}).items() for v in vs}
     """One skinned mesh: an armature from [(name, head, tail, parent or None)] and smooth weights by distance to each
     bone segment (top 2 influences; Roblox allows 4). Weights go on the half mesh; the Mirror modifier copies them.
     Centre-line bones only for now: add .L/.R mirroring when a limbed mob needs it."""
@@ -232,9 +240,17 @@ def rig(ob, bones):
         if parent:
             b.parent = arm.edit_bones[parent]
     bpy.ops.object.mode_set(mode="OBJECT")
-    segs = [(n, Vector(h), Vector(t)) for n, h, t, _ in bones]
+    segs = [(n, Vector(h), Vector(t)) for n, h, t, _ in bones if n not in (pins or {})]  # pinned bones only drive their own verts
     groups = {n: ob.vertex_groups.new(name=n) for n, _, _, _ in bones}
     for v in ob.data.vertices:
+        if v.index in pinned:
+            groups[pinned[v.index]].add([v.index], 1.0, "REPLACE")
+            continue
+        if weight_fn:  # {bone: weight} from the vertex position, for smooth squash blends
+            for n, w in weight_fn(v.co).items():
+                if w > 1e-4:
+                    groups[n].add([v.index], w, "REPLACE")
+            continue
         d = []
         for n, h, t in segs:
             ab = t - h
@@ -242,7 +258,7 @@ def rig(ob, bones):
             d.append((max((v.co - (h + ab * k)).length, 1e-3), n))
         d.sort()
         top = d[:2]
-        ws = [1 / x ** 3 for x, _ in top]
+        ws = [1 / x ** 2 for x, _ in top]  # soft falloff: sharper powers made the dome tear when a bone moved a stud
         for (x, n), w in zip(top, ws):
             groups[n].add([v.index], w / sum(ws), "REPLACE")
     ob.parent = ao
@@ -329,7 +345,8 @@ def render_views(ob, outdir, colour=False):
 # ------------------------------------------------------------------------------------------------ validate / export
 
 FBX = dict(use_selection=True, object_types={"MESH", "ARMATURE"}, use_mesh_modifiers=True, mesh_smooth_type="OFF",
-           global_scale=1.0, apply_scale_options="FBX_SCALE_ALL", axis_forward="-Z", axis_up="Y",
+           global_scale=1.0, apply_scale_options="FBX_SCALE_ALL", bake_space_transform=True,  # axis conversion into the data: skinned meshes ignore a -90 deg node rotation in Roblox
+           axis_forward="-Z", axis_up="Y",
            add_leaf_bones=False, bake_anim=False, path_mode="COPY", embed_textures=True)
 
 

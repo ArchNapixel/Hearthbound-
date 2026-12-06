@@ -1,7 +1,7 @@
 """Moss, Brook and Spore Slimes (Monsters.MossSlime / BrookSlime / SporeSlime), variants of the slime base.
 References: reference/moss.png, brook.png, spore.png.
 Run: blender --background --python tools/mobs/slimes_rest.py -- <moss|brook|spore> <round> [final]
-Spec: 4 x 3 x 4 studs (Brook adds a puddle skirt), budget 500-1500. Hooks: moss cap + toadstools / puddle + pebble core / mushroom caps + spores."""
+Spec: 4 x 3 x 4 studs (Brook adds a puddle skirt), budget 500-15000 (v2 drippy body, rig and animation shared with slime.py). Hooks: moss cap + toadstools / puddle + pebble core / mushroom caps + spores."""
 import math
 import os
 import sys
@@ -12,7 +12,7 @@ import mobkit as K
 import slime as S
 from mathutils import Vector
 
-P = S.P
+P = S.P2  # v2 body (drippy foot); props are placed against it
 
 
 def on_dome(x, y, lift=0.0):
@@ -35,8 +35,14 @@ def blob(name, loc, r, role):
     return K.ellipsoid(name, loc, (r, r * 0.85, r * 0.8), seg=7, rings=4, role=role)
 
 
+def face(mouth=True):
+    """Mouth + cheeks from the Meadow Slime v2 (pass mouth=False where a prop sits there)."""
+    out = [S.face_part(P, "cheek", "cheek", 1.3, 42, (0.34, 0.08, 0.2), 0.0)]
+    return out + ([S.face_part(P, "mouth", "mouth", 1.2, 0, (0.38, 0.1, 0.1), 0.0)] if mouth else [])
+
+
 def moss():
-    parts = [S.body(P), S.eyes(P)]
+    parts = [S.drippy_body(P), S.eyes(P)] + face(True)
     # cap: a shell hugging the dome crown (offset 0.13) with a rolled lip, like the reference's hat
     prof = [(0, P["height"] + 0.13)]
     for i in range(1, 7):
@@ -50,7 +56,7 @@ def moss():
 
 
 def brook():
-    parts = [S.body(P), S.eyes(P)]
+    parts = [S.drippy_body(P), S.eyes(P)] + face(False)
     parts.append(K.lathe("puddle", [(0, 0), (3.0, 0), (3.2, 0.1), (3.0, 0.2), (2.55, 0.17), (2.35, 0.3), (2.0, 0.28), (1.75, 0.4), (0, 0.4)],
                          seg=20, role="puddle"))
     parts.append(K.ellipsoid("pebble", (0, -1.7, 0.85), (0.85, 0.55, 0.65), seg=12, rings=8, role="core"))
@@ -60,7 +66,7 @@ def brook():
 
 
 def spore():
-    parts = [S.body(P), S.eyes(P)]
+    parts = [S.drippy_body(P), S.eyes(P)] + face(True)
     # glow patches under the eyes (the reference's lit eyes), merged flat on the surface
     r, (nr, nz) = S.surface(P, 1.5)
     a = math.radians(19)
@@ -76,12 +82,12 @@ def spore():
 
 MOBS = {
     "moss": ("Monsters.MossSlime", "MossSlime", moss, (4, 3.9, 4),
-             {"body": "#9AB84A", "eye": "#0A0A0A", "moss": "#4F7A2E", "stem": "#E8D7B0", "cap": "#D2603A"}),
+             {"body": "#9AB84A", "eye": "#0A0A0A", "moss": "#4F7A2E", "stem": "#E8D7B0", "cap": "#D2603A", "mouth": "#0A0A0A", "cheek": "#E8A06A"}),
     "brook": ("Monsters.BrookSlime", "BrookSlime", brook, (6.4, 3, 6.4),
-              {"body": "#5FB3D9", "eye": "#0A0A0A", "puddle": "#8FD0EA", "core": "#CFEFFA", "drip": "#8FD0EA"}),
+              {"body": "#5FB3D9", "eye": "#0A0A0A", "puddle": "#8FD0EA", "core": "#CFEFFA", "drip": "#8FD0EA", "cheek": "#F2A0C0"}),
     "spore": ("Monsters.SporeSlime", "SporeSlime", spore, (4, 4.6, 4),
               {"body": "#4F6F63", "eye": "#0A0A0A", "glow": "#F2E36B", "stem": "#C9A98A", "pink": "#C96AA8",
-               "orange": "#D98C3F", "spore": "#EFE4B8"}),
+               "orange": "#D98C3F", "spore": "#EFE4B8", "mouth": "#0A0A0A", "cheek": "#E8809A"}),
 }
 
 
@@ -91,11 +97,15 @@ def run(key, rnd, final):
     ob = K.build(aid, fn())
     print("dims", K.dims(ob))
     fbx_dir = os.path.join(K.ROOT, "assets", "out", "fbx", "Monsters")
+    ao = None
     if final:
+        pins = {"Eyes": K.role_verts(ob, {"eye"}), "Mouth": K.role_verts(ob, {"mouth"})}
         K.apply_palette(ob, pal, fbx_dir)
-        K.rig(ob, S.BONES)
+        ao = K.rig(ob, S.bones2(P["eye_z"]), pins, S.skin)
     K.render_views(ob, K.run_dir(key, rnd), colour=final)
     K.validate(ob, aid, size=size, fbx_path=os.path.join(fbx_dir, fname + ".fbx") if final else None)
+    if ao:
+        S.animate(ob, ao, rnd, name=key, eye_z=P["eye_z"], export=False)
 
 
 if __name__ == "__main__":

@@ -95,7 +95,7 @@ Variants differ mostly in props (weapons, hoods, armour, bombs, staffs), so the 
 
 1. **Palette:** taken from the reference image you'll provide (`reference/`). Until it arrives, everything stays in grey, passes 1–3.
 2. **Animation:** one skinned mesh per mob, with an armature rigged in Blender and exported in the FBX. Rigging is step 5 of the per-mob loop, after colour; the validator checks the weights.
-3. **Triangle budget:** regular mobs 500–1,500, mini bosses up to 2,500, world bosses up to 5,000.
+3. **Triangle budget:** regular mobs 500–15,000, mini bosses up to 15,000, world bosses up to 20,000 (the Roblox per-mesh cap).
 4. **Front axis:** Blender **−Y** = model front (Blender's own front view). Studio's importer maps it to Roblox −Z (LookVector), which is how FieldController turns monsters. Colour travels as an embedded palette texture: plain material colours import as grey.
 
 ## Reference images and palettes (sampled by eye from your images)
@@ -108,3 +108,9 @@ Save the images as `reference/slime.png` and `reference/jellyking.png`.
 | Jellyking Plop | faceted low-poly teal slime; clawed arms, drips, puddle base; toothy open mouth; glowing eyes; orange crystal crown and shoulder, purple crystals, dark vines | body `#3FAF8F`, shade `#2C8A6E`, crystal `#E07A3A`, crystal 2 `#A070D0`, vine `#4B3A5E`, teeth `#DCCBA4`, eyes glow `#F5EC7A` |
 
 The two styles differ: the slime is smooth and glossy, while the boss is faceted and flat-shaded. Each follows its own image.
+
+## Slime animation (decided 2026-12-06)
+- Rig: Root, Body, Top, Eyes (blink), Mouth. Roblox `Bone.Transform` has no scale, so every motion is bone translation (squash = Top/Body sink, blink = eyes sink into the body).
+- Mix: Idle (breathing + blink) and Hop (while walking) are procedural in `src/shared/SlimeAnimator.luau`. Attack, Hurt and Death are authored in `tools/mobs/slime.py` (`CLIPS`) and exported to `src/shared/Data/SlimeAnims.json` (Roblox model axes). No Animation assets or ids to upload.
+- Hooks in `FieldController`: a pawn hit makes slimes within 9 studs play Attack, a hit on a slime plays Hurt, a slime leaving the snapshot plays Death (held 1.2 s).
+- Meadow, Moss, Brook, Spore and Bramble share the v2 body, 5-bone rig and clips (Brook and Bramble have no mouth: a prop sits there). Jellyking Plop keeps its own Root/Body/Head rig and has no animations yet (SlimeAnimator needs a Top bone, so it skips him).

@@ -15,6 +15,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Classes = require(ReplicatedStorage.Shared.Data.Classes)
 local Monsters = require(ReplicatedStorage.Shared.Data.Monsters)
 local Customers = require(ReplicatedStorage.Shared.Data.Customers)
+local SlimeAnimator = require(ReplicatedStorage.Shared.SlimeAnimator)
 
 local PERIOD = 0.25 -- server snapshot interval
 local DRAW_RANGE = 700 -- models farther than this from the camera are not re-pivoted
@@ -35,11 +36,15 @@ type Entity = {
 	isPawn: boolean,
 	isDiner: boolean,
 	shown: boolean?, -- monsters: currently parented under the field folder (within render distance)
+	anim: any?, -- SlimeAnimator rig (slime-family monsters whose model has bones)
+	moving: boolean?,
+	lastDraw: number?,
 }
 
 local FieldController = {}
 local entities: { [string]: Entity } = {} -- pawns + monsters (Field snapshot)
 local diners: { [string]: Entity } = {} -- tavern customers (Diners snapshot)
+local dying: { [Entity]: boolean } = {} -- killed slimes still playing Death
 local folder: Folder
 
 -- Interpolated ground position of a pawn (adventurer id) or monster id, if it is in the field.
@@ -137,6 +142,9 @@ local function create(set: { [string]: Entity }, key: string, template: string, 
 	model:PivotTo(CFrame.new(pos))
 	model.Parent = folder
 	local e: Entity = { model = model, host = host, label = label, hpFill = fill, from = pos, to = pos, pos = pos, t0 = os.clock(), yaw = 0, data = d, isPawn = isPawn, isDiner = isDiner }
+	if not isPawn and not isDiner then
+		e.anim = SlimeAnimator.new(model) -- nil unless the model has the slime bones (Top, Eyes...), whatever its family
+	end
 	set[key] = e
 	return e
 end
@@ -168,6 +176,9 @@ local function upsert(set: { [string]: Entity }, key: string, template: string, 
 	local e = set[key] or create(set, key, template, d, isPawn)
 	if not e then
 		return
+	end
+	if e.anim and e.data.ak and d.ak and d.ak ~= e.data.ak then
+		SlimeAnimator.Play(e.anim, "Attack") -- the server counted a new attack by this monster
 	end
 	e.from = e.pos
 	e.to = Vector3.new(d.x, d.y or 0, d.z)
@@ -202,6 +213,9 @@ local function popNumber(e: Entity, h: any)
 	task.delay(0.95, function()
 		bb:Destroy()
 	end)
+	if e.anim and not h.m then
+		SlimeAnimator.Play(e.anim, "Hurt")
+	end
 	if not h.m then
 		local hl = Instance.new("Highlight")
 		hl.FillColor = Color3.fromRGB(255, 60, 40)
@@ -244,7 +258,12 @@ function FieldController.Start()
 				-- Let the last damage number float before the model goes.
 				local model = e.model
 				entities[key] = nil
-				task.delay(0.35, function()
+				if e.anim then -- slimes play Death (held flat) and keep being drawn for the extra second
+					SlimeAnimator.Play(e.anim, "Death")
+					dying[e] = true
+				end
+				task.delay(if e.anim then 1.2 else 0.35, function()
+					dying[e] = nil
 					model:Destroy()
 				end)
 			end
@@ -276,6 +295,9 @@ function FieldController.Start()
 		local a = math.clamp((now - e.t0) / PERIOD, 0, 1)
 		e.pos = e.from:Lerp(e.to, a)
 		local dir = Vector3.new(e.to.X - e.from.X, 0, e.to.Z - e.from.Z) -- face the walk, ignore steps up onto a seat
+		e.moving = dir.Magnitude > 0.05 and a < 1
+		local dt = math.min(now - (e.lastDraw or now), 0.1)
+		e.lastDraw = now
 		if dir.Magnitude > 0.05 then
 			e.yaw = math.atan2(-dir.X, -dir.Z)
 		end
@@ -285,6 +307,9 @@ function FieldController.Start()
 				cf *= CFrame.Angles(math.rad(-80), 0, 0) -- lying on the ground
 			end
 			e.model:PivotTo(cf)
+			if e.anim then
+				SlimeAnimator.Step(e.anim, dt, e.moving == true)
+			end
 		end
 		if not e.isPawn and not e.isDiner then -- monsters: render distance from the player
 			local d = (e.pos - playerPos(camPos)).Magnitude
@@ -301,6 +326,9 @@ function FieldController.Start()
 		local cam = workspace.CurrentCamera
 		local camPos = if cam then cam.CFrame.Position else Vector3.zero
 		for _, e in entities do
+			draw(e, now, camPos)
+		end
+		for e in dying do
 			draw(e, now, camPos)
 		end
 		for _, e in diners do
