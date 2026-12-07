@@ -9,7 +9,7 @@ Status legend: ✅ verified in Studio · 🟡 built, **untested in Studio** · �
 ## 1. What the game is
 A Roblox tavern + adventurer-expedition game. You cook physically-modelled dishes, discover recipes by experiment, run a tavern for customers, and send a hired adventurer party into Thornwood Vale to gather ingredients and fight monsters, which feeds back into the kitchen.
 
-Stack: Rojo 7.4.4 (pinned to match the Studio plugin), Wally (ProfileStore), Luau, Blender pipeline for all art. Tests: `luau tests/<name>.test.luau` (8 files, all pass). Details: [ARCHITECTURE.md](ARCHITECTURE.md), [COOKING.md](COOKING.md), [README.md](README.md) (Studio checklists).
+Stack: Rojo 7.4.4 (pinned to match the Studio plugin), Wally (ProfileStore), Luau, Blender pipeline for all art. Tests: `luau tests/<name>.test.luau` (8 files, all pass).
 
 ---
 
@@ -41,9 +41,9 @@ Open questions for you:
 | Studio-only debug tools (gold, items, spawn monster/customer, reset) | ✅ gated by `RunService:IsStudio()` |
 
 ### 2.2 Cooking (66 ingredients, 66 dishes, 6 stations)
-Design: [docs/HEARTHBOUND_13](docs/HEARTHBOUND_13_Butchering_and_Easier_Cooking.md) (easier cooking; its hand butchering is post-alpha). Kitchen front end: [docs/COOKING_IMMERSIVE_PLAN.md](docs/COOKING_IMMERSIVE_PLAN.md) (phases 0 and 1 built; you played it 2026-12-07 and liked the simpler version). Earlier plan and progress: [docs/COOKING_IMPLEMENTATION_PLAN.md](docs/COOKING_IMPLEMENTATION_PLAN.md).
+Immersive kitchen phases 0 and 1 are built; you played it 2026-12-07 and liked the simpler version. Hand butchering is post-alpha.
 
-The Kitchen window is gone. At a station you press E, your avatar hides and the camera goes first-person over it; a one-line instruction, a right panel and a bottom bar are the only UI (details in [COOKING.md](COOKING.md) section 3).
+The Kitchen window is gone. At a station you press E, your avatar hides and the camera goes first-person over it; a one-line instruction, a right panel and a bottom bar are the only UI.
 
 | Feature | Status |
 |---|---|
@@ -98,7 +98,7 @@ The Kitchen window is gone. At a station you press E, your avatar hides and the 
 | Feature | Status |
 |---|---|
 | Blender pipeline, mobkit, asset registry (`Assets.luau`) with greybox fallback | ✅ |
-| FBX exported: hub, Vale, tavern kit, interior, stations | 🟡 not uploaded or imported |
+| FBX exported: hub, Vale, tavern kit, interior, stations | 🟡 imported, look not confirmed in Play |
 | Mobs, bosses, lairs, trophies, food, wildlife | 🎨 asset id 0 |
 | Audio and icons | ⬜ all ids `0` |
 
@@ -109,14 +109,13 @@ The Kitchen window is gone. At a station you press E, your avatar hides and the 
 2. Kitchen state isn't persisted (untouched raw items return to pantry on leave, the rest is lost).
 3. Prep (butcher, grind, cut styles) is still a button panel at the Cutting Board; wash and gut no longer exist (auto), so the quality penalties for unwashed or ungutted food are unused code.
 4. Customers have no sitting pose; Shaman's heal and the bomber's bomb release have no animation.
-5. Hand butchering (the 4-stage board), Butchering skill, byproducts and chefs are not built (HEARTHBOUND_13 §1, 2, 6). You wanted a real chopping board eventually; butchering is one click for now.
+5. Hand butchering (the 4-stage board), Butchering skill, byproducts and chefs are not built. You wanted a real chopping board eventually; butchering is one click for now.
 6. Cooking tuning (checked by you, fine for now): `Config.CookSpeed` 3, `Cook.TENDER_AT` 0.5, heat button values 0 / 0.3 / 0.6 / 0.9. Crisp Fried Rabbit now uses rabbit loin (a fried leg can't tenderise).
 7. Kitchen UI leftovers: the "Medium" heat button label wraps onto two lines; Serve at a stove plates everything in that stove as one dish (to combine pan and pot, lift food out and plate at the Pass); the dial prop orientation is unverified; the camera offsets (3.4 up, 5 back) may need tuning for the other stations.
 8. Mastery unlocks (batch cooking at 25, hired cook at 50, Signature Dish at 100) are tracked but do nothing.
 9. 16 Doc 14 monsters and trait numbers are placeholders from my own design (Doc 14 never supplied).
 10. 12 new Vale ingredients have no dishes yet.
-11. `PROGRESS_REPORT.md` is retired; this file is the only status.
-12. Monsters tick at 4 Hz and clients glide, so damage lands about 0.25 s after the windup.
+11. Monsters tick at 4 Hz and clients glide, so damage lands about 0.25 s after the windup.
 
 ---
 
@@ -125,15 +124,15 @@ The Kitchen window is gone. At a station you press E, your avatar hides and the 
 ### Phase A: Alpha gate (do first, in order)
 Goal: a build strangers can play for 30 minutes without hitting a wall.
 - [x] **A1. Studio verification pass.** Confirmed good by you.
-- [ ] **A2. Import art.** Upload hub, tavern, interior and stations to `ServerStorage/Art/*`, fill ids in `Assets.luau`, tick `BLENDER_PRESET_LIST.md`. Mobs may stay greybox for alpha.
-- [ ] **A2b. Finish the cooking pass.** Step 3 (scoring forgiveness) is built: one doneness stage off now scores 0.65, two off 0.25; its flavour half waits for seasoning. Left: play README steps 6 to 12 and the remaining 2.2 🟡 rows (Pan and upgrade stations, tier 1 Vale dishes). Exit: one full loop buy → prep → cook → serve → Journal entry, every 2.2 row ✅.
+- [x] **A2. Import art.** Imported by you (look in Play mode not yet confirmed). Upload hub, tavern, interior and stations to `ServerStorage/Art/*`, fill ids in `Assets.luau`, tick `BLENDER_PRESET_LIST.md`. Mobs may stay greybox for alpha.
+- [ ] **A2b. Finish the cooking pass.** Step 3 (scoring forgiveness) is built: one doneness stage off now scores 0.65, two off 0.25; its flavour half waits for seasoning. Left: play the remaining 2.2 🟡 rows (Pan and upgrade stations, tier 1 Vale dishes). Exit: one full loop buy → prep → cook → serve → Journal entry, every 2.2 row ✅.
 - [ ] **A3. First-10-minutes guide.** 🟡 Built (`GuideController`): claim → cook → serve → hire → dispatch, with a Skip button. Check it in Studio.
 - [ ] **A4. Minimum audio.** Sizzle, Boil, Chop, GradeStamp, Discovery, Coins (ids must be owned or free).
 - [x] **A5. Stack ids on pantry remotes.** The remotes already take a stack uid.
 - [ ] **A6. Balance sanity pass.** Gold sources vs sinks, XP curve, gather rates, customer prices; one 30-minute playthrough with notes.
 - [x] **A7. Exploit pass.** Non-debug remotes reviewed; fixed one hole (`Dispatch` could pack more rations than the limit). Debug handlers only register in Studio. Not load- or exploit-tested live.
 - [ ] **A8. Feedback channel.** 🟡 Join message points testers to the game page; remote handler errors now reach the Creator Dashboard error report. **You:** add the report link on the game page.
-- [x] **A9. Refresh docs.** PROGRESS_REPORT retired; this file is the status.
+- [x] **A9. Refresh docs.** This file is the only status.
 
 ### Phase B: Alpha polish (after first tester feedback)
 - [ ] Mobile and gamepad UX pass (UI scale, tap targets, kitchen layout).
@@ -147,8 +146,8 @@ Goal: a build strangers can play for 30 minutes without hitting a wall.
 - [ ] **Turn tier 2 and 3 back on** (zones, dishes, Library books, Second Stove).
 - [ ] **Seasoning:** Taste, condiments, preservation, flavour grading, plan steps 4 and 5, and the seasoning hints removed from tier 1 dishes.
 - [ ] **P9a Blacksmith crafting** (gear from materials).
-- [ ] **Immersive kitchen phases 2 to 5** ([plan](docs/COOKING_IMMERSIVE_PLAN.md)): cutting board and plating at the Pass as 3D interactions, the other stations, remove the leftover button panels, mobile/gamepad pass, props in `BLENDER_PRESET_LIST.md` (`Stations.StoveDial` listed so far).
-- [ ] **Hand butchering and Butchering skill, byproducts, chefs** (HEARTHBOUND_13 §1, 2, 6; the 4-stage board needs a save migration to v5).
+- [ ] **Immersive kitchen phases 2 to 5**: cutting board and plating at the Pass as 3D interactions, the other stations, remove the leftover button panels, mobile/gamepad pass, props in `BLENDER_PRESET_LIST.md` (`Stations.StoveDial` listed so far).
+- [ ] **Hand butchering and Butchering skill, byproducts, chefs** (the 4-stage board needs a save migration to v5).
 - [ ] **P9b Mastery unlocks:** batch cooking, hired cook, Signature Dish on the menu board.
 - [ ] **P8 Offline expeditions:** abstract simulation on leave, capped at 2 h at 60% efficiency, "Welcome Back" report, offline parties can't be attacked.
 - [ ] **P7 PvP** in Whisperwood, Riverbend, Old Grove: stances, winner takes 50% of the bag; protections: safe Meadow, 2 h new-player shield, level-gap loot reduction, bounty flag for repeat gankers (`gankCount` already in the template).
@@ -161,13 +160,12 @@ Goal: a build strangers can play for 30 minutes without hitting a wall.
 - [ ] Analytics and crash reporting.
 
 ### Phase E: Content expansion (only when asked)
-Marsh, Shore, Frostpeak, Emberdune biomes and fusion dishes (Recipe Book Parts 4–8). Do not build until requested.
+Marsh, Shore, Frostpeak, Emberdune biomes and fusion dishes. Do not build until requested.
 
 ---
 
 ## 5. Working rules (from CLAUDE.md)
 - Each phase needs your Studio confirmation before the next starts.
 - Every new feature adds its Blender presets to `BLENDER_PRESET_LIST.md` and an id-`0` entry in `Assets.luau`.
-- Read and update `COOKING.md` with any cooking change.
 - Never bump Rojo without reinstalling the Studio plugin.
 - Claude never pushes to GitHub; you do.

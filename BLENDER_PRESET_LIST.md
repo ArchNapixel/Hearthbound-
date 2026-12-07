@@ -7,17 +7,17 @@ Names match the registry there. Authoring scale doesn't matter: `AssetLoader` fi
 
 Stations may include a BasePart named `Glow` (heat indicator / food surface). The Blender pipeline (`assets/blender/tavern/stations.py`) names it `<Name>_Heat`, and `TavernBuilder` renames it to `Glow`. Built 2026-12-05; tick each box once its model is imported into `ServerStorage/Art/Stations` (MenuBoard: `Art/Props`).
 
-- [ ] `Stations.Pan`
-- [ ] `Stations.Pot`
-- [ ] `Stations.Oven`
-- [ ] `Stations.Fryer`
-- [ ] `Stations.Smoker`
-- [ ] `Stations.Pantry`
-- [ ] `Stations.CuttingBoard`
+- [x] `Stations.Pan`
+- [x] `Stations.Pot`
+- [x] `Stations.Oven`
+- [x] `Stations.Fryer`
+- [x] `Stations.Smoker`
+- [x] `Stations.Pantry`
+- [x] `Stations.CuttingBoard`
 - [ ] `Stations.StoveDial` (knob on the front of each stove, about 0.5 x 1.8 x 1.8 studs, axis toward the room; greybox is a metal cylinder with an orange `Notch`)
-- [ ] `Stations.Pass`
-- [ ] `Stations.ScryingTable`
-- [ ] `Stations.Ledger`
+- [x] `Stations.Pass`
+- [x] `Stations.ScryingTable`
+- [x] `Stations.Ledger`
 
 ## Props
 
@@ -38,7 +38,7 @@ Stations may include a BasePart named `Glow` (heat indicator / food surface). Th
 - [ ] `Props.Pawn`: adventurer in the field; a part named "Body" is tinted with the class colour
 - [ ] `Props.LostPack`: bag left behind by a party wipe
 - [ ] `Props.Customer`: tavern customer; a part named "Body" is tinted with the archetype colour
-- [ ] `Props.MenuBoard`: the tavern's menu board (the menu text is drawn on its largest part)
+- [x] `Props.MenuBoard`: the tavern's menu board (the menu text is drawn on its largest part)
 
 ## Nature
 
@@ -79,15 +79,15 @@ Placement comes from `assets/out/vale_landmarks.json` / `vale_scatter.json`; `*_
 - [ ] `Vale.Vale_Arena`: 163x18x163 studs, 1604 tris + `Vale_Arena_Glow` (Neon)
 - [ ] `Vale.Vale_Signpost`: 3x12x2 studs, 66 tris + `Vale_Signpost_Board` (text surface)
 - [ ] `Vale.bones`: Scattered bones and a skull (Old Grove, near the arena); 3x1x5 studs
-- [ ] `Vale.bush_flower`: Flowering bush (Meadow accent: white and yellow blossoms); 6x4x5 studs
-- [ ] `Vale.bush_round`: Round bush, three soft lobes; 6x4x5 studs
+- [x] `Vale.bush_flower`: Flowering bush (Meadow accent: white and yellow blossoms); 6x4x5 studs
+- [x] `Vale.bush_round`: Round bush, three soft lobes; 6x4x5 studs
 - [ ] `Vale.campfire`: Campfire site: stone ring, crossed logs, ash and glowing embers (-> Neon); 6x2x5 studs, `campfire_Glow` (Neon)
 - [ ] `Vale.fence_ruin`: Ruined farm fence segment: leaning posts, one broken rail. 8 studs long; 9x3x1 studs
 - [ ] `Vale.fern`: Fern: eight arching fronds; 5x2x5 studs
-- [ ] `Vale.flower_patch`: Wildflower patch (Meadow accent: yellow and white heads on short stems); 5x2x4 studs
-- [ ] `Vale.grass_clump`: Grass clump: nine blades of mixed height; 1x2x2 studs
+- [x] `Vale.flower_patch`: Wildflower patch (Meadow accent: yellow and white heads on short stems); 5x2x4 studs
+- [x] `Vale.grass_clump`: Grass clump: nine blades of mixed height; 1x2x2 studs
 - [ ] `Vale.grass_grove`: Old Grove grass: darker, taller and sparser; 2x3x1 studs
-- [ ] `Vale.hay_bale`: Round hay bale lying on its side (axis X), two rope bands, darker spiral ends; 3x4x4 studs
+- [x] `Vale.hay_bale`: Round hay bale lying on its side (axis X), two rope bands, darker spiral ends; 3x4x4 studs
 - [ ] `Vale.lily_pad`: Lily pads with one blossom; placed on the water surface; 5x1x5 studs
 - [ ] `Vale.log_fallen`: Fallen hollow log, mossy on top, with shelf fungi. ~10 studs long; 10x3x4 studs
 - [ ] `Vale.mushroom_cluster`: Red-capped mushroom cluster with white spots; 3x2x3 studs
@@ -96,143 +96,143 @@ Placement comes from `assets/out/vale_landmarks.json` / `vale_scatter.json`; `*_
 - [ ] `Vale.rock_cliff`: Tall craggy rock for the valley borders. ~20 studs; 15x21x13 studs
 - [ ] `Vale.rock_large`: Boulder pair, chunky and soft; 11x7x9 studs
 - [ ] `Vale.rock_mossy`: Moss-covered boulder (Whisperwood / Old Grove); 8x5x7 studs
-- [ ] `Vale.rock_small`: Small rock, half sunk; 3x2x3 studs
+- [x] `Vale.rock_small`: Small rock, half sunk; 3x2x3 studs
 - [ ] `Vale.rock_wet`: Wet dark rock for the shallows; mostly under the waterline; 6x3x5 studs
 - [ ] `Vale.ruin_pillar`: Broken column: base, two offset drums, fallen capital beside it; 6x7x5 studs
 - [ ] `Vale.ruin_wall`: Broken ruin wall: stacked blocks with a jagged mossy top. ~10 studs long; 13x7x3 studs
 - [ ] `Vale.rune_stone`: Rune stone (Old Grove accent): standing stone with pale teal glowing runes (-> Neon); 4x9x2 studs, `rune_stone_Glow` (Neon)
 - [ ] `Vale.shrine`: Small forgotten forest shrine: mossy plinth, roofed niche, offering bowl and a glowing candle. ~6 studs; 4x6x3 studs, `shrine_Glow` (Neon)
 - [ ] `Vale.standing_stone`: Standing stone: tall weathered slab, mossy foot. ~9 studs; 4x10x2 studs
-- [ ] `Vale.stump`: Tree stump with rings and roots; 4x2x4 studs
+- [x] `Vale.stump`: Tree stump with rings and roots; 4x2x4 studs
 - [ ] `Vale.tree_ancient`: Old Grove ancient tree: huge twisted trunk, exposed arching roots, dark wide canopy. ~45 studs; 34x46x32 studs
-- [ ] `Vale.tree_apple`: Apple tree: short, round and bright, with red apples. ~15 studs; 12x15x12 studs
+- [x] `Vale.tree_apple`: Apple tree: short, round and bright, with red apples. ~15 studs; 12x15x12 studs
 - [ ] `Vale.tree_dead`: Dead tree for the black lake's edge: pale, twisted, bare forked branches. ~16 studs; 8x18x9 studs
 - [ ] `Vale.tree_forest`: Whisperwood oak: tall, darker stacked canopy that leaves the trunk readable. ~31 studs; 17x33x17 studs
 - [ ] `Vale.tree_hive`: Old Whisperwood tree with wild beehives hanging from its branches. ~28 studs; 13x26x17 studs
-- [ ] `Vale.tree_oak`: Meadow / general oak: chunky trunk, soft three-lobe canopy. ~22 studs tall; 16x23x16 studs
-- [ ] `Vale.tree_pine`: Pine: four slightly crooked tiers, dark at the bottom. ~27 studs; 13x27x13 studs
+- [x] `Vale.tree_oak`: Meadow / general oak: chunky trunk, soft three-lobe canopy. ~22 studs tall; 16x23x16 studs
+- [x] `Vale.tree_pine`: Pine: four slightly crooked tiers, dark at the bottom. ~27 studs; 13x27x13 studs
 - [ ] `Vale.tree_willow`: Willow: leans toward +X (scatter turns +X to face the water), weeping strands. ~19 studs; 14x19x14 studs
 - [ ] `Vale.windmill`: Windmill silhouette for the Meadow border hills; sails face -Y (south). ~26 studs; 21x27x9 studs
 
 ## Emberhollow hub (Blender pipeline)
 
-Design and rules in `HUB_DESIGN.md`. The `Assets.Hub` registry entries (id `0`) exist since step 1. Same pipeline as the Vale; `*_Glow` parts are set to Neon. Vale props reused in the hub (trees, bushes, rocks, `Vale_Signpost`) need no new model.
+The `Assets.Hub` registry entries (id `0`) exist since step 1. Same pipeline as the Vale; `*_Glow` parts are set to Neon. Vale props reused in the hub (trees, bushes, rocks, `Vale_Signpost`) need no new model.
 
-- [ ] `Hub.Hub_Ground`: one Model, 4x5 tiles `Hub_Tile_<x>_<z>` over 640x820; roads, square ring and plot lots baked in
-- [ ] `Hub.Hub_Border`: one Model, rolling hills with rooftop/windmill silhouettes outside the map
-- [ ] `Hub.Hub_Willow`: 46x90x46 hollow willow trunk (4 doorways >= 13x16, dome ceiling, respawn floor), buttress roots to r 50, `_Glow` lanterns/runes; collision = greybox pillars
-- [ ] `Hub.Hub_Willow_Crown`: 100x30x100 canopy blobs + drooping fronds, firefly `_Glow`
-- [ ] `Hub.Hub_Fountain`: 28x16x28, stone basin + ember brazier `Hub_Fountain_Glow`, water as `Hub_Fountain_Water`
-- [ ] `Hub.Hub_Waygate`: 36x40x8, rune arch only (portal stays), opening >= 24x32, blue `_Glow` runes
-- [ ] `Hub.Hub_Spectator`: 80x8x30, viewing terrace with front steps, railings, 2 banner poles
-- [ ] `Hub.Hub_GuildHall`: 72x52x60 (<8k tris), faces west, 12x16 doorway, recruit desk at the anchor, trophy wall
-- [ ] `Hub.Hub_Library`: 58x56x46 (<8k tris), corner reading tower, shelves, lectern at the anchor, window `_Glow`
-- [ ] `Hub.Hub_Blacksmith`: 52x34x46 (<8k tris), faces east, big forge windows + teal lean-to canopy, chimney, forge `_Glow`, anvil at the anchor
-- [ ] `Hub.Hub_TownBoard`: 16x14x4, roofed chalkboard; board is the largest part (text surface); roof and posts are separate smaller meshes
-- [ ] `Hub.Hub_MarketStall_A`: 18x12x10, red awning, produce on the table
-- [ ] `Hub.Hub_MarketStall_B`: 18x12x10, gold awning
-- [ ] `Hub.Hub_SellStall`: 12x9x10, buyback counter, scale, coin chest
-- [ ] `Hub.Hub_PlotLot`: 120x6x120, fence on 3 sides, lantern gate posts on the street side, empty inside
-- [ ] `Hub.Hub_House_A`: ~30x30x30 backdrop house, narrow 2-storey (not enterable)
-- [ ] `Hub.Hub_House_B`: ~30x30x30 backdrop cottage
-- [ ] `Hub.Hub_House_C`: ~30x30x30 backdrop house over a shopfront
-- [ ] `Hub.Hub_House_D`: house kit, tall narrow 3-storey, slate roof; footprint <=16 wide, under 2k tris, front on -Y
-- [ ] `Hub.Hub_House_E`: house kit, jettied half-timber tenement, tile roof; footprint <=16 wide, under 2k tris, front on -Y
-- [ ] `Hub.Hub_House_F`: house kit, bakery, red awning, mustard side-slope roof; footprint <=16 wide, under 2k tris, front on -Y
-- [ ] `Hub.Hub_House_G`: house kit, inn, hanging lantern sign, plum roof; footprint <=16 wide, under 2k tris, front on -Y
-- [ ] `Hub.Hub_House_H`: house kit, apothecary, green awning, herbs; footprint <=16 wide, under 2k tris, front on -Y
-- [ ] `Hub.Hub_House_I`: house kit, tailor, blue awning, slate roof; footprint <=16 wide, under 2k tris, front on -Y
-- [ ] `Hub.Hub_House_J`: house kit, stables, double doors + hay loft; footprint <=16 wide, under 2k tris, front on -Y
-- [ ] `Hub.Hub_House_K`: house kit, warehouse, hoist beam + crate; footprint <=16 wide, under 2k tris, front on -Y
-- [ ] `Hub.Hub_House_L`: house kit, long hall, banners; footprint <=16 wide, under 2k tris, front on -Y
-- [ ] `Hub.Hub_House_M`: house kit, thatched cottage; footprint <=16 wide, under 2k tris, front on -Y
-- [ ] `Hub.Hub_House_N`: house kit, shop-house, gold/red awning; footprint <=16 wide, under 2k tris, front on -Y
-- [ ] `Hub.Hub_House_O`: house kit, stone townhouse with balcony; footprint <=16 wide, under 2k tris, front on -Y
-- [ ] `Hub.Hub_ClockTower`: 20x20x92, stone shaft, lit clocks on 4 sides `_Glow`, teal pyramid roof
-- [ ] `Hub.Hub_Chapel`: 23x50x72, nave + front bell tower with slate spire, rose window `_Glow`
-- [ ] `Hub.Hub_Windmill`: 25x25x50 plus 4 sails (one mesh, sails stay static), stone/plaster tower
-- [ ] `Hub.Hub_Watchtower`: 18x18x70, battlement platform, plum roof, signal fire `_Glow`
-- [ ] `Hub.Hub_House_P`: house kit, 4-storey tower-house with lantern; footprint <=16 wide, under 2k tris, front on -Y
-- [ ] `Hub.lamp_post`: 2x12x2, iron post + lantern `_Glow`
-- [ ] `Hub.bench`: 7x3x3
-- [ ] `Hub.barrel`: 3x4x3
-- [ ] `Hub.crate_stack`: 5x5x4, two or three crates
-- [ ] `Hub.sack_pile`: 4x2x4
-- [ ] `Hub.produce_cart`: 10x6x5, the farmer's cart loaded with veg
-- [ ] `Hub.planter`: 6x2x2, flower box
-- [ ] `Hub.well`: 7x9x7, roofed
-- [ ] `Hub.notice_board`: 8x8x2, pinned notices
-- [ ] `Hub.banner_pole`: 3x16x1, ember-crest banner
-- [ ] `Hub.bunting`: 20x2x1, string of flags
-- [ ] `Hub.woodpile`: 6x3x3
+- [x] `Hub.Hub_Ground`: one Model, 4x5 tiles `Hub_Tile_<x>_<z>` over 640x820; roads, square ring and plot lots baked in
+- [x] `Hub.Hub_Border`: one Model, rolling hills with rooftop/windmill silhouettes outside the map
+- [x] `Hub.Hub_Willow`: 46x90x46 hollow willow trunk (4 doorways >= 13x16, dome ceiling, respawn floor), buttress roots to r 50, `_Glow` lanterns/runes; collision = greybox pillars
+- [x] `Hub.Hub_Willow_Crown`: 100x30x100 canopy blobs + drooping fronds, firefly `_Glow`
+- [x] `Hub.Hub_Fountain`: 28x16x28, stone basin + ember brazier `Hub_Fountain_Glow`, water as `Hub_Fountain_Water`
+- [x] `Hub.Hub_Waygate`: 36x40x8, rune arch only (portal stays), opening >= 24x32, blue `_Glow` runes
+- [x] `Hub.Hub_Spectator`: 80x8x30, viewing terrace with front steps, railings, 2 banner poles
+- [x] `Hub.Hub_GuildHall`: 72x52x60 (<8k tris), faces west, 12x16 doorway, recruit desk at the anchor, trophy wall
+- [x] `Hub.Hub_Library`: 58x56x46 (<8k tris), corner reading tower, shelves, lectern at the anchor, window `_Glow`
+- [x] `Hub.Hub_Blacksmith`: 52x34x46 (<8k tris), faces east, big forge windows + teal lean-to canopy, chimney, forge `_Glow`, anvil at the anchor
+- [x] `Hub.Hub_TownBoard`: 16x14x4, roofed chalkboard; board is the largest part (text surface); roof and posts are separate smaller meshes
+- [x] `Hub.Hub_MarketStall_A`: 18x12x10, red awning, produce on the table
+- [x] `Hub.Hub_MarketStall_B`: 18x12x10, gold awning
+- [x] `Hub.Hub_SellStall`: 12x9x10, buyback counter, scale, coin chest
+- [x] `Hub.Hub_PlotLot`: 120x6x120, fence on 3 sides, lantern gate posts on the street side, empty inside
+- [x] `Hub.Hub_House_A`: ~30x30x30 backdrop house, narrow 2-storey (not enterable)
+- [x] `Hub.Hub_House_B`: ~30x30x30 backdrop cottage
+- [x] `Hub.Hub_House_C`: ~30x30x30 backdrop house over a shopfront
+- [x] `Hub.Hub_House_D`: house kit, tall narrow 3-storey, slate roof; footprint <=16 wide, under 2k tris, front on -Y
+- [x] `Hub.Hub_House_E`: house kit, jettied half-timber tenement, tile roof; footprint <=16 wide, under 2k tris, front on -Y
+- [x] `Hub.Hub_House_F`: house kit, bakery, red awning, mustard side-slope roof; footprint <=16 wide, under 2k tris, front on -Y
+- [x] `Hub.Hub_House_G`: house kit, inn, hanging lantern sign, plum roof; footprint <=16 wide, under 2k tris, front on -Y
+- [x] `Hub.Hub_House_H`: house kit, apothecary, green awning, herbs; footprint <=16 wide, under 2k tris, front on -Y
+- [x] `Hub.Hub_House_I`: house kit, tailor, blue awning, slate roof; footprint <=16 wide, under 2k tris, front on -Y
+- [x] `Hub.Hub_House_J`: house kit, stables, double doors + hay loft; footprint <=16 wide, under 2k tris, front on -Y
+- [x] `Hub.Hub_House_K`: house kit, warehouse, hoist beam + crate; footprint <=16 wide, under 2k tris, front on -Y
+- [x] `Hub.Hub_House_L`: house kit, long hall, banners; footprint <=16 wide, under 2k tris, front on -Y
+- [x] `Hub.Hub_House_M`: house kit, thatched cottage; footprint <=16 wide, under 2k tris, front on -Y
+- [x] `Hub.Hub_House_N`: house kit, shop-house, gold/red awning; footprint <=16 wide, under 2k tris, front on -Y
+- [x] `Hub.Hub_House_O`: house kit, stone townhouse with balcony; footprint <=16 wide, under 2k tris, front on -Y
+- [x] `Hub.Hub_ClockTower`: 20x20x92, stone shaft, lit clocks on 4 sides `_Glow`, teal pyramid roof
+- [x] `Hub.Hub_Chapel`: 23x50x72, nave + front bell tower with slate spire, rose window `_Glow`
+- [x] `Hub.Hub_Windmill`: 25x25x50 plus 4 sails (one mesh, sails stay static), stone/plaster tower
+- [x] `Hub.Hub_Watchtower`: 18x18x70, battlement platform, plum roof, signal fire `_Glow`
+- [x] `Hub.Hub_House_P`: house kit, 4-storey tower-house with lantern; footprint <=16 wide, under 2k tris, front on -Y
+- [x] `Hub.lamp_post`: 2x12x2, iron post + lantern `_Glow`
+- [x] `Hub.bench`: 7x3x3
+- [x] `Hub.barrel`: 3x4x3
+- [x] `Hub.crate_stack`: 5x5x4, two or three crates
+- [x] `Hub.sack_pile`: 4x2x4
+- [x] `Hub.produce_cart`: 10x6x5, the farmer's cart loaded with veg
+- [x] `Hub.planter`: 6x2x2, flower box
+- [x] `Hub.well`: 7x9x7, roofed
+- [x] `Hub.notice_board`: 8x8x2, pinned notices
+- [x] `Hub.banner_pole`: 3x16x1, ember-crest banner
+- [x] `Hub.bunting`: 20x2x1, string of flags
+- [x] `Hub.woodpile`: 6x3x3
 - [ ] `Hub.hedge`: 8x3x2
 - [ ] `Hub.fence_wood`: 8x3x1, intact fence
-- [ ] `Hub.laundry_line`: 20x1x10, two poles + sagging line with clothes; spans a 14-wide lane
-- [ ] `Hub.hand_cart`: 7x4x5, two wheels, sacks
-- [ ] `Hub.rain_barrel`: 4x4x8 with downspout
-- [ ] `Hub.dovecote`: 5x5x14 on a post, doves
-- [ ] `Hub.drying_rack`: 9x3x6, fish/herb bundles
+- [x] `Hub.laundry_line`: 20x1x10, two poles + sagging line with clothes; spans a 14-wide lane
+- [x] `Hub.hand_cart`: 7x4x5, two wheels, sacks
+- [x] `Hub.rain_barrel`: 4x4x8 with downspout
+- [x] `Hub.dovecote`: 5x5x14 on a post, doves
+- [x] `Hub.drying_rack`: 9x3x6, fish/herb bundles
 - [ ] `Hub.hay_wagon`: 8x18x8 with hay load
-- [ ] `Hub.ladder_wall`: 2x2x9 leaning
+- [x] `Hub.ladder_wall`: 2x2x9 leaning
 - [ ] `Hub.low_wall_cat`: 11x2x6, stone wall + cat
-- [ ] `Hub.water_trough`: 8x3x3
-- [ ] `Hub.hitching_post`: 8x1x4
+- [x] `Hub.water_trough`: 8x3x3
+- [x] `Hub.hitching_post`: 8x1x4
 - [ ] `Hub.street_brazier`: 4x4x6, `_Glow` fire
-- [ ] `Hub.chicken_coop`: 7x8x5 with hens
-- [ ] `Hub.shop_signpost`: 2x5x10, two-sided board
-- [ ] `Hub.town_flagpole`: 4x12x26, banner
+- [x] `Hub.chicken_coop`: 7x8x5 with hens
+- [x] `Hub.shop_signpost`: 2x5x10, two-sided board
+- [x] `Hub.town_flagpole`: 4x12x26, banner
 
 ## Player tavern kit
 
-Design in `TAVERN_DESIGN.md`, placement in `src/shared/Data/TavernLayout.luau`. Art never collides (code adds box colliders); `*_Glow` parts become Neon. Budgets: walls/floors/roof < 500 tris, hearth/porch/stairs/chimney < 2k.
+Placement in `src/shared/Data/TavernLayout.luau`. Art never collides (code adds box colliders); `*_Glow` parts become Neon. Budgets: walls/floors/roof < 500 tris, hearth/porch/stairs/chimney < 2k.
 
-- [ ] `Tavern.GroundWall`: 6x16x1.5, stone plinth (~3 high), cream plaster with dark timber framing; outward face on -Z
-- [ ] `Tavern.GroundWindow`: 6x16x1.5, as GroundWall with a mullioned window (`_Glow` panes) and a flower box
-- [ ] `Tavern.GroundDoor`: 12x16x1.5, front entrance: arched timber frame, open doorway 12 wide x 13 high
-- [ ] `Tavern.BackDoor`: 6x16x1.5, plank door (closed visual); keep the 4x9 doorway walkable
-- [ ] `Tavern.UpperWall`: 6x16x1.5, jettied (overhangs 1 stud), dense half-timber with cross braces
-- [ ] `Tavern.UpperWindow`: 6x16x1.5, shuttered window with a lit `_Glow` pane
-- [ ] `Tavern.Corner`: 2x32x2, full-height corner post, timber over a stone base
-- [ ] `Tavern.InnerWall`: 6x16x1, plaster both sides, timber base rail
-- [ ] `Tavern.InnerDoorway`: 6x16x1, open doorway 5x10
-- [ ] `Tavern.Hatch`: 6x16x1, wall with a hatch opening from 4 to 10 high (6 in a row behind the Pass)
-- [ ] `Tavern.FloorPlank`: 12x1x12, warm plank floor
-- [ ] `Tavern.FloorUpper`: 12x1x12, upper slab with a beamed underside (the ground floor's ceiling)
-- [ ] `Tavern.RoofSlope`: 12x~2x44, one teal slate strip eave to ridge (~35 deg); 7 per side
-- [ ] `Tavern.RoofGable`: 72x25x1.5, half-timbered gable triangle
-- [ ] `Tavern.RoofRidge`: 12x2x3, ridge cap
-- [ ] `Tavern.Dormer`: 8x8x8, street-side roof dormer with a lit `_Glow` window
-- [ ] `Tavern.Hearth`: 14x16x5, stone fireplace and mantel, fire `_Glow`; back on -Z
-- [ ] `Tavern.Chimney`: 6x44x6, stone stack from above the hearth through the roof (code adds smoke)
-- [ ] `Tavern.Stairs`: 6x16x24, straight timber stair with a rail, rising toward +Z
-- [ ] `Tavern.StairRope`: 6x4x1, rope barrier on two posts (the sign text is code-made)
-- [ ] `Tavern.Porch`: 24x14x8, timber posts, teal awning, sign bracket, lantern `_Glow`
-- [ ] `Tavern.YardGate`: 18x4x1, low fence with a 4-wide walkable gate gap in the middle (plot side yard)
+- [x] `Tavern.GroundWall`: 6x16x1.5, stone plinth (~3 high), cream plaster with dark timber framing; outward face on -Z
+- [x] `Tavern.GroundWindow`: 6x16x1.5, as GroundWall with a mullioned window (`_Glow` panes) and a flower box
+- [x] `Tavern.GroundDoor`: 12x16x1.5, front entrance: arched timber frame, open doorway 12 wide x 13 high
+- [x] `Tavern.BackDoor`: 6x16x1.5, plank door (closed visual); keep the 4x9 doorway walkable
+- [x] `Tavern.UpperWall`: 6x16x1.5, jettied (overhangs 1 stud), dense half-timber with cross braces
+- [x] `Tavern.UpperWindow`: 6x16x1.5, shuttered window with a lit `_Glow` pane
+- [x] `Tavern.Corner`: 2x32x2, full-height corner post, timber over a stone base
+- [x] `Tavern.InnerWall`: 6x16x1, plaster both sides, timber base rail
+- [x] `Tavern.InnerDoorway`: 6x16x1, open doorway 5x10
+- [x] `Tavern.Hatch`: 6x16x1, wall with a hatch opening from 4 to 10 high (6 in a row behind the Pass)
+- [x] `Tavern.FloorPlank`: 12x1x12, warm plank floor
+- [x] `Tavern.FloorUpper`: 12x1x12, upper slab with a beamed underside (the ground floor's ceiling)
+- [x] `Tavern.RoofSlope`: 12x~2x44, one teal slate strip eave to ridge (~35 deg); 7 per side
+- [x] `Tavern.RoofGable`: 72x25x1.5, half-timbered gable triangle
+- [x] `Tavern.RoofRidge`: 12x2x3, ridge cap
+- [x] `Tavern.Dormer`: 8x8x8, street-side roof dormer with a lit `_Glow` window
+- [x] `Tavern.Hearth`: 14x16x5, stone fireplace and mantel, fire `_Glow`; back on -Z
+- [x] `Tavern.Chimney`: 6x44x6, stone stack from above the hearth through the roof (code adds smoke)
+- [x] `Tavern.Stairs`: 6x16x24, straight timber stair with a rail, rising toward +Z
+- [x] `Tavern.StairRope`: 6x4x1, rope barrier on two posts (the sign text is code-made)
+- [x] `Tavern.Porch`: 24x14x8, timber posts, teal awning, sign bracket, lantern `_Glow`
+- [x] `Tavern.YardGate`: 18x4x1, low fence with a 4-wide walkable gate gap in the middle (plot side yard)
 
 ## Tavern interior
 
-Design in `INTERIOR_DESIGN.md`, placement in `src/shared/Data/TavernLayout.luau` (tables and chairs come from `TavernBuilder.tableAt`). Same kit rules as above: front = +Z, wall-backed pieces have their back on -Z, art never collides. Budget < 1.5k tris each. Kitchen stations, Pass, Ledger, Scrying Table and Menu Board are listed under Stations / Props.
+Placement in `src/shared/Data/TavernLayout.luau` (tables and chairs come from `TavernBuilder.tableAt`). Same kit rules as above: front = +Z, wall-backed pieces have their back on -Z, art never collides. Budget < 1.5k tris each. Kitchen stations, Pass, Ledger, Scrying Table and Menu Board are listed under Stations / Props.
 
-- [ ] `Tavern.DiningTable`: 6x3x6, plank table with a lit candle (`_Glow`) and a couple of mugs
-- [ ] `Tavern.Chair`: 3x5x3, wooden chair with a backrest on -Z, facing +Z (its table); non-colliding (the Seat part stays)
-- [ ] `Tavern.Rug`: 8x0.2x10, red woven rug in front of the hearth
-- [ ] `Tavern.Armchair`: 4x5x4, padded red armchair, back on -Z
-- [ ] `Tavern.Dresser`: 10x9x3, Welsh dresser with plates and jugs on open shelves; back on -Z
-- [ ] `Tavern.KegRack`: 10x7x4, cradle with 3 kegs on their sides, taps facing +Z; back on -Z
-- [ ] `Tavern.BarrelStack`: 8x6x6, 3 barrels with one on top, free-standing
-- [ ] `Tavern.Planter`: 3x5x3, pot with a leafy bush
-- [ ] `Tavern.WallShelf`: 6x3x1.5, wall shelf with bottles and mugs, mounted 7 above the floor; back on -Z
-- [ ] `Tavern.Trophy`: 6x4x1, antler mount on a shield board, hung over the hearth's mantel
-- [ ] `Tavern.Tapestry`: 5x8x0.3, teal hanging banner with an emblem
-- [ ] `Tavern.Chandelier`: 5x5x5, iron wheel chandelier with candles (`_Glow`) on a chain to the ceiling
-- [ ] `Tavern.Lantern`: 2x3x2, hanging iron kitchen lantern (`_Glow`)
-- [ ] `Tavern.KitchenShelf`: 8x3x1.5, wall shelf with jars, crocks and spice pots, mounted 8 above the floor
-- [ ] `Tavern.PotRack`: 10x3x3, hanging rack of copper pots and pans
-- [ ] `Tavern.HerbHang`: 3x3x1, bundles of drying herbs and garlic hanging from a beam
-- [ ] `Tavern.SackPile`: 4x3x5, flour and grain sacks
-- [ ] `Tavern.Crates`: 6x5x5, stacked produce crates (vegetables poking out)
-- [ ] `Tavern.Barrel`: 3x4x3, single barrel with a lid
-- [ ] `Tavern.WashTub`: 4x4x4, wooden wash tub on a stand with a bucket; back on -Z
+- [x] `Tavern.DiningTable`: 6x3x6, plank table with a lit candle (`_Glow`) and a couple of mugs
+- [x] `Tavern.Chair`: 3x5x3, wooden chair with a backrest on -Z, facing +Z (its table); non-colliding (the Seat part stays)
+- [x] `Tavern.Rug`: 8x0.2x10, red woven rug in front of the hearth
+- [x] `Tavern.Armchair`: 4x5x4, padded red armchair, back on -Z
+- [x] `Tavern.Dresser`: 10x9x3, Welsh dresser with plates and jugs on open shelves; back on -Z
+- [x] `Tavern.KegRack`: 10x7x4, cradle with 3 kegs on their sides, taps facing +Z; back on -Z
+- [x] `Tavern.BarrelStack`: 8x6x6, 3 barrels with one on top, free-standing
+- [x] `Tavern.Planter`: 3x5x3, pot with a leafy bush
+- [x] `Tavern.WallShelf`: 6x3x1.5, wall shelf with bottles and mugs, mounted 7 above the floor; back on -Z
+- [x] `Tavern.Trophy`: 6x4x1, antler mount on a shield board, hung over the hearth's mantel
+- [x] `Tavern.Tapestry`: 5x8x0.3, teal hanging banner with an emblem
+- [x] `Tavern.Chandelier`: 5x5x5, iron wheel chandelier with candles (`_Glow`) on a chain to the ceiling
+- [x] `Tavern.Lantern`: 2x3x2, hanging iron kitchen lantern (`_Glow`)
+- [x] `Tavern.KitchenShelf`: 8x3x1.5, wall shelf with jars, crocks and spice pots, mounted 8 above the floor
+- [x] `Tavern.PotRack`: 10x3x3, hanging rack of copper pots and pans
+- [x] `Tavern.HerbHang`: 3x3x1, bundles of drying herbs and garlic hanging from a beam
+- [x] `Tavern.SackPile`: 4x3x5, flour and grain sacks
+- [x] `Tavern.Crates`: 6x5x5, stacked produce crates (vegetables poking out)
+- [x] `Tavern.Barrel`: 3x4x3, single barrel with a lid
+- [x] `Tavern.WashTub`: 4x4x4, wooden wash tub on a stand with a bucket; back on -Z
 
 ## Monsters
 

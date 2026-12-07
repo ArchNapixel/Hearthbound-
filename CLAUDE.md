@@ -8,12 +8,6 @@ All game art is made in Blender, not pulled from prebuilt/Toolbox assets.
 - When a model is made and its id is filled in `Assets.luau`, tick its box (`- [x]`).
 - Mention the new list items in your reply when you finish the feature.
 
-## Cooking
-`COOKING.md` is the reference for everything about cooking (ingredients, stations, the heat physics, grading, discovery, serving). Read it before touching cooking, ingredient, dish, station, pantry or tavern-serving code, and update it in the same change. The code wins if they disagree; fix the doc.
-
-## Recipe Book (content spec)
-`docs/recipe_book/01`–`08` is the design spec for biomes, ingredients, monsters and dishes. Part 2 holds the rules for dish numbers (flavour, price, hints). Only Thornwood Vale (Parts 1 §3.1 and 3) is built. Marsh, Shore, Frostpeak, Emberdune and the fusion dishes (Parts 4–8) are future plans: don't build them until asked.
-
 ## Blender mob modelling rules
 You are modelling low-poly game mobs for a Roblox fantasy game. You cannot see the model while scripting, so you MUST verify visually with renders. Never report a mob as done without having looked at its renders.
 

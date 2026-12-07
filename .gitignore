@@ -12,3 +12,6 @@ sourcemap.json
 # Blender pipeline output
 /assets/out/
 __pycache__/
+
+# Mob review renders
+/renders/
