@@ -105,7 +105,6 @@ local lines: { [string]: { emote: string, text: { string } } } = {
 	request = { emote = "🤩", text = { "That's exactly what I wanted!", "Just like gran's!" } },
 	walkout = { emote = "😠", text = { "Forget it, I'm leaving!", "Too slow!" } },
 	nothing = { emote = "🤷", text = { "Nothing here for me.", "Too dear for my purse." } },
-	closing = { emote = "👋", text = { "Closing time already?" } },
 }
 
 local byId: { [string]: Def } = {}

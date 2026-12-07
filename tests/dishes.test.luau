@@ -2,7 +2,7 @@
 local Cook = require("../src/shared/Cooking/Cook")
 local IngMod = require("../src/shared/Data/Ingredients")
 local Ing = IngMod.byId
-local Dishes = require("../src/shared/Data/Dishes").list
+local Dishes = require("../src/shared/Data/Dishes").all
 
 -- Same pick as tools/gen_dishes.py: the lowest-tier non-pinch ingredient of a category, flour for Grain.
 local function concrete(req): string
@@ -107,6 +107,25 @@ for _, d in Dishes do
 				table.insert(nearMisses, ("%s -> %s (structure %.2f, score %.2f)"):format(d.id, o.id, m.structure, m.score))
 			end
 		end
+	end
+end
+
+-- Forgiveness must not rescue a ruined plate: every part burnt grades C or worse.
+for _, d in Dishes do
+	local burnt = {}
+	for _, r in d.components do
+		local def = Ing[concrete(r)]
+		if not r.optional then
+			table.insert(burnt, {
+				ing = def.id, name = def.name, category = def.category, method = r.method, stage = "Burnt",
+				browning = 1, toughness = def.toughness, consistency = 0.5, cut = "Whole", q = 3, washed = true,
+				gutted = true, stuck = true, oilAbs = 0, dry = 1, temp = 20, flavor = d.flavor, weight = 1, value = def.value,
+			})
+		end
+	end
+	local grade = Cook.evaluate(Dishes, burnt).grade
+	if grade == "S" or grade == "A" or grade == "B" then
+		fail(d, "burnt plate still grades " .. grade)
 	end
 end
 

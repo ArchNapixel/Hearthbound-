@@ -1,12 +1,11 @@
 --!strict
--- The tavern day (P6). Each player has their own 12-minute day (4 min prep, 8 min open) that
--- advances only while they are online, so it resumes where it left off on rejoin
--- (profile.tavern.day/clock). Wages are charged at the end of every day.
--- Customers are plain server tables (like pawns): they spawn during open hours, walk in, take a
+-- The tavern (P6). It is open whenever its owner has a plot: there is no day cycle, and the menu and
+-- prices can change at any time. Wages are charged every Tavern.PAYDAY seconds online.
+-- Customers are plain server tables (like pawns): they spawn while the menu has dishes, walk in, take a
 -- free seat, order from the menu (or ask for an undiscovered dish: a Journal clue), wait, get
 -- served from the Pass, eat, pay + tip and leave. Positions stream to every client at 4 Hz in the
 -- Diners snapshot; FieldController draws and interpolates them. The math is in Tavern/Tavern.luau.
--- Prompts: Menu Board (menu + prices, prep only), Pass "Serve Orders", Ledger (upgrades, books).
+-- Prompts: Menu Board (menu + prices), Pass "Serve Orders", Ledger (upgrades, books).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -96,10 +95,6 @@ local function say(c: Customer, text: string)
 	c.bubbleUntil = os.clock() + BUBBLE_TIME
 end
 
-local function blankDay(day: number): Types.DaySummary
-	return { day = day, sales = 0, tips = 0, wages = 0, rep = 0, served = 0, lost = 0 }
-end
-
 -- ===================== Reputation =====================
 
 function TavernService.AddReputation(player: Player, delta: number)
@@ -109,7 +104,7 @@ function TavernService.AddReputation(player: Player, delta: number)
 	end
 	local before = data.reputation
 	data.reputation = math.max(0, math.floor(before + delta))
-	data.tavern.today.rep += data.reputation - before
+	data.tavern.books.rep += data.reputation - before
 	DataService.Replicate(player, "reputation")
 end
 
@@ -281,7 +276,7 @@ local function order(t: Tav, c: Customer, data: Profile)
 	end)
 	if not idx then
 		say(c, pickLine("nothing"))
-		data.tavern.today.lost += 1
+		data.tavern.books.lost += 1
 		leaveVia(t, c)
 		return
 	end
@@ -320,7 +315,7 @@ local function tickTavern(t: Tav, dt: number, now: number)
 			order(t, c, data)
 		elseif c.state == "Wait" and now - c.orderedAt > c.def.patience then
 			say(c, pickLine("walkout"))
-			data.tavern.today.lost += 1
+			data.tavern.books.lost += 1
 			TavernService.AddReputation(t.player, Tavern.walkoutRep(c.def.repWeight))
 			notify(t.player, `{c.name} gave up waiting and left.`, "bad")
 			leaveVia(t, c)
@@ -330,22 +325,11 @@ local function tickTavern(t: Tav, dt: number, now: number)
 			table.remove(t.customers, i)
 		end
 	end
-	local phase = Tavern.phase(data.tavern.clock)
-	if phase == "Open" and #data.tavern.menu > 0 and now >= t.nextSpawn then
+	if #data.tavern.menu > 0 and now >= t.nextSpawn then
 		t.nextSpawn = now + Tavern.spawnInterval(data.reputation) * (0.75 + rng:NextNumber() * 0.5)
 		local def = pickArchetype(data.reputation)
 		if def then
 			spawnCustomer(t, def)
-		end
-	end
-end
-
--- Closing time: everyone not already eating leaves, without any reputation penalty.
-local function closeDoors(t: Tav)
-	for _, c in t.customers do
-		if c.state == "Enter" or c.state == "Wait" then
-			say(c, pickLine("closing"))
-			leaveVia(t, c)
 		end
 	end
 end
@@ -408,10 +392,10 @@ local function serve(player: Player, key: string, dishUid: string)
 	local rep = Tavern.repDelta(sat, ratio, c.def.repWeight)
 
 	DataService.AddGold(player, paid + tip)
-	local today = data.tavern.today
-	today.sales += paid
-	today.tips += tip
-	today.served += 1
+	local books = data.tavern.books
+	books.sales += paid
+	books.tips += tip
+	books.served += 1
 	TavernService.AddReputation(player, rep)
 
 	local line = if met then pickLine("request") else pickLine(Tavern.reaction(sat, parts))
@@ -429,50 +413,21 @@ local function serve(player: Player, key: string, dishUid: string)
 	DataService.Replicate(player, "tavern")
 end
 
--- ===================== Day cycle =====================
-
-local function onOpen(player: Player, data: Profile)
-	local t = taverns[player]
-	if t then
-		t.nextSpawn = os.clock() + 4
-	end
-	if #data.tavern.menu == 0 then
-		notify(player, "Doors are open, but your menu is empty - no customers will come. Set it at the Menu Board during prep.", "bad")
-	elseif not t then
-		notify(player, "The tavern day has begun - claim a plot to open your doors.", "info")
-	else
-		notify(player, `Day {data.tavern.day}: doors are open! Serve orders from the Pass.`, "good")
-	end
-end
-
-local function endDay(player: Player, data: Profile)
-	local tv = data.tavern
-	local t = taverns[player]
-	if t then
-		closeDoors(t)
-	end
-	local wages = GuildService.PayWages(player, data, tv.day)
-	local summary = tv.today
-	summary.day = tv.day
-	summary.wages = wages
-	tv.last = summary
-	tv.day += 1
-	tv.clock = 0
-	tv.today = blankDay(tv.day)
-	DataService.Replicate(player, "tavern")
-	notify(player, `Day {summary.day} closed: {summary.served} served, {summary.sales}g sales + {summary.tips}g tips, wages {wages}g, reputation {if summary.rep >= 0 then "+" else ""}{summary.rep}. Prep for day {tv.day}!`, "good")
-end
+-- ===================== Payday =====================
 
 local function advance(player: Player, data: Profile, dt: number)
 	local tv = data.tavern
-	local before = Tavern.phase(tv.clock)
 	tv.clock += dt
-	if tv.clock >= Tavern.DAY then
-		endDay(player, data)
+	if tv.clock < Tavern.PAYDAY then
 		return
 	end
-	if before == "Prep" and Tavern.phase(tv.clock) == "Open" then
-		onOpen(player, data)
+	local wages = GuildService.PayWages(player, data, tv.day)
+	tv.books.wages += wages
+	tv.day += 1
+	tv.clock = 0
+	DataService.Replicate(player, "tavern")
+	if wages > 0 then
+		notify(player, `Payday: {wages}g in wages.`, "info")
 	end
 end
 
@@ -497,8 +452,7 @@ local function surfaceLabel(part: BasePart, face: Enum.NormalId): TextLabel
 end
 
 local function boardText(data: Profile): string
-	local phase, left = Tavern.phase(data.tavern.clock)
-	local lines = { `~ Day {data.tavern.day} Menu ~` }
+	local lines = { "~ Menu ~" }
 	for _, id in data.tavern.menu do
 		local d = Dishes.byId[id]
 		if d then
@@ -508,7 +462,7 @@ local function boardText(data: Profile): string
 	if #data.tavern.menu == 0 then
 		table.insert(lines, "(nothing yet)")
 	end
-	table.insert(lines, if phase == "Prep" then `Opens in {math.ceil(left / 60)} min` else "Now serving")
+	table.insert(lines, "Now serving")
 	return table.concat(lines, "\n")
 end
 
@@ -526,7 +480,6 @@ end
 
 local function pushState(player: Player, data: Profile)
 	local t = taverns[player]
-	local phase, left = Tavern.phase(data.tavern.clock)
 	local orders = {}
 	local now = os.clock()
 	if t then
@@ -546,9 +499,6 @@ local function pushState(player: Player, data: Profile)
 	end
 	local _, tier = Tavern.tier(data.reputation, Customers.tiers)
 	Net.Fire("TavernState", player, {
-		day = data.tavern.day,
-		phase = phase,
-		left = math.ceil(left),
 		hasPlot = t ~= nil,
 		seats = if t then #t.seats else 0,
 		diners = if t then #t.customers else 0,
@@ -697,10 +647,6 @@ function TavernService.Init()
 		if not data or not PlotService.InOwnPlot(player) then
 			return
 		end
-		if Tavern.phase(data.tavern.clock) ~= "Prep" then
-			notify(player, "The menu can only change during prep.", "bad")
-			return
-		end
 		local menu, seen = {}, {}
 		for _, id in ids do
 			if type(id) ~= "string" or seen[id] or not Dishes.byId[id] or not data.journal[id] then
@@ -722,10 +668,6 @@ function TavernService.Init()
 		local data = DataService.Get(player)
 		local dish = Dishes.byId[id]
 		if not data or not dish or not data.journal[id] or not PlotService.InOwnPlot(player) then
-			return
-		end
-		if Tavern.phase(data.tavern.clock) ~= "Prep" then
-			notify(player, "Prices can only change during prep.", "bad")
 			return
 		end
 		data.tavern.prices[id] = math.clamp(math.floor(price), 1, dish.basePrice * MAX_PRICE_MULT)
@@ -759,22 +701,6 @@ function TavernService.Init()
 end
 
 -- Debug hooks (DebugService checks Studio before calling these).
-function TavernService.DebugDay(player: Player, mode: string)
-	local data = DataService.Get(player)
-	if not data then
-		return
-	end
-	if mode == "open" then
-		if Tavern.phase(data.tavern.clock) == "Prep" then
-			data.tavern.clock = Tavern.PREP
-			onOpen(player, data)
-		end
-	elseif mode == "prep" then
-		endDay(player, data)
-	end
-	pushState(player, data)
-end
-
 function TavernService.DebugCustomer(player: Player, id: string): boolean
 	local t = taverns[player]
 	local def = Customers.byId[id]
@@ -800,7 +726,7 @@ function TavernService.Start()
 				if data then
 					local ok, err = pcall(advance :: any, player, data, dt)
 					if not ok then
-						warn("[Tavern] day error: " .. tostring(err))
+						warn("[Tavern] payday error: " .. tostring(err))
 					end
 				end
 			end

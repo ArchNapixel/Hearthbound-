@@ -171,14 +171,6 @@ function DebugService.Init()
 		say(player, `{def.name}: {data.consumables[id]}`)
 	end)
 
-	-- P6 tavern day
-	on("DebugDay", function(player, mode: string)
-		if mode == "open" or mode == "prep" then
-			TavernService.DebugDay(player, mode)
-			say(player, if mode == "open" then "Skipped to opening time." else "Day ended; back to prep.")
-		end
-	end)
-
 	on("DebugCustomer", function(player, id: string)
 		if not TavernService.DebugCustomer(player, id) then
 			say(player, "No customer: claim a plot first, check the archetype id, or free a seat.")

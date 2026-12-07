@@ -1,6 +1,6 @@
 --!strict
 -- Market panel (buy staples / farmer's cart, sell dishes & ingredients) and Pantry panel
--- (preservation, which changes a stack's flavour).
+-- (stock list; preservation is post-alpha with the rest of seasoning).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -108,8 +108,7 @@ function InventoryController.Start()
 	-- ===== Pantry management =====
 	local _, pbody = UI.Window("Pantry & Preserves", Vector2.new(1500, 900))
 	local pwindow = pbody.Parent :: Frame
-	Make.text(pbody, "Preserving changes a whole stack's flavour. Salted: +2 salty (3 salt each). Pickled: +3 sour (3 vinegar each). Dried: +1 umami. Smoked: +2 aroma, +1 salty (Smoker and a piece of wood).", UDim2.new(1, 0, 0, 60), nil, 22, T.dim)
-	local plist = Make.list(pbody, UDim2.new(1, 0, 1, -70), UDim2.fromOffset(0, 70))
+	local plist = Make.list(pbody, UDim2.fromScale(1, 1))
 	local function renderPantry()
 		Make.clear(plist)
 		for i, s in State.Get("pantry") or {} do
@@ -118,13 +117,6 @@ function InventoryController.Start()
 				local row = Make.frame(plist, UDim2.new(1, -16, 0, 56), nil, T.card, 10)
 				local tags = if s.p and #s.p > 0 then table.concat(s.p, ", ") else ""
 				Make.text(row, `<b>{def.name}</b> x{s.n}  {Make.stars(s.q)}  <font color="#bfae91">{tags}</font>`, UDim2.new(0.48, 0, 0, 40), UDim2.fromOffset(12, 8), 22)
-				local x = 0.5
-				for _, pr in { "Salted", "Pickled", "Dried", "Smoked" } do
-					Make.button(row, pr, UDim2.new(0.08, -6, 0, 40), UDim2.new(x, 0, 0, 8), function()
-						Net.Send("PantryPreserve", s.uid, pr)
-					end)
-					x += 0.08
-				end
 			end
 		end
 	end

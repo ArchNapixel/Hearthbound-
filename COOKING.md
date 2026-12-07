@@ -4,6 +4,10 @@ This is the single reference for everything about cooking in Hearthbound. **Read
 
 Numbers below are as of 2026-12-05. A full dump of ingredients, dishes, spawning and matching code is in `docs/STATE_FOR_RECIPE_DESIGN.md`.
 
+> **Alpha, no seasoning:** the Taste button, the salt/sugar/vinegar/pepper cards, their market stock and Pantry preservation are off, and the flavour grade part is always full for dishes and near-misses (`Cook.evaluate`). Flavour still helps pick which dish was made. Seasoning notes below are post-alpha.
+>
+> **Alpha:** tier 1 only. `Dishes.list` holds tier 1 dishes (`Dishes.all` / `byId` keep the rest), Whisperwood, Riverbend and Old Grove are not dispatchable, only the tier 1 Library book is sold, and the Second Stove (Pan2) is commented out. Tier 2 and 3 notes below describe the full game.
+
 ## 1. Where things live
 
 | File | What it holds |
@@ -112,7 +116,6 @@ Cooking only works inside your own plot (`PlotService.InOwnPlot`). There's one k
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Pan1 | Pan | 290 | 28 | 0.09 | 18 | 4 | starter | −14, 31 |
 | Pot1 | Pot | 160 (water capped at 100) | 45 | 0.06 | 6 | 6 | starter | −6, 31 |
-| Pan2 | Pan | 290 | 28 | 0.09 | 18 | 4 | `second_stove` 600 g, rep 50 | 2, 31 |
 | Oven | Oven | 260 | 70 | 0.025 | 4 | 4 | `oven` 400 g, rep 0 | 10, 31 |
 | Fryer | Fryer | 200 | 50 | 0.12 | 22 | 3 | `fryer` 700 g, rep 80 | 18, 31 |
 | Smoker | Smoker | 130 | 80 | 0.02 | 3 | 4 | `smoker` 900 g, rep 120 | 26, 31 |
@@ -179,7 +182,7 @@ An item's method is whichever it spent the most time in (`Cook.dominantMethod`).
 | Part | Weight | Measures |
 | --- | --- | --- |
 | quality | 0.20 | Ingredient quality: `q/5`, ×0.75 if unwashed, ×0.5 if ungutted |
-| doneness | 0.30 | Match to the required stage (and crust), × `(0.7 + 0.3 × average consistency)` |
+| doneness | 0.30 | Match to the required stage (one stage off 0.65, two off 0.25, further 0, burnt 0.1) and crust, × `(0.7 + 0.3 × average consistency)` |
 | flavor | 0.30 | RMS similarity to the dish's flavour target |
 | texture | 0.10 | Cut consistency; ×0.7 stuck; minus oil soak (≤ 0.6) and dryness (≤ 0.5) |
 | temp | 0.10 | `Cook.tempScore`: 1 at the target, 0 at 25 °C too cold or 60 °C too hot (linear) |
@@ -230,7 +233,7 @@ Soups and stews flagged `restorative` shorten an injured adventurer's recovery w
 
 ## 9. Known gaps
 
-- **P6 (tavern day, customers, serving) is built but not yet tested in Studio.**
+- **P6 (customers, serving) is built but not yet tested in Studio.**
 - **Simplified for now:**
   - Wash, gut and grind are instant buttons (no mortar minigame).
   - Uneven cuts scale scores instead of simulating each piece.

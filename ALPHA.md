@@ -15,14 +15,30 @@ Stack: Rojo 7.4.4 (pinned to match the Studio plugin), Wally (ProfileStore), Lua
 
 ## 2. Alpha feature list
 
+### 2.0 Alpha scope (decided 2026-12-07)
+| In the alpha | Switched off (code and data kept) |
+|---|---|
+| Tier 1 only: Meadow Edge, 19 dishes, the first Library book | Whisperwood, Riverbend, Old Grove, tier 2 and 3 dishes and books |
+| Stoves: Pan, Pot; upgrades Oven, Fryer, Smoker | Second Stove (second pan) |
+| Cooking graded on doneness, texture, temperature, quality | Seasoning: Taste, salt/sugar/vinegar/pepper, preservation (post-alpha); flavour scores full marks for dishes and near-misses |
+
+**Removed for good** (not just for alpha): the tavern day. No prep or open phases; the tavern serves whenever it is claimed and has a menu.
+
+All of the 2026-12-07 changes pass the tests and are **untested in Studio**.
+
+Open questions for you:
+- The Smoker can still be bought (900g) but nothing in the alpha needs it. Switch it off?
+- Goblin Slinger, Sneak, Bomber and Shaman (level 10–14) spawn in Meadow Edge (level 1–8). Keep them?
+- Mother Briar (Meadow world boss) drops a tier 3 syrup no alpha dish uses. Change the drop?
+
 ### 2.1 Core and saving
 | Feature | Status |
 |---|---|
 | Emberhollow hub (square, Waygate, Guild Hall, Library, market stalls, Blacksmith building, 6 tavern plots) | ✅ (greybox and art redesign steps 1–6, checked by you 2026-12-06); step 7 townsfolk and night lights ⬜ |
 | Plot claiming, one tavern per player, released on leave | ✅ |
 | ProfileStore saving, session lock, migrations (schema v4), kick on lost session | ✅ |
-| Net layer: rate limits, arity and type checks, handlers in pcall | ✅ |
-| Studio-only debug tools (gold, items, day skip, spawn monster/customer, reset) | ✅ gated by `RunService:IsStudio()` |
+| Net layer: rate limits, arity and type checks, each handler isolated | ✅ |
+| Studio-only debug tools (gold, items, spawn monster/customer, reset) | ✅ gated by `RunService:IsStudio()` |
 
 ### 2.2 Cooking (66 ingredients, 66 dishes, 6 stations)
 Design: [docs/HEARTHBOUND_13](docs/HEARTHBOUND_13_Butchering_and_Easier_Cooking.md) (easier cooking; its hand butchering is post-alpha). Kitchen front end: [docs/COOKING_IMMERSIVE_PLAN.md](docs/COOKING_IMMERSIVE_PLAN.md) (phases 0 and 1 built; you played it 2026-12-07 and liked the simpler version). Earlier plan and progress: [docs/COOKING_IMPLEMENTATION_PLAN.md](docs/COOKING_IMPLEMENTATION_PLAN.md).
@@ -31,31 +47,31 @@ The Kitchen window is gone. At a station you press E, your avatar hides and the 
 
 | Feature | Status |
 |---|---|
-| Pantry, market (staples and cart), sell-back | ✅ |
-| Immersive kitchen: station focus, bottom bar (click an ingredient and it goes into the pot or pan), Off/Low/Medium/High heat buttons and 3D dial, doneness bars, Taste, Serve | ✅ played by you 2026-12-07, including the first-person camera and avatar hiding |
+| Pantry, market (staples and cart), sell-back | ✅; 🟡 seasonings and preserve buttons removed since |
+| Immersive kitchen: station focus, bottom bar (click an ingredient and it goes into the pot or pan), Off/Low/Medium/High heat buttons and 3D dial, doneness bars, Serve | ✅ played by you 2026-12-07, including the first-person camera and avatar hiding (Taste removed since) |
 | No chores: pan counts as oiled, pot fills with water and fryer with oil on the first item, pantry items arrive washed and gutted | ✅ tested by you |
 | Prep at the Cutting Board / Pantry: butcher (one click), grind, cut (rhythm minigame, now slower and forgiving: 3 to 8 taps, 0.8 to 1.2 s beat, 120 ms slack) | ✅ tested by you; still a button panel, not the immersive boards (plan phase 2 and 4) |
 | Heat physics: pan/pot temperature lag, boil plateau, browning, burning, smoke point, carryover, infusion | ✅ |
 | Cook speed x3 (`Config.CookSpeed`), so a pot dish takes minutes, not many | ✅ tested by you |
 | Tender folded into doneness (tough cuts stall at Medium until long moist heat; stays Done in a pot) | ✅ tested by you; Crisp Fried Rabbit now uses loin |
 | Doneness bar (six segments, no raw numbers) | ✅ seen in the panel |
-| Stations: Pan, Pot (starter); Pan 2, Oven, Fryer, Smoker (upgrades) | ✅ Pot tested; 🟡 Pan, upgrade stations (not confirmed) |
-| Preservation (salted, pickled, dried, smoked), flavour only | ✅ |
-| Serve at a stove (everything in it as one dish) or plate counter dishes at the Pass; grading F–S | ✅ graded dish reveal seen; scoring forgiveness (plan step 3) ⬜ |
+| Stations: Pan, Pot (starter); Oven, Fryer, Smoker (upgrades; Second Stove off for alpha) | ✅ Pot tested; 🟡 Pan, upgrade stations (not confirmed) |
+| Preservation (salted, pickled, dried, smoked), flavour only | ✅ built, off for alpha |
+| Serve at a stove (everything in it as one dish) or plate counter dishes at the Pass; grading F–S | ✅ graded dish reveal seen; 🟡 scoring forgiveness (plan step 3) |
 | Hidden recipe discovery, rustic variants, hints, Journal with clues | ✅; near-miss now needs the dish's main ingredient (no more "Plain Boiled Crayfish" without crayfish) ✅ |
-| Easier seasoning: Balanced threshold 1.0, two-gap taste text, free spoon (plan step 4) | ⬜ (Taste is free; seasoning is one tap per pinch) |
-| Journal remembers best seasoning (plan step 5) | ⬜ |
-| Library hint books (3 tiers) | ✅ |
-| Thornwood Vale ingredient set and 40 generated dishes | 🟡 |
+| Easier seasoning: Balanced threshold 1.0, two-gap taste text, free spoon (plan step 4) | ⬜ post-alpha |
+| Journal remembers best seasoning (plan step 5) | ⬜ post-alpha |
+| Library hint books (tier 1 only for alpha) | ✅; 🟡 single book since |
+| Thornwood Vale ingredient set and 40 generated dishes (only the tier 1 ones are on) | 🟡 |
 
-### 2.3 Tavern day (P6)
+### 2.3 Tavern (P6)
 | Feature | Status |
 |---|---|
-| 12-minute day (8 open, 4 prep), HUD day line | 🟡 |
+| Always open (no day cycle), HUD line, 12-minute payday | 🟡 |
 | 6 customer archetypes (farmer, guard, adventurer, merchant, noble, critic) | 🟡 |
 | Menu panel (up to 6 dishes, price 1×–4× base, overprice warnings) | 🟡 |
 | Pass panel: orders, patience, live dish cooling | 🟡 |
-| Ledger: reputation tiers, daily books, 6 upgrade purchases | 🟡 |
+| Ledger: reputation tiers, running books, 6 upgrade purchases | 🟡 |
 | Customer routing, speech bubbles, request clues | 🟡 |
 
 ### 2.4 Guild and adventurers (P4)
@@ -89,7 +105,7 @@ The Kitchen window is gone. At a station you press E, your avatar hides and the 
 ---
 
 ## 3. Known issues and risks
-1. Pantry remotes take an **index**, not a stack id; a stale client click can hit the wrong stack.
+1. Preservation and seasoning code is still on the server, only the buttons are gone.
 2. Kitchen state isn't persisted (untouched raw items return to pantry on leave, the rest is lost).
 3. Prep (butcher, grind, cut styles) is still a button panel at the Cutting Board; wash and gut no longer exist (auto), so the quality penalties for unwashed or ungutted food are unused code.
 4. Customers have no sitting pose; Shaman's heal and the bomber's bomb release have no animation.
@@ -99,7 +115,7 @@ The Kitchen window is gone. At a station you press E, your avatar hides and the 
 8. Mastery unlocks (batch cooking at 25, hired cook at 50, Signature Dish at 100) are tracked but do nothing.
 9. 16 Doc 14 monsters and trait numbers are placeholders from my own design (Doc 14 never supplied).
 10. 12 new Vale ingredients have no dishes yet.
-11. `PROGRESS_REPORT.md` is stale (ends 2026-12-05); this file supersedes its status tables.
+11. `PROGRESS_REPORT.md` is retired; this file is the only status.
 12. Monsters tick at 4 Hz and clients glide, so damage lands about 0.25 s after the windup.
 
 ---
@@ -108,16 +124,16 @@ The Kitchen window is gone. At a station you press E, your avatar hides and the 
 
 ### Phase A: Alpha gate (do first, in order)
 Goal: a build strangers can play for 30 minutes without hitting a wall.
-- [ ] **A1. Studio verification pass.** Run the README checklists for P6, Doc 15 monsters and goblins, and the hub/tavern redesigns. Fix every Output error. Tick the 🟡 rows above as they pass.
+- [x] **A1. Studio verification pass.** Confirmed good by you.
 - [ ] **A2. Import art.** Upload hub, tavern, interior and stations to `ServerStorage/Art/*`, fill ids in `Assets.luau`, tick `BLENDER_PRESET_LIST.md`. Mobs may stay greybox for alpha.
-- [ ] **A2b. Finish the cooking pass.** Plan steps 3 to 5 (scoring forgiveness, easier seasoning and taste text, Journal best seasoning), then play README steps 6 to 12 and the remaining 2.2 🟡 rows (Pan and upgrade stations, Vale dishes). Exit: one full loop buy → prep → cook → season → serve → Journal entry, every 2.2 row ✅.
-- [ ] **A3. First-10-minutes guide.** Short scripted hints: claim plot → cook first dish → serve → hire → dispatch. Skippable.
+- [ ] **A2b. Finish the cooking pass.** Step 3 (scoring forgiveness) is built: one doneness stage off now scores 0.65, two off 0.25; its flavour half waits for seasoning. Left: play README steps 6 to 12 and the remaining 2.2 🟡 rows (Pan and upgrade stations, tier 1 Vale dishes). Exit: one full loop buy → prep → cook → serve → Journal entry, every 2.2 row ✅.
+- [ ] **A3. First-10-minutes guide.** 🟡 Built (`GuideController`): claim → cook → serve → hire → dispatch, with a Skip button. Check it in Studio.
 - [ ] **A4. Minimum audio.** Sizzle, Boil, Chop, GradeStamp, Discovery, Coins (ids must be owned or free).
-- [ ] **A5. Fix risk #1** (stack ids on pantry remotes).
+- [x] **A5. Stack ids on pantry remotes.** The remotes already take a stack uid.
 - [ ] **A6. Balance sanity pass.** Gold sources vs sinks, XP curve, gather rates, customer prices; one 30-minute playthrough with notes.
-- [ ] **A7. Exploit pass.** Re-check every non-debug remote for server-side range, ownership and cost validation; verify debug remotes never register outside Studio.
-- [ ] **A8. Feedback channel.** A link or in-game note on where to report bugs; basic server-side error logging.
-- [ ] **A9. Refresh docs.** Fold this file's status into PROGRESS_REPORT or retire the latter.
+- [x] **A7. Exploit pass.** Non-debug remotes reviewed; fixed one hole (`Dispatch` could pack more rations than the limit). Debug handlers only register in Studio. Not load- or exploit-tested live.
+- [ ] **A8. Feedback channel.** 🟡 Join message points testers to the game page; remote handler errors now reach the Creator Dashboard error report. **You:** add the report link on the game page.
+- [x] **A9. Refresh docs.** PROGRESS_REPORT retired; this file is the status.
 
 ### Phase B: Alpha polish (after first tester feedback)
 - [ ] Mobile and gamepad UX pass (UI scale, tap targets, kitchen layout).
@@ -128,6 +144,8 @@ Goal: a build strangers can play for 30 minutes without hitting a wall.
 - [ ] Icons for HUD and Journal; townsfolk and night lights (hub step 7).
 
 ### Phase C: Beta features (original spec)
+- [ ] **Turn tier 2 and 3 back on** (zones, dishes, Library books, Second Stove).
+- [ ] **Seasoning:** Taste, condiments, preservation, flavour grading, plan steps 4 and 5, and the seasoning hints removed from tier 1 dishes.
 - [ ] **P9a Blacksmith crafting** (gear from materials).
 - [ ] **Immersive kitchen phases 2 to 5** ([plan](docs/COOKING_IMMERSIVE_PLAN.md)): cutting board and plating at the Pass as 3D interactions, the other stations, remove the leftover button panels, mobile/gamepad pass, props in `BLENDER_PRESET_LIST.md` (`Stations.StoveDial` listed so far).
 - [ ] **Hand butchering and Butchering skill, byproducts, chefs** (HEARTHBOUND_13 §1, 2, 6; the 4-stage board needs a save migration to v5).

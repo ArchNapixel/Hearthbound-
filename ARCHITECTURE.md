@@ -51,7 +51,7 @@ src/
       GuildService           recruit board, hiring, roster/party, stats, perks, equipment, Quartermaster, bench upkeep, Blacksmith stub prompt
       ExpeditionService      dispatch, pawns (4 Hz sim + Field snapshots), gathering/combat FSM, cached pathfinding, needs/rations,
                              map commands, revive/knockout/wipe, scouting, Return Scroll, combat-log linger, loot deposit, teleports
-      TavernService          tavern day clock (prep/open), customers (4 Hz, Diners snapshot), serving, menu/prices, upgrades, wages at closing
+      TavernService          payday timer, customers (4 Hz, Diners snapshot), serving, menu/prices, upgrades, wages
       MonsterService         monsters (spawn near parties, aggro/leash AI, damage), Lost Packs, client model templates (FieldModels)
       DebugService           Studio-only debug remotes
   client/                    -> StarterPlayerScripts.Client
@@ -85,7 +85,7 @@ Planned services/controllers (later phases): PvPService (P7), OfflineService (P8
 ## Schemas
 
 See `src/shared/Types.luau` for the authoritative definitions:
-`IngredientDef`, `DishArchetype` (+ `DishComponentReq`), `StationDef`, `IngredientStack`, `DishItem`, `JournalEntry`, `Adventurer`, `Gear`, `PartyExpedition`, `CustomerDef`, `TavernData`, `DaySummary`, `PlayerProfile`.
+`IngredientDef`, `DishArchetype` (+ `DishComponentReq`), `StationDef`, `IngredientStack`, `DishItem`, `JournalEntry`, `Adventurer`, `Gear`, `PartyExpedition`, `CustomerDef`, `TavernData`, `Books`, `PlayerProfile`.
 Profile migrations live in `src/server/Data/Migrations.luau` (`Steps[n]` upgrades v(n-1) to vn; current version 4). `DataService` runs `Reconcile()` then the migrations.
 
 ## Remote contract (implemented)
@@ -136,7 +136,7 @@ Profile migrations live in `src/server/Data/Migrations.luau` (`Steps[n]` upgrade
 | Recall | C→S | – | 1 |
 | MapCommand | C→S | kind ("move" x z · "gather" nodeId · "focus" · "stance" · "retreat" · "recall"), text?, x?, z? | 4 |
 | UseReturnScroll | C→S | – | 1 |
-| DebugGold / DebugGive / DebugUnlockAll / DebugJournal / DebugReset / DebugRecruits / DebugAdvXP / DebugMonster / DebugPartyHp / DebugInjure / DebugConsumable / DebugDay / DebugCustomer / DebugReputation | C→S | Studio only (rejected elsewhere) | 1–8 |
+| DebugGold / DebugGive / DebugUnlockAll / DebugJournal / DebugReset / DebugRecruits / DebugAdvXP / DebugMonster / DebugPartyHp / DebugInjure / DebugConsumable / DebugCustomer / DebugReputation | C→S | Studio only (rejected elsewhere) | 1–8 |
 
 Planned (added with their phase): `LootPack` (P7); `ExpeditionReport` S→C (P8); `CraftGear` (P9).
 
@@ -166,9 +166,9 @@ Planned (added with their phase): `LootPack` (P7); `ExpeditionReport` S→C (P8)
 
 Pawns and monsters are plain server tables simulated at 4 Hz (`ExpeditionService` loop, which also drives `MonsterService.Tick`). Each tick one `Field` snapshot goes to every client; `FieldController` clones `ReplicatedStorage.FieldModels.<Pawn|monsterId>` and interpolates each entity from its drawn position to the new one over 0.25 s. There are no server-side pawn or monster Instances, so nothing writes a CFrame per frame.
 
-## Tavern day (P6, src/shared/Tavern/Tavern.luau)
+## Tavern (P6, src/shared/Tavern/Tavern.luau)
 
-- **Day clock:** 4 min prep (menu and prices can change), then 8 min open. Each player's clock (`profile.tavern.clock`) advances only while they are online. At closing: wages (`GuildService.PayWages`), `tavern.last` = today's books, day + 1.
+- **Always open:** no day cycle. Customers arrive while the owner has a plot and a menu; menu and prices can change any time. Every `Tavern.PAYDAY` (12 min online) wages are paid (`GuildService.PayWages`). `tavern.books` holds running totals.
 - **Plate cooling:** Newton cooling from `servedTemp` at `platedAt`, τ = 480 s, computed from timestamps. Customers score it with the shared `Cook.tempScore`.
 - **Ordering:** weighted pick by appeal = cosine flavor match × tier weight × expected grade × price score, only offers within the rolled budget. Some archetypes instead ask for an undiscovered dish in vague words (a Journal clue); any dish sharing its strongest flavor and the named category fulfils it.
 - **Satisfaction:** quality 40%, flavor preference 20%, temperature 15%, wait 10%, price 15%, + 0.25 for a fulfilled request. Price costs nothing up to 1.0× fair value and reaches 0 at 1.6×.
@@ -206,7 +206,7 @@ Pawns and monsters are plain server tables simulated at 4 Hz (`ExpeditionService
 | Step 0 prep (asset registry, 4 Hz pawn networking, in-place Party panel) | Verified in Studio |
 | P5 Overview Map, commands, monsters, combat, injuries, Lost Packs | Verified in Studio |
 | Step 0 fixes (Return Scroll channel, water-avoiding routes) | Built, needs Studio test |
-| P6 Customers, tavern day, menu, Pass, Ledger, reputation, upgrades | Built, needs Studio test |
+| P6 Customers, menu, Pass, Ledger, reputation, upgrades | Built, needs Studio test |
 | P7–P10 | Not started |
 
 Already in place for later phases: oven, fryer and smoker simulation (they unlock with the P6 upgrades), preservation, mastery tracking, and the sizzle/steam/smoke/browning visuals.

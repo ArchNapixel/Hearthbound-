@@ -85,7 +85,7 @@ function GuildController.Start()
 		Make.clear(content)
 		local board = State.Get("recruits")
 		local roster = State.Get("roster") or {}
-		Make.text(content, `Roster {#roster}/8. Recruits start at level 1 with their class kit. Wages are paid each tavern day (12 min online).`, UDim2.new(1, 0, 0, 36), nil, 22, T.dim)
+		Make.text(content, `Roster {#roster}/8. Recruits start at level 1 with their class kit. Wages are paid every 12 minutes online.`, UDim2.new(1, 0, 0, 36), nil, 22, T.dim)
 		local grid = Make.grid(content, UDim2.new(1, 0, 1, -44), UDim2.fromOffset(0, 44), Vector2.new(380, 420))
 		for _, c in (board and board.list or {}) :: { any } do
 			local a = c.adv
@@ -105,7 +105,7 @@ function GuildController.Start()
 				end
 			end
 			Make.text(card, table.concat(descs, " "), UDim2.new(1, -24, 0, 80), UDim2.fromOffset(12, 228), 17, T.dim)
-			Make.text(card, `Hire {c.fee}g · wage {a.wage}g/day`, UDim2.new(1, -24, 0, 30), UDim2.fromOffset(12, 310), 22, T.gold, T.bold)
+			Make.text(card, `Hire {c.fee}g · wage {a.wage}g`, UDim2.new(1, -24, 0, 30), UDim2.fromOffset(12, 310), 22, T.gold, T.bold)
 			if c.hired then
 				Make.text(card, "Hired", UDim2.new(1, -24, 0, 60), UDim2.fromOffset(12, 346), 26, T.good, T.bold)
 			else
@@ -270,7 +270,7 @@ function GuildController.Start()
 		end
 		xpUpdate()
 		table.insert(dyn, xpUpdate)
-		Make.text(head, `Wage {a.wage}g/day` .. (if busy then "  ·  <font color=\"#ffcd5a\">on expedition</font>" else ""), UDim2.new(0.6, 0, 0, 28), UDim2.fromOffset(12, 74), 20, T.dim)
+		Make.text(head, `Wage {a.wage}g` .. (if busy then "  ·  <font color=\"#ffcd5a\">on expedition</font>" else ""), UDim2.new(0.6, 0, 0, 28), UDim2.fromOffset(12, 74), 20, T.dim)
 		local inParty = table.find(party, a.id) ~= nil
 		Make.button(head, if inParty then "In party ✓" else "Benched", UDim2.fromOffset(200, 56), UDim2.new(1, -440, 0, 84), function()
 			Net.Send("PartySet", a.id, not inParty)

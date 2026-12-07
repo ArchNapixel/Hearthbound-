@@ -30,15 +30,14 @@ local function template(): PlayerProfile
 		dishes = {},
 		journal = {},
 		hints = {},
-		-- day/clock/today/last were added in P6; Reconcile fills them into older profiles.
+		-- day/clock/books: Reconcile fills them into older profiles.
 		tavern = {
 			upgrades = {},
 			prices = {},
 			menu = {},
 			day = 1,
 			clock = 0,
-			today = { day = 1, sales = 0, tips = 0, wages = 0, rep = 0, served = 0, lost = 0 },
-			last = { day = 0, sales = 0, tips = 0, wages = 0, rep = 0, served = 0, lost = 0 },
+			books = { sales = 0, tips = 0, wages = 0, rep = 0, served = 0, lost = 0 },
 		},
 		roster = {},
 		party = {},
@@ -71,6 +70,9 @@ local HOLD_MAX = 45 -- seconds a held session may outlive its player
 local Replicated: { [string]: (PlayerProfile) -> any } = {
 	gold = function(d)
 		return d.gold
+	end,
+	cookCount = function(d)
+		return d.cookCount
 	end,
 	reputation = function(d)
 		return d.reputation

@@ -1,5 +1,7 @@
 # Hearthbound: Progress Report (handoff)
 
+> **Retired.** Out of date; [ALPHA.md](ALPHA.md) is the current status and roadmap.
+
 **Date:** 2026-12-04
 **Covers:** the original 10-phase spec prompt (P1–P10)
 **Companion docs in the repo:** `ARCHITECTURE.md` (design and contracts) and `README.md` (setup and the Studio test checklist)

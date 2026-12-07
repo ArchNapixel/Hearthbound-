@@ -2,7 +2,7 @@
 -- Guild Hall: recruit board (4 candidates, 20-min refresh, seeded per player), hiring, roster (max 8),
 -- the single active party (max 4), stat points, perks, equipment, the starter-gear Quartermaster,
 -- bench upkeep (stamina/morale/hunger recovery, quitting at 0 morale), and wages, which
--- TavernService charges at the end of each tavern day (PayWages).
+-- TavernService charges every payday (PayWages).
 -- Injuries (P5): injuredUntil is a timestamp; benching rescales the remaining time (faster
 -- recovery) and a restorative dish (soups/stews) cuts it by a grade-based share.
 
@@ -189,7 +189,7 @@ local function upkeep(player: Player, data: Profile)
 	end
 end
 
--- Day-end wages (called by TavernService when a tavern day ends). Unpaid adventurers lose 20
+-- Payday wages (called by TavernService). Unpaid adventurers lose 20
 -- morale. Returns the gold paid.
 function GuildService.PayWages(player: Player, data: Profile, day: number): number
 	local paid = 0
@@ -251,7 +251,7 @@ function GuildService.Init()
 				a.equipment[if slotName == "Accessory" then "Accessory1" else slotName] = g.uid
 			end
 		end
-		a.lastPaidDay = data.tavern.day - 1 -- first wage at the end of today
+		a.lastPaidDay = data.tavern.day - 1 -- first wage at the next payday
 		table.insert(data.roster, a)
 		if #data.party < MAX_PARTY and not data.expedition then
 			table.insert(data.party, a.id)

@@ -157,15 +157,6 @@ function KitchenController.Start()
 		refresh()
 	end
 
-	local function taste(id: string)
-		task.spawn(function()
-			local text = Net.Invoke("KitchenTaste", id)
-			if text then
-				UI.Toast("Taste: " .. text, "info")
-			end
-		end)
-	end
-
 	local function panelButton(label: string, fn: () -> (), color: Color3?, w: number?)
 		local b = Make.button(btnRow, label, UDim2.fromOffset(w or 180, 64), nil, fn, color)
 		b.TextSize = 28
@@ -251,13 +242,6 @@ function KitchenController.Start()
 					extra(def, "KitchenFill")
 				elseif def.fat and (v.kind == "Pan" or v.kind == "Pot") then
 					extra(def, "KitchenFat")
-				elseif def.pinchFlavor and not def.fat and not def.liquid then
-					local n = pinches[def.id]
-					if n and n > 0 then
-						card(def.name, `{n} left · tap to add`, Color3.fromRGB(95, 75, 55), function()
-							Net.Send("KitchenSeason", v.id, def.id)
-						end)
-					end
 				end
 			end
 			if v.kind == "Smoker" then
@@ -332,9 +316,6 @@ function KitchenController.Start()
 			renderRows(stoveItems(f.id), function(c)
 				Net.Send("KitchenMove", c.id, "Counter") -- take it out
 			end)
-			panelButton("Taste", function()
-				taste(f.id)
-			end, T.buttonAlt, 120)
 			panelButton("Serve", function()
 				Net.Send("KitchenPlate", { f.id })
 			end, Color3.fromRGB(70, 140, 70), 130)

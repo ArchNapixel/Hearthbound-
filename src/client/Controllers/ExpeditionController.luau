@@ -68,7 +68,7 @@ function ExpeditionController.Start()
 		for i, z in Zones.list do
 			local label = `{z.name}\nT{z.tier} · Lv {z.levels[1]}-{z.levels[2]}` .. (if z.safe then " · safe" else "")
 			if not z.dispatchable then
-				label = `{z.name}\nTier 3 - opens in P9`
+				label = `{z.name}\nTier {z.tier} - coming later`
 			end
 			local b = Make.button(zr, label, UDim2.fromOffset(330, 90), UDim2.fromOffset(12 + (i - 1) * 342, 46), function()
 				if z.dispatchable then

@@ -575,7 +575,7 @@ local function stageScore(want: string?, got: string): number
 		return 1
 	end
 	local d = math.abs(Cook.stageIndex(want) - Cook.stageIndex(got))
-	return ({ 1, 0.55, 0.2 })[d + 1] or 0
+	return ({ 1, 0.65, 0.25 })[d + 1] or 0
 end
 
 export type Match = {
@@ -646,7 +646,7 @@ function Cook.match(dish: DishDef, plated: { Plated }, dishFlavor: Flavor): Matc
 	local fs = Cook.flavorSim(dishFlavor, dish.flavor)
 	local don = if donN > 0 then donSum / donN else 0
 	if worstGap == "" then
-		worstGap = string.lower(Cook.tasteText(dishFlavor, dish.flavor))
+		worstGap = "something was slightly off." -- alpha: no taste feedback
 	end
 	return {
 		dish = dish,
@@ -772,7 +772,7 @@ function Cook.evaluate(dishes: { DishDef }, plated: { Plated }): Result
 		end
 		-- Uneven cuts cook unevenly: consistency scales doneness accuracy.
 		parts.doneness = m.doneness * (0.7 + 0.3 * consSum / n)
-		parts.flavor = m.flavorSim
+		parts.flavor = 1 -- alpha: seasoning is post-alpha, so flavour is not graded (was m.flavorSim)
 		parts.temp = Cook.tempScore(plateTemp, m.dish.serveTemp)
 	else
 		local ok = 0

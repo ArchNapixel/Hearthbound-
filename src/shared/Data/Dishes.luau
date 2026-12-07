@@ -32,7 +32,7 @@ local list: { Dish } = {
 		id = "seared_rabbit", name = "Seared Rabbit Loin", tier = 1, rusticName = "Pan-Burnt Rabbit",
 		components = { { ingredient = "rabbit_loin", method = "Sear", doneness = "Medium", crust = 0.8 } },
 		flavor = { salty = 4, umami = 5, fat = 3, aroma = 3 }, serveTemp = 60, basePrice = 30,
-		hints = { "Rabbit loin loves a screaming hot pan.", "Pull it while the middle is still blushing pink.", "Butter to finish, and a little pepper." },
+		hints = { "Rabbit loin loves a screaming hot pan.", "Pull it while the middle is still blushing pink.", "Butter to finish." },
 	},
 	{
 		id = "root_stew", name = "Hearty Root Stew", tier = 1, rusticName = "Watery Root Soup",
@@ -44,13 +44,13 @@ local list: { Dish } = {
 			{ category = "Liquid", method = "Simmer" },
 		},
 		flavor = { salty = 5, umami = 3, sweet = 3, aroma = 3, fat = 1.5 }, serveTemp = 70, basePrice = 26,
-		hints = { "Two kinds of root and an onion, gently bubbling.", "Never a hard boil - a lazy simmer.", "Salt the water early; roots drink it in." },
+		hints = { "Two kinds of root and an onion, gently bubbling.", "Never a hard boil - a lazy simmer.", "Give the roots plenty of time." },
 	},
 	{
 		id = "fried_egg", name = "Sunny Fried Egg", tier = 1, rusticName = "Rubbery Egg",
 		components = { { category = "Egg", method = "Saute", doneness = "Medium" } },
 		flavor = { salty = 3, fat = 5, umami = 3 }, serveTemp = 60, basePrice = 14,
-		hints = { "An egg in a buttered pan - not too hot.", "Take it off when the yolk still trembles.", "A pinch of salt and pepper." },
+		hints = { "An egg in a buttered pan - not too hot.", "Take it off when the yolk still trembles.", "One egg is all it takes." },
 	},
 	{
 		id = "herb_potatoes", name = "Buttered Herb Potatoes", tier = 1, rusticName = "Plain Boiled Potatoes",
@@ -60,7 +60,7 @@ local list: { Dish } = {
 			{ category = "Liquid", method = "Boil" },
 		},
 		flavor = { salty = 4, fat = 4, aroma = 4, umami = 1, sweet = 1 }, serveTemp = 65, basePrice = 20,
-		hints = { "Potatoes in a rolling, salted boil.", "Diced small they cook evenly.", "Butter and fresh herbs, stirred in after cooking." },
+		hints = { "Potatoes in a rolling boil.", "Diced small they cook evenly.", "Butter and fresh herbs, stirred in after cooking." },
 	},
 	{
 		id = "rabbit_stew", name = "Rabbit & Root Stew", tier = 1, rusticName = "Chewy Rabbit Stew",
@@ -72,7 +72,7 @@ local list: { Dish } = {
 			{ category = "Liquid", method = "Simmer" },
 		},
 		flavor = { salty = 5, umami = 6, fat = 2.5, aroma = 3, sweet = 2 }, serveTemp = 70, basePrice = 40,
-		hints = { "Legs are tough - they need a long, gentle simmer.", "Chunks, not mince.", "Thyme in the pot, salt in the water." },
+		hints = { "Legs are tough - they need a long, gentle simmer.", "Chunks, not mince.", "Thyme in the pot." },
 	},
 	{
 		id = "garlic_rabbit", name = "Garlic Rabbit Saute", tier = 1, rusticName = "Bitter Garlic Rabbit",
@@ -81,7 +81,7 @@ local list: { Dish } = {
 			{ ingredient = "wild_garlic", method = "Saute", doneness = "Done" },
 		},
 		flavor = { salty = 4, umami = 5, aroma = 6, fat = 3, heat = 1.5 }, serveTemp = 60, basePrice = 34,
-		hints = { "Sliced rabbit and wild garlic in one pan.", "Garlic burns in moments - add it late.", "Pepper wakes it up." },
+		hints = { "Sliced rabbit and wild garlic in one pan.", "Garlic burns in moments - add it late.", "Slice it so it cooks fast." },
 	},
 	{
 		id = "bramble_compote", name = "Bramble Compote", tier = 1, rusticName = "Sour Berry Mash",
@@ -100,7 +100,7 @@ local list: { Dish } = {
 			{ category = "Grain", method = "Bake", doneness = "Done", crust = 0.6 },
 		},
 		flavor = { sweet = 6, sour = 2, fat = 4, aroma = 3 }, serveTemp = 55, basePrice = 30,
-		hints = { "Apples and flour in the oven.", "Golden on top, soft underneath.", "Butter and sugar make the crumb." },
+		hints = { "Apples and flour in the oven.", "Golden on top, soft underneath.", "Butter makes the crumb." },
 	},
 	{
 		id = "meadow_salad", name = "Meadow Salad", tier = 1, rusticName = "Bowl of Leaves",
@@ -119,7 +119,7 @@ local list: { Dish } = {
 			{ category = "Grain", method = "Fry" },
 		},
 		flavor = { salty = 4, fat = 6, umami = 4, aroma = 2 }, serveTemp = 60, basePrice = 38,
-		hints = { "Floured rabbit in deep oil.", "Hot oil - don't crowd the fryer.", "Salt the moment it comes out." },
+		hints = { "Floured rabbit in deep oil.", "Hot oil - don't crowd the fryer.", "Lift it out once the coating is golden." },
 	},
 	-- ================= Tier 2 =================
 	{
@@ -683,4 +683,12 @@ for _, d in list do
 	byId[d.id] = d
 end
 
-return { list = list, byId = byId }
+-- Alpha: only tier 1 can be cooked, hinted or requested. byId keeps every dish so old saves still resolve.
+local alpha: { Dish } = {}
+for _, d in list do
+	if d.tier <= 1 then
+		table.insert(alpha, d)
+	end
+end
+
+return { list = alpha, byId = byId, all = list }

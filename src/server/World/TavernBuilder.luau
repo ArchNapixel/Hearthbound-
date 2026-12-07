@@ -336,7 +336,7 @@ function TavernBuilder.build(parent: Instance, plotCf: CFrame, ownerName: string
 	station(stations, at(26, 1, -24), "ScryingTable", Vector3.new(8, 4, 8), Color3.fromRGB(70, 80, 140), Enum.Material.Slate)
 	station(stations, at(-32, 1, -20), "Ledger", Vector3.new(4, 4, 3), DARK, Enum.Material.Wood)
 	-- Menu board against the front wall right of the door, its Front face turned into the room (toward
-	-- +Z) so people inside can read it; TavernService writes today's menu on the Front face. Kept 2.5
+	-- +Z) so people inside can read it; TavernService writes the menu on the Front face. Kept 2.5
 	-- studs in front of the customers' aisle (z -31).
 	station(stations, at(13, 1, -34) * CFrame.Angles(0, math.pi, 0), "MenuBoard", Vector3.new(10, 8, 1), Color3.fromRGB(45, 40, 35), Enum.Material.Slate, "Props.MenuBoard")
 

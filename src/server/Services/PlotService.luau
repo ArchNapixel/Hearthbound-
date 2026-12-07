@@ -104,6 +104,7 @@ local function claim(player: Player, plot: Plot)
 	end
 	plot.owner = player
 	byPlayer[player] = plot
+	player:SetAttribute("HasPlot", true)
 	plot.prompt.Enabled = false
 	plot.signLabel.Text = player.DisplayName .. "'s Tavern"
 	PlotService.Rebuild(player)

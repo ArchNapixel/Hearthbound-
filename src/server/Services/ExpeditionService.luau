@@ -1152,7 +1152,7 @@ local function dispatch(player: Player, zoneId: string, focus: string, rationUid
 		return
 	end
 	if not zone.dispatchable then
-		notify(player, `{zone.name} is too dangerous for now (Tier 3 opens in Phase 9).`, "bad")
+		notify(player, `{zone.name} is closed for the alpha.`, "bad")
 		return
 	end
 	if #data.party == 0 then
@@ -1174,13 +1174,13 @@ local function dispatch(player: Player, zoneId: string, focus: string, rationUid
 			table.insert(members, a)
 		end
 	end
-	if #members == 0 or #rationUids > MAX_RATIONS then
+	if #members == 0 then
 		return
 	end
 	-- Pack rations (dishes leave the dish list while out; uneaten ones come back).
 	local rations: { Types.DishItem } = {}
 	for _, uid in rationUids do
-		if type(uid) == "string" then
+		if type(uid) == "string" and #rations < MAX_RATIONS then
 			for i, d in data.dishes do
 				if d.uid == uid then
 					table.insert(rations, table.remove(data.dishes, i) :: Types.DishItem)

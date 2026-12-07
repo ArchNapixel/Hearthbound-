@@ -1,8 +1,8 @@
 --!strict
--- The tavern day UI (P6): HUD day line, Menu panel (Menu Board), Pass panel (serve orders) and
+-- The tavern UI (P6): HUD line, Menu panel (Menu Board), Pass panel (serve orders) and
 -- Ledger panel (books, reputation tiers, upgrades). The server opens them through OpenPanel
 -- ("Menu" / "Pass" / "Ledger") and streams TavernState to the owner at 1 Hz. Every button is an
--- intent; TavernService re-checks phase, ownership, gold and reputation.
+-- intent; TavernService re-checks ownership, gold and reputation.
 -- The Pass rebuilds only when its order keys or the dish uids change. Between rebuilds the
 -- patience bars and live plate temperatures (Tavern.dishTemp, server clock) refresh in place.
 
@@ -24,11 +24,6 @@ local MAX_MENU = 6 -- same cap as TavernService (the server enforces it)
 local MAX_PRICE_MULT = 4
 
 local TavernController = {}
-
-local function clock(seconds: number): string
-	seconds = math.max(0, math.floor(seconds))
-	return string.format("%d:%02d", seconds // 60, seconds % 60)
-end
 
 local function tempColor(temp: number, ideal: number): Color3
 	local s = Cook.tempScore(temp, ideal)
@@ -60,24 +55,20 @@ function TavernController.Start()
 	local st: any = nil -- last TavernState
 	local stAt = 0 -- os.clock() when it arrived (for local countdowns)
 
-	-- ===================== HUD day line =====================
+	-- ===================== HUD line =====================
 	local hud = Make.frame(UI.Layer, UDim2.fromOffset(480, 50), UDim2.fromOffset(360, 70), T.bg, 12)
 	hud.BackgroundTransparency = 0.25
 	hud.Visible = false
 	local hudL = Make.text(hud, "", UDim2.new(1, -24, 1, 0), UDim2.fromOffset(12, 0), 24)
 
 	local function refreshHud()
-		if not st then
+		if not st or not st.hasPlot then
+			hud.Visible = false
 			return
 		end
 		hud.Visible = true
-		local left = st.left - (os.clock() - stAt)
-		if st.phase == "Prep" then
-			hudL.Text = `<b>Day {st.day}</b> · <font color="#bfae91">Prep</font> · opens in {clock(left)}`
-		else
-			local n = #st.orders
-			hudL.Text = `<b>Day {st.day}</b> · <font color="#8fd47a">Open</font> · closes in {clock(left)}` .. (if n > 0 then ` · <font color="#ffcd5a">{n} order{if n == 1 then "" else "s"}</font>` else "")
-		end
+		local n = #st.orders
+		hudL.Text = `<b>{st.tier}</b> · <font color="#8fd47a">Open</font>` .. (if n > 0 then ` · <font color="#ffcd5a">{n} order{if n == 1 then "" else "s"}</font>` else "")
 	end
 
 	-- ===================== Menu panel =====================
@@ -85,27 +76,15 @@ function TavernController.Start()
 	local mwindow = mbody.Parent :: Frame
 	local notice = Make.text(mbody, "", UDim2.new(1, 0, 0, 40), nil, 22, T.dim)
 	local mlist = Make.list(mbody, UDim2.new(1, 0, 1, -50), UDim2.fromOffset(0, 50), false, 8)
-	local lastPhase = ""
-
-	local function refreshNotice()
-		if not st then
-			notice.Text = ""
-		elseif st.phase == "Prep" then
-			notice.Text = `Prep: choose up to {MAX_MENU} dishes and set their prices. Doors open in {clock(st.left - (os.clock() - stAt))}.`
-		else
-			notice.Text = "<font color=\"#e6806e\">Doors are open: the menu and prices are locked until the next prep.</font>"
-		end
-	end
+	notice.Text = `Choose up to {MAX_MENU} dishes and set their prices.`
 
 	local function renderMenu()
 		Make.clear(mlist)
-		refreshNotice()
 		local tv = State.Get("tavern")
 		local journal = State.Get("journal") or {}
 		if not tv then
 			return
 		end
-		local prep = st == nil or st.phase == "Prep"
 		local menu: { string } = tv.menu or {}
 		local order = 0
 		for _, dish in Dishes.list do
@@ -121,36 +100,31 @@ function TavernController.Start()
 				local priceNote = if ratio > Tavern.OVERPRICE_REP then ` <font color="#e65f50">(overpriced: costs reputation)</font>` elseif ratio > Tavern.OVERPRICE_FREE then ` <font color="#ffcd5a">(above fair)</font>` else ""
 				Make.text(row, `Fair ~{fair}g · stock {count}` .. (if grade then ` (best {grade})` else " (cook some!)") .. priceNote, UDim2.new(0.45, 0, 0, 30), UDim2.fromOffset(14, 52), 18, T.dim)
 				local x0 = 0.45
-				if prep then
-					local function priceBtn(label: string, delta: number, i: number)
-						local b = Make.button(row, label, UDim2.fromOffset(66, 56), UDim2.new(x0, (i - 1) * 74, 0, 20), function()
-							Net.Send("PriceSet", dish.id, math.clamp(price + delta, 1, dish.basePrice * MAX_PRICE_MULT))
-						end, T.buttonAlt)
-						b.TextSize = 22
-					end
-					priceBtn("−5", -5, 1)
-					priceBtn("−1", -1, 2)
-					local pl = Make.text(row, `<b>{price}g</b>`, UDim2.fromOffset(110, 56), UDim2.new(x0, 2 * 74, 0, 20), 28, T.gold)
-					pl.TextXAlignment = Enum.TextXAlignment.Center
-					priceBtn("+1", 1, 4.5)
-					priceBtn("+5", 5, 5.5)
-					Make.button(row, if on then "On menu ✓" else "Add", UDim2.fromOffset(190, 56), UDim2.new(1, -204, 0, 20), function()
-						local nextMenu = table.clone(menu)
-						local i = table.find(nextMenu, dish.id)
-						if i then
-							table.remove(nextMenu, i)
-						elseif #nextMenu >= MAX_MENU then
-							UI.Toast(`At most {MAX_MENU} dishes on the menu. Remove one first.`, "bad")
-							return
-						else
-							table.insert(nextMenu, dish.id)
-						end
-						Net.Send("MenuSet", nextMenu)
-					end, if on then Color3.fromRGB(70, 140, 70) else T.button)
-				else
-					local pl = Make.text(row, `<b>{price}g</b>` .. (if on then "  · on today's menu" else ""), UDim2.new(0.5, -20, 0, 56), UDim2.new(x0, 0, 0, 20), 26, if on then T.gold else T.dim)
-					pl.TextXAlignment = Enum.TextXAlignment.Right
+				local function priceBtn(label: string, delta: number, i: number)
+					local b = Make.button(row, label, UDim2.fromOffset(66, 56), UDim2.new(x0, (i - 1) * 74, 0, 20), function()
+						Net.Send("PriceSet", dish.id, math.clamp(price + delta, 1, dish.basePrice * MAX_PRICE_MULT))
+					end, T.buttonAlt)
+					b.TextSize = 22
 				end
+				priceBtn("−5", -5, 1)
+				priceBtn("−1", -1, 2)
+				local pl = Make.text(row, `<b>{price}g</b>`, UDim2.fromOffset(110, 56), UDim2.new(x0, 2 * 74, 0, 20), 28, T.gold)
+				pl.TextXAlignment = Enum.TextXAlignment.Center
+				priceBtn("+1", 1, 4.5)
+				priceBtn("+5", 5, 5.5)
+				Make.button(row, if on then "On menu ✓" else "Add", UDim2.fromOffset(190, 56), UDim2.new(1, -204, 0, 20), function()
+					local nextMenu = table.clone(menu)
+					local i = table.find(nextMenu, dish.id)
+					if i then
+						table.remove(nextMenu, i)
+					elseif #nextMenu >= MAX_MENU then
+						UI.Toast(`At most {MAX_MENU} dishes on the menu. Remove one first.`, "bad")
+						return
+					else
+						table.insert(nextMenu, dish.id)
+					end
+					Net.Send("MenuSet", nextMenu)
+				end, if on then Color3.fromRGB(70, 140, 70) else T.button)
 			end
 		end
 		if order == 0 then
@@ -186,7 +160,6 @@ function TavernController.Start()
 		if #orders == 0 then
 			local why = if not st then ""
 				elseif not st.hasPlot then " Claim a plot to open a tavern."
-				elseif st.phase == "Prep" then " The doors open after prep."
 				else " Customers order once they are seated."
 			Make.text(plist, "No orders waiting." .. why, UDim2.new(1, -14, 0, 60), nil, 24, T.dim)
 			return
@@ -290,9 +263,8 @@ function TavernController.Start()
 		local r = section(`Reputation {rep} · {tier.name}`, 90, 1)
 		Make.text(r, if nextTier then `{nextTier.rep - rep} more reputation to reach {nextTier.name}.` else "The highest tier. Keep the critics happy.", UDim2.new(1, -24, 0, 30), UDim2.fromOffset(12, 44), 20, T.dim)
 
-		local b = section("Books", 190, 2)
-		Make.text(b, `<b>Today (day {tv.day})</b>  <font color="#bfae91">wages are charged at closing</font>\n` .. books(tv.today), UDim2.new(1, -24, 0, 76), UDim2.fromOffset(12, 40), 20)
-		Make.text(b, if tv.last and tv.last.day > 0 then `<b>Last day (day {tv.last.day})</b>\n` .. books(tv.last) else "<b>Last day</b>\nNo day closed yet.", UDim2.new(1, -24, 0, 76), UDim2.fromOffset(12, 112), 20, T.dim)
+		local b = section("Books", 120, 2)
+		Make.text(b, books(tv.books), UDim2.new(1, -24, 0, 76), UDim2.fromOffset(12, 40), 20)
 
 		local u = section(`Upgrades  <font color="#bfae91">(gold {gold})</font>`, 60 + math.ceil(#Upgrades.list / 2) * 110, 3)
 		for i, def in Upgrades.list do
@@ -336,17 +308,9 @@ function TavernController.Start()
 	Net.Listen("TavernState", function(s: any)
 		st, stAt = s, os.clock()
 		refreshHud()
-		local cur = UI.Current()
-		if cur == "Pass" then
+		if UI.Current() == "Pass" then
 			refreshPass()
-		elseif cur == "Menu" then
-			if s.phase ~= lastPhase then
-				renderMenu()
-			else
-				refreshNotice()
-			end
 		end
-		lastPhase = s.phase
 	end)
 	for _, k in { "tavern", "journal", "dishes" } do
 		State.On(k, function()
@@ -371,18 +335,14 @@ function TavernController.Start()
 			end
 		end)
 	end
-	-- Countdowns and plate temperatures tick between server updates.
+	-- Patience and plate temperatures tick between server updates.
 	task.spawn(function()
 		while true do
 			task.wait(0.5)
-			refreshHud()
-			local cur = UI.Current()
-			if cur == "Pass" then
+			if UI.Current() == "Pass" then
 				for _, fn in dyn do
 					fn()
 				end
-			elseif cur == "Menu" then
-				refreshNotice()
 			end
 		end
 	end)

@@ -4,6 +4,7 @@
 -- banks, "fishing" = WorldLayout fishing spots). kind maps to a party focus (Hunt/Forage/Fish/Chop).
 -- lighting is applied on the client by ZoneLightingController when a player is inside the zone.
 -- monsters: kinds (Data/Monsters ids) MonsterService spawns near parties in the zone, up to cap alive.
+-- Alpha: only tier 1 zones are dispatchable (set the others back to true to reopen them).
 -- PvP flags are read in P7. New nodes go at the END of a zone's list: node ids are <zone>:<index>:<n>.
 
 export type NodeSpec = { kind: string, loot: string, count: number, respawn: number, placement: string?, model: string }
@@ -39,7 +40,7 @@ local list: { Zone } = {
 		monsters = { cap = 14, kinds = { "dustwing_moth", "dustwing_moth", "dustwing_moth", "slime", "slime", "slime", "field_fox", "field_fox", "bramble_slime", "bramble_slime", "goblin_scout", "goblin_scout", "bandit_cutpurse", "meadow_beetle", "goblin_scrapper", "goblin_slinger", "goblin_sneak", "goblin_bomber", "goblin_shaman" } },
 	},
 	{
-		id = "Whisperwood", name = "Whisperwood", tier = 2, levels = { 8, 18 }, safe = false, dispatchable = true,
+		id = "Whisperwood", name = "Whisperwood", tier = 2, levels = { 8, 18 }, safe = false, dispatchable = false,
 		lighting = { clockTime = 15.5, brightness = 1.4, ambient = Color3.fromRGB(50, 60, 50), outdoorAmbient = Color3.fromRGB(90, 110, 90), density = 0.45, haze = 2, color = Color3.fromRGB(170, 200, 170), decay = Color3.fromRGB(90, 120, 90) },
 		trees = 140, treeScale = { 1.2, 1.9 }, treeColor = Color3.fromRGB(45, 95, 55), treeAsset = "Nature.ForestTree",
 		nodes = {
@@ -53,7 +54,7 @@ local list: { Zone } = {
 		monsters = { cap = 9, kinds = { "giant_wasp", "giant_wasp", "wolf", "wolf", "moss_slime", "moss_slime", "sporeling", "sporeling", "goblin_scrapper", "goblin_scrapper", "barkshell_beetle", "thornback_boar", "hollow_owl", "goblin_slinger", "goblin_sneak", "dusk_bat", "giant_spider", "goblin_bomber", "goblin_shaman", "sapling_treant" } },
 	},
 	{
-		id = "Riverbend", name = "Riverbend", tier = 2, levels = { 8, 18 }, safe = false, dispatchable = true,
+		id = "Riverbend", name = "Riverbend", tier = 2, levels = { 8, 18 }, safe = false, dispatchable = false,
 		lighting = { clockTime = 13, brightness = 2.0, ambient = Color3.fromRGB(70, 75, 85), outdoorAmbient = Color3.fromRGB(130, 140, 160), density = 0.3, haze = 1.5, color = Color3.fromRGB(210, 225, 240), decay = Color3.fromRGB(140, 160, 190) },
 		trees = 40, treeScale = { 0.9, 1.4 }, treeColor = Color3.fromRGB(70, 130, 80), treeAsset = "Nature.RiverTree",
 		nodes = {
@@ -63,7 +64,7 @@ local list: { Zone } = {
 		monsters = { cap = 6, kinds = { "river_otter", "river_otter", "river_crab", "river_crab", "brook_slime", "brook_slime", "bandit_poacher", "bandit_poacher", "riverbend_dragonfly", "riverbed_terrapin", "bandit_thug", "razorfin_pike" } },
 	},
 	{
-		id = "OldGrove", name = "Old Grove", tier = 3, levels = { 18, 30 }, safe = false, dispatchable = true,
+		id = "OldGrove", name = "Old Grove", tier = 3, levels = { 18, 30 }, safe = false, dispatchable = false,
 		lighting = { clockTime = 17.8, brightness = 0.8, ambient = Color3.fromRGB(40, 35, 55), outdoorAmbient = Color3.fromRGB(60, 55, 80), density = 0.6, haze = 3, color = Color3.fromRGB(120, 110, 150), decay = Color3.fromRGB(60, 50, 80) },
 		trees = 26, treeScale = { 3, 4.5 }, treeColor = Color3.fromRGB(40, 60, 50), treeAsset = "Nature.AncientTree",
 		nodes = {

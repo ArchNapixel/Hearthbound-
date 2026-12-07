@@ -1,13 +1,11 @@
 --!strict
--- PURE tavern-day math (no Roblox APIs; tested by tests/tavern.test.luau): the day clock, dish
+-- PURE tavern math (no Roblox APIs; tested by tests/tavern.test.luau): dish
 -- cooling on the pass, what a customer orders, satisfaction, payment and tips, reputation,
 -- reputation tiers and customer-request clues. TavernService owns the state and calls these.
 
 local Tavern = {}
 
-Tavern.PREP = 4 * 60 -- a day starts with prep (set the menu), then the doors open
-Tavern.OPEN = 8 * 60
-Tavern.DAY = Tavern.PREP + Tavern.OPEN
+Tavern.PAYDAY = 12 * 60 -- online seconds between adventurer wage payments
 Tavern.AMBIENT = 22 -- room temperature (C), same as Cook.AMBIENT
 Tavern.COOL_TAU = 480 -- seconds for a plate to lose ~63% of its heat above (or chill below) room temperature
 
@@ -21,14 +19,6 @@ Tavern.OVERPRICE_REP = 1.3 -- above this ratio every sale also costs reputation
 export type Flavor = { [string]: number }
 export type Offer = { price: number, fair: number, score: number, flavor: Flavor, tier: number }
 export type Parts = { quality: number, pref: number, temp: number, wait: number, price: number }
-
--- Phase of the day for a clock (seconds into the day) and the seconds left in that phase.
-function Tavern.phase(clock: number): (string, number)
-	if clock < Tavern.PREP then
-		return "Prep", Tavern.PREP - clock
-	end
-	return "Open", math.max(0, Tavern.DAY - clock)
-end
 
 -- Plate temperature now: Newton cooling from the serving temperature toward the room.
 -- Computed from timestamps, never ticked (a dish plated yesterday is simply at room temperature).

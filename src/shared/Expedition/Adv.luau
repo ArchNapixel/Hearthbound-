@@ -13,7 +13,7 @@ Adv.MAX_SKILL = 20
 Adv.FOCUS_SKILL = { Hunt = "Hunting", Forage = "Foraging", Fish = "Fishing", Chop = "Woodcutting", Lair = "Hunting" }
 Adv.STAT_MODS = { STR = true, AGI = true, END = true, PER = true, FIN = true }
 
--- points: total starting stat points; traits: trait count range; fee/wage in gold (wage per tavern day).
+-- points: total starting stat points; traits: trait count range; fee/wage in gold (wage per payday).
 Adv.RARITY = {
 	Common = { w = 60, points = { 18, 22 }, traits = { 1, 1 }, fee = 40, wage = 5 },
 	Uncommon = { w = 28, points = { 22, 26 }, traits = { 1, 2 }, fee = 90, wage = 12 },

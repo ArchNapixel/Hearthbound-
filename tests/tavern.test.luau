@@ -1,4 +1,4 @@
--- Run: luau tests/tavern.test.luau   (tavern day, dish cooling, pricing, satisfaction, requests; no Studio needed)
+-- Run: luau tests/tavern.test.luau   (dish cooling, pricing, satisfaction, requests; no Studio needed)
 local Tavern = require("../src/shared/Tavern/Tavern")
 local Cook = require("../src/shared/Cooking/Cook")
 local Customers = require("../src/shared/Data/Customers")
@@ -12,17 +12,6 @@ local function catOf(id)
 	local d = Ing[id]
 	return d and d.category
 end
-
--- ===== Day clock =====
-assert(Tavern.DAY == 720 and Tavern.OPEN == 480 and Tavern.PREP == 240, "12-minute day: 4 prep + 8 open")
-local ph, left = Tavern.phase(0)
-assert(ph == "Prep" and left == 240, "day starts in prep")
-ph, left = Tavern.phase(239.5)
-assert(ph == "Prep" and near(left, 0.5), "still prep")
-ph, left = Tavern.phase(240)
-assert(ph == "Open" and left == 480, "doors open after prep")
-ph, left = Tavern.phase(700)
-assert(ph == "Open" and left == 20, "open countdown")
 
 -- ===== Dish cooling =====
 assert(near(Tavern.dishTemp(70, 1000, 1000), 70), "no cooling at plating")

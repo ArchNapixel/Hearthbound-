@@ -976,6 +976,7 @@ function KitchenService.Init()
 		local data = DataService.Get(player)
 		if data then
 			data.cookCount += 1
+			DataService.Replicate(player, "cookCount")
 		end
 		local ingredients = {}
 		for _, p in plated do

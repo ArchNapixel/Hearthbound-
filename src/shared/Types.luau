@@ -173,17 +173,16 @@ export type CustomerDef = {
 	color: { number },
 }
 
--- One tavern day's books (P6). today accumulates; last is the previous day's (day 0 = none yet).
-export type DaySummary = { day: number, sales: number, tips: number, wages: number, rep: number, served: number, lost: number }
+-- Running totals shown in the Ledger.
+export type Books = { sales: number, tips: number, wages: number, rep: number, served: number, lost: number }
 
 export type TavernData = {
 	upgrades: { [string]: boolean },
 	prices: { [string]: number }, -- dishId -> menu price
-	menu: { string }, -- dish ids on today's menu (set during prep)
-	day: number, -- tavern day number (advances only while the player is online)
-	clock: number, -- seconds into the current day: [0, PREP) prep, [PREP, DAY) open
-	today: DaySummary,
-	last: DaySummary,
+	menu: { string }, -- dish ids on the menu
+	day: number, -- payday counter (Adventurer.lastPaidDay compares against it)
+	clock: number, -- online seconds since the last payday
+	books: Books,
 }
 
 -- ===== Profile =====
