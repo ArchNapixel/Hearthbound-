@@ -211,6 +211,8 @@ def main(target):
         export.export_fbx(objs, (tavern_stations.folder(target) + "/" if target in tavern_stations.BUILDERS else "tavern/") + target)
         r = max(max(abs(c) for c in o.dimensions) for o in objs)
         render.shot("tavern_" + target, (r * 1.3, -r * 1.6, r * 0.9), (0, 0, r * 0.3), lens=35)
+        if target in tavern_stations.BUILDERS:
+            render.shot("tavern_" + target + "_front", (0, -r * 2.4, r * 0.7), (0, 0, r * 0.3), lens=35)
         return
     data = layout.load()
     if target in landmarks.BUILDERS or target in prop_names() or target in hub_landmarks.BUILDERS:

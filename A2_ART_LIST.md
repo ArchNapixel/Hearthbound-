@@ -6,15 +6,15 @@ Suggested order: Stations, Tavern, Hub.
 
 ## 1. Stations: `assets/out/fbx/Stations/` → `ServerStorage/Art/Stations`
 
-- [ ] **Pan**: 6×4×5 brick stove, iron top plate, fire door, big frying pan. The pan floor glows with heat.
-- [ ] **Pot**: 6×4×5 low stove with a stock pot. The broth surface glows with heat.
-- [ ] **Oven**: 6×7×5 brick dome oven on a stone base. The floor at the mouth glows.
-- [ ] **Fryer**: 6×4×5 iron cabinet with an oil well and two baskets on the back rail.
+- [x] **Pan**: 6×5×4 grey stone-brick hearth with a fire in an arched firebox and flames behind, brick back wall, big cast-iron skillet with a long handle. The oil glows with heat. *(Remade 2026-12-07 from your reference.)*
+- [x] **Pot**: 6×5×4 black iron range (oven door, knobs) with a ring of flames under a grate, steel stock pot with loop handles, soup with floating greens. The soup glows with heat. *(Remade 2026-12-07.)*
+- [x] **Oven**: 6×5×7 red-brick dome on a stone-block stand with flagstones, arched mouth with fire inside, flue at the back. The floor inside the mouth glows. *(Remade 2026-12-07.)*
+- [x] **Fryer**: 6×5×4 black riveted iron cabinet, hood over a sunken oil well, two knobs, firebox door, lever, wicker basket on a side bracket. *(Remade 2026-12-07.)*
 - [ ] **Smoker**: 6×7×5 timber smokehouse: firebox below, rack chamber, roof and stack.
 - [ ] **Pantry**: 6×6×6 open cupboard: jars on shelves, a cheese wheel, sacks below.
 - [ ] **CuttingBoard**: 7×4×5 butcher block with board, cleaver and chopped vegetables.
 - [ ] **Pass**: 30×4×4 serving counter in the hatch: panelled body, oak top, bell, ticket rail.
-- [ ] **ScryingTable**: 8×4×8 round table, carved pedestal, rune ring, glowing crystal ball.
+- [x] **ScryingTable**: 8×8×4 round stone table on a stacked pedestal and flagstone base, carved sandstone rune ring, glowing teal ring and crystal ball, chains round the rim. *(Remade 2026-12-07.)*
 - [ ] **Ledger**: 4×4×3 slanted desk with the open ledger, quill and inkpot.
 
 From `assets/out/fbx/Props/` → `ServerStorage/Art/Props`:
